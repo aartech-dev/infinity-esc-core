@@ -11,6 +11,7 @@ add_library(infinity_esc_core
     src/safety/safety.cpp
     src/telemetry/telemetry_core.cpp
     src/utils/math.cpp
+    src/utils/config.cpp
     src/hw/hal_stm32.cpp
     src/hw/drivers.cpp
 )
