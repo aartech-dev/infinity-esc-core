@@ -10,6 +10,8 @@ add_library(infinity_esc_core
     src/control/estimator.cpp
     src/safety/safety.cpp
     src/telemetry/telemetry_core.cpp
+    src/utils/math.cpp
+    src/hw/hal_stm32.cpp
 )
 
 target_include_directories(infinity_esc_core
