@@ -19,7 +19,7 @@ namespace infinity::esc {
     // Filter angular velocity for stability
     _omega = _omega_filter.update(omega_raw);
 
-    // Integrate angle with wrap-around
+    // Integrate an angle with wrap-around
     _theta += _omega * dt;
     _theta = wrap_angle(_theta);
 
