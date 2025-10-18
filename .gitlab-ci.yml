@@ -51,6 +51,7 @@ build:
 # ================================================================
 test:
   stage: test
+  extends: .build_env
   script:
     - cd "$BUILD_DIR"
     - ctest --output-on-failure
@@ -67,6 +68,7 @@ test:
 # ================================================================
 docs:
   stage: docs
+  extends: .build_env
   script:
     - echo "Running Doxygen..."
     - mkdir -p docs/html
@@ -84,6 +86,7 @@ docs:
 # ================================================================
 pages:
   stage: deploy
+  extends: .build_env
   needs:
     - job: docs
       artifacts: true
