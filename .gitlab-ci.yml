@@ -5,6 +5,7 @@
 stages:
   - build
   - test
+  - docs
   - secret-detection
 
 # ----------------------------------------------------------------
@@ -68,6 +69,25 @@ test:
     - main
     - merge_requests
     - branches
+
+# ----------------------------------------------------------------
+# Doxygen documentation generation
+# ----------------------------------------------------------------
+docs:
+  stage: docs
+  script:
+    - echo "Generating Doxygen documentation..."
+    - mkdir -p docs/output
+    - doxygen Doxyfile || true
+    - if [ -d "docs/html" ]; then mv docs/html docs/output/html; fi
+  artifacts:
+    when: always
+    paths:
+      - docs/output
+    expire_in: 1 week
+  only:
+    - main
+    - merge_requests
 
 # ----------------------------------------------------------------
 # Optional Windows build (MinGW)
