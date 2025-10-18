@@ -43,3 +43,5 @@ target_link_libraries(test_foc PRIVATE infinity_esc_core)
 
 add_test(NAME MathTests COMMAND test_math)
 add_test(NAME FocTests  COMMAND test_foc)
+
+add_subdirectory(examples/stm32_firmware)
