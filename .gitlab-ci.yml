@@ -1,57 +1,47 @@
 # ================================================================
-# Infinity-ESC Core — GitLab CI/CD pipeline (with security scan)
+# Infinity-ESC Core — GitLab CI/CD (Pages + Release)
 # ================================================================
 
 stages:
   - build
   - test
   - docs
-  - pages
+  - deploy
+  - release
   - secret-detection
 
-# ----------------------------------------------------------------
-# Global variables (must be top-level, not under "default")
-# ----------------------------------------------------------------
 variables:
   BUILD_DIR: build
   CMAKE_BUILD_TYPE: Debug
   SECRET_DETECTION_ENABLED: 'true'
+  GIT_STRATEGY: fetch
 
-# ----------------------------------------------------------------
-# Default environment for all jobs
-# ----------------------------------------------------------------
 default:
   image: gcc:13
   before_script:
     - apt-get update -qq
-    - apt-get install -y cmake make g++ git
+    - apt-get install -y cmake make g++ git doxygen graphviz
   cache:
     key: "${CI_COMMIT_REF_SLUG}"
     paths:
       - build/
 
-# ----------------------------------------------------------------
-# Build job
-# ----------------------------------------------------------------
+# Build
 build:
   stage: build
   script:
     - cmake -B "$BUILD_DIR" -S .
     - cmake --build "$BUILD_DIR" --config "$CMAKE_BUILD_TYPE"
   artifacts:
-    when: always
     paths:
       - "$BUILD_DIR"
     expire_in: 1 week
-  tags: [linux, docker]
   only:
     - main
     - merge_requests
     - branches
 
-# ----------------------------------------------------------------
-# Test job
-# ----------------------------------------------------------------
+# Test
 test:
   stage: test
   script:
@@ -60,72 +50,78 @@ test:
   dependencies:
     - build
   artifacts:
-    when: always
     reports:
       junit: "$BUILD_DIR/Testing/**/Test.xml"
     paths:
       - "$BUILD_DIR/Testing"
-  tags: [linux, docker]
-  only:
-    - main
-    - merge_requests
-    - branches
 
-# ----------------------------------------------------------------
-# Doxygen documentation generation
-# ----------------------------------------------------------------
+# Doxygen documentation
 docs:
   stage: docs
   script:
-    - echo "Generating Doxygen documentation..."
-    - mkdir -p docs/output
+    - mkdir -p docs/html
     - doxygen Doxyfile || true
-    - if [ -d "docs/html" ]; then mv docs/html docs/output/html; fi
   artifacts:
-    when: always
     paths:
-      - docs/output
+      - docs/html
     expire_in: 1 week
-  only:
-    - main
-    - merge_requests
 
-# ----------------------------------------------------------------
 # GitLab Pages publication
-# ----------------------------------------------------------------
 pages:
-  stage: pages
+  stage: deploy
   script:
-    - echo "Preparing GitLab Pages content..."
     - mkdir -p public
-    - cp -r docs/html/* public/
+    - |
+      if [ "$CI_COMMIT_BRANCH" = "main" ]; then
+        mkdir -p public/latest
+        cp -r docs/html/* public/latest/
+      else
+        mkdir -p "public/branches/${CI_COMMIT_REF_SLUG}"
+        cp -r docs/html/* "public/branches/${CI_COMMIT_REF_SLUG}/"
+      fi
   artifacts:
     paths:
       - public
   only:
-    - main
-
-# ----------------------------------------------------------------
-# Optional Windows build (MinGW)
-# ----------------------------------------------------------------
-windows_build:
-  stage: build
-  tags: [windows]
-  script:
-    - cmake -G "MinGW Makefiles" -B "$env:BUILD_DIR" -S .
-    - mingw32-make -C "$env:BUILD_DIR"
-  artifacts:
-    when: always
-    paths:
-      - "$env:BUILD_DIR"
-    expire_in: 1 week
-  only:
-    - main
+    - branches
     - merge_requests
 
-# ----------------------------------------------------------------
-# Secret Detection (GitLab Security template)
-# ----------------------------------------------------------------
+# Automatic version tagging and changelog
+release:
+  stage: release
+  image: alpine:latest
+  before_script:
+    - apk add --no-cache git bash
+    - git config user.name "CI Release Bot"
+    - git config user.email "ci-bot@slotracingclub.com"
+  script:
+    - |
+      latest_tag=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
+      echo "Latest tag: $latest_tag"
+      IFS='.' read -r major minor patch <<<"${latest_tag#v}"
+      patch=$((patch + 1))
+      new_tag="v${major}.${minor}.${patch}"
+      echo "New tag: $new_tag"
+
+      echo "# Changelog" > CHANGELOG.md
+      echo "## ${new_tag} - $(date +'%Y-%m-%d')" >> CHANGELOG.md
+      git log "${latest_tag}..HEAD" --pretty=format:"- %s" >> CHANGELOG.md
+      echo "" >> CHANGELOG.md
+
+      git add CHANGELOG.md
+      git commit -m "docs: update changelog for ${new_tag}" || true
+      git tag -a "${new_tag}" -m "Release ${new_tag}"
+      git push origin "${new_tag}"
+      git push origin HEAD:main
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: on_success
+  artifacts:
+    paths:
+      - CHANGELOG.md
+    expire_in: 1 week
+
+# Secret Detection
 secret_detection:
   stage: secret-detection
   allow_failure: true
