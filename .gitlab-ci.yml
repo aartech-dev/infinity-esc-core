@@ -8,7 +8,15 @@ stages:
   - secret-detection
 
 # ----------------------------------------------------------------
-# Default environment and cache
+# Global variables (must be top-level, not under "default")
+# ----------------------------------------------------------------
+variables:
+  BUILD_DIR: build
+  CMAKE_BUILD_TYPE: Debug
+  SECRET_DETECTION_ENABLED: 'true'
+
+# ----------------------------------------------------------------
+# Default environment for all jobs
 # ----------------------------------------------------------------
 default:
   image: gcc:13
@@ -19,12 +27,9 @@ default:
     key: "${CI_COMMIT_REF_SLUG}"
     paths:
       - build/
-  variables:
-    BUILD_DIR: build
-    CMAKE_BUILD_TYPE: Debug
 
 # ----------------------------------------------------------------
-# Build library + unit tests
+# Build job
 # ----------------------------------------------------------------
 build:
   stage: build
@@ -43,7 +48,7 @@ build:
     - branches
 
 # ----------------------------------------------------------------
-# Run unit tests
+# Test job
 # ----------------------------------------------------------------
 test:
   stage: test
@@ -83,11 +88,8 @@ windows_build:
     - merge_requests
 
 # ----------------------------------------------------------------
-# Secret detection — GitLab Security template
+# Secret Detection (GitLab Security template)
 # ----------------------------------------------------------------
-variables:
-  SECRET_DETECTION_ENABLED: 'true'
-
 secret_detection:
   stage: secret-detection
   allow_failure: true
