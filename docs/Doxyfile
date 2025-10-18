@@ -1,0 +1,10 @@
+# Doxyfile for Infinity-ESC Core
+PROJECT_NAME           = "Infinity-ESC Core"
+OUTPUT_DIRECTORY       = docs/html
+GENERATE_LATEX         = NO
+GENERATE_TREEVIEW      = YES
+RECURSIVE              = YES
+EXTRACT_PRIVATE        = NO
+INPUT                  = include src
+FILE_PATTERNS          = *.hpp *.cpp
+QUIET                  = YES
