@@ -1,3 +1,4 @@
+
 # Infinity-ESC Core – Development TODO
 
 ### Phase 1: Foundation Setup
@@ -23,13 +24,15 @@
 
 ### Phase 5: Build & Integration
 14. [x] Add unit tests for math and control components.
-15. [x] Add GitLab Actions for CI build.
-16. [ ] Add example firmware (`main.cpp`) for STM32 target.
-17. [ ] Prepare integration interface for `Infinity-ESC` (core library import).
+15. [x] Add the GitLab CI / CD pipeline (build, test, docs, release).
+16. [x] Integrate GitLab Pages for documentation hosting.
+17. [x] Implement automated changelog and version tagging.
+18. [ ] Add example firmware (`main.cpp`) for STM32 target.
+19. [ ] Prepare integration interface for `Infinity-ESC` (core library import).
 
 ---
 
-💡 **Developer notes**
+**Developer notes**
 - Avoid HAL-specific dependencies inside `control/` and `safety/`.
 - Keep each module testable in isolation.
 - Focus on readability, determinism, and hardware agnosticism.
