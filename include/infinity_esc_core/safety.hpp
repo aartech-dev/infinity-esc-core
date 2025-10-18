@@ -9,12 +9,21 @@
 
 namespace infinity::esc {
 
-  /** Possible safety states. */
+  /**
+   * @enum SafetyState
+   * @brief Enumerates the ESC's safety and fault states.
+   */
   enum class SafetyState : uint8_t {
-    NORMAL = 0,   ///< All systems nominal
-    FAULT,        ///< Fault detected – outputs disabled
-    RECOVERY      ///< Recovering after fault cleared
-};
+    NORMAL = 0,       ///< Normal operating state (no faults)
+    OK = NORMAL,      ///< Alias for NORMAL (legacy or readability)
+    WARNING = 1,      ///< Minor issue detected (non-critical)
+    FAULT = 2,        ///< Generic fault requiring shutdown
+    RECOVERY = 3,     ///< Controlled recovery phase after a fault
+    OVERTEMP = 4,     ///< Temperature too high
+    UNDERVOLTAGE = 5, ///< Input voltage too low
+    OVERVOLTAGE = 6,  ///< Input voltage too high
+    UNKNOWN = 255     ///< Undefined / uninitialized state
+  };
 
   /**
    * @class Safety
@@ -24,20 +33,26 @@ namespace infinity::esc {
   public:
     Safety() = default;
 
-    /** Initialize safety system with configuration reference. */
+    /** Initialize a safety subsystem with a configuration reference. */
     void init(const SafetyConfig* cfg);
 
-    /** Update state based on current measurements. */
+    /** Update state based on live measurements. */
     void update(float current, float voltage, float temperature);
 
-    /** Reset all faults and return to NORMAL state. */
+    /** Reset all faults and return to NORMAL/OK state. */
     void reset();
 
     /** Return current safety state. */
-    SafetyState state() const { return _state; }
+    [[nodiscard]] SafetyState state() const { return _state; }
 
-    /** Returns true if a fault is active. */
-    bool faultActive() const { return _state == SafetyState::FAULT; }
+    /** Returns true if any fault or recovery process is active. */
+    [[nodiscard]] bool faultActive() const {
+      return _state == SafetyState::FAULT ||
+             _state == SafetyState::OVERTEMP ||
+             _state == SafetyState::OVERVOLTAGE ||
+             _state == SafetyState::UNDERVOLTAGE ||
+             _state == SafetyState::RECOVERY;
+    }
 
   private:
     const SafetyConfig* _cfg{nullptr};
