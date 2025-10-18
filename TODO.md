@@ -27,7 +27,7 @@
 15. [x] Add the GitLab CI / CD pipeline (build, test, docs, release).
 16. [x] Integrate GitLab Pages for documentation hosting.
 17. [x] Implement automated changelog and version tagging.
-18. [ ] Add example firmware (`main.cpp`) for STM32 target.
+18. [x] Add example firmware (`main.cpp`) for STM32 target.
 19. [ ] Prepare integration interface for `Infinity-ESC` (core library import).
 
 ---
