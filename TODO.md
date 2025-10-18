@@ -32,10 +32,10 @@
 19. [x] Implement GitLab semantic versioning + automated changelog + releases.
 
 ### Phase 7: Documentation Deployment (next)
-20. [ ] Generate Doxygen documentation reliably into `/docs/html/`.
-21. [ ] Ensure GitLab Pages deploy copies `docs/html` → `public/` correctly.
-22. [ ] Auto-generate versioned `/latest` and `/vX.Y.Z` documentation directories.
-23. [ ] Add fallback handling if docs/html/ is missing during CI (skip deployment gracefully).
+20. [x] Generate Doxygen documentation reliably into `/docs/html/`.
+21. [x] Ensure GitLab Pages deploy copies `docs/html` → `public/` correctly.
+22. [x] Auto-generate versioned `/latest` and `/vX.Y.Z` documentation directories.
+23. [x] Add fallback handling if docs/html/ is missing during CI (skip deployment gracefully).
 
 ### Phase 8: Slot Car Integration
 24. [ ] Add DShot or PWM input interface.
