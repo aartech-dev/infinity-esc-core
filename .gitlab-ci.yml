@@ -63,7 +63,7 @@ docs:
     - doxygen Doxyfile || true
   artifacts:
     paths:
-      - docs/html
+      - docs/html/
     expire_in: 1 week
 
 # GitLab Pages publication
@@ -73,25 +73,22 @@ pages:
     - job: docs
       artifacts: true
   script:
-    - echo "Deploying GitLab Pages..."
-    - ls -R
+    - echo "Starting GitLab Pages deployment..."
     - mkdir -p public
     - |
-      SRC_DIR="docs/html"
-      if [ ! -d "$SRC_DIR" ]; then
-        echo "Docs not found at $SRC_DIR, checking build/docs/html..."
-        SRC_DIR="build/docs/html"
-      fi
-
-      if [ -d "$SRC_DIR" ]; then
-        echo "Copying documentation from $SRC_DIR to public/"
-        mkdir -p public/latest
-        cp -r "$SRC_DIR"/* public/latest/ || echo "Nothing to copy"
-        ls -R public/
+      if [ -d "docs/html" ]; then
+        echo "Found docs/html — copying to public/"
+        cp -r docs/html/* public/
+      elif [ -d "build/docs/html" ]; then
+        echo "Found build/docs/html — copying to public/"
+        cp -r build/docs/html/* public/
       else
-        echo "ERROR: No documentation found to deploy!"
+        echo "ERROR: No documentation directory found!"
+        ls -R
         exit 1
       fi
+    - echo "Deployment content:"
+    - ls -R public
   artifacts:
     paths:
       - public
