@@ -6,6 +6,7 @@ stages:
   - build
   - test
   - docs
+  - pages
   - secret-detection
 
 # ----------------------------------------------------------------
@@ -88,6 +89,21 @@ docs:
   only:
     - main
     - merge_requests
+
+# ----------------------------------------------------------------
+# GitLab Pages publication
+# ----------------------------------------------------------------
+pages:
+  stage: pages
+  script:
+    - echo "Preparing GitLab Pages content..."
+    - mkdir -p public
+    - cp -r docs/html/* public/
+  artifacts:
+    paths:
+      - public
+  only:
+    - main
 
 # ----------------------------------------------------------------
 # Optional Windows build (MinGW)
