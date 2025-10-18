@@ -1,62 +1,39 @@
 cmake_minimum_required(VERSION 3.16)
-project(infinity_esc_core LANGUAGES C CXX)
-
-add_executable(example_stm32
-        main.cpp
-        platform_config.hpp
-)
-
-# Make sure the example can find Infinity-ESC Core headers
-target_include_directories(example_stm32 PRIVATE
-        ${CMAKE_SOURCE_DIR}/include
-        ${CMAKE_CURRENT_SOURCE_DIR}
-)
-
-# Link the core library, inheriting its PUBLIC include paths automatically
-target_link_libraries(example_stm32 PRIVATE infinity_esc_core)
+project(infinity_esc_core VERSION 1.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Core library
 add_library(infinity_esc_core
-    src/control/foc_core.cpp
-    src/control/estimator.cpp
-    src/safety/safety.cpp
-    src/telemetry/telemetry_core.cpp
-    src/telemetry/telemetry_commands.cpp
-    src/utils/math.cpp
-    src/utils/config.cpp
-    src/hw/hal_stm32.cpp
-    src/hw/drivers.cpp
+        src/control/foc_core.cpp
+        src/control/estimator.cpp
+        src/safety/safety.cpp
+        src/telemetry/telemetry_core.cpp
+        src/telemetry/telemetry_commands.cpp
+        src/utils/math.cpp
+        src/utils/config.cpp
+        src/hw/hal_stm32.cpp
+        src/hw/drivers.cpp
 )
 
 target_include_directories(infinity_esc_core
-    PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}/include
+        PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 
-target_link_libraries(infinity_esc_core
-    PUBLIC
-        m
-)
+target_link_libraries(infinity_esc_core PUBLIC m)
 
-# Legacy code (not compiled)
-# Sources under /legacy are kept for reference and should not be part of the build.
-
-# ---------------------------
-# Unit Tests
-# ---------------------------
 enable_testing()
 
 add_executable(test_math tests/test_math.cpp)
 target_link_libraries(test_math PRIVATE infinity_esc_core)
-
 add_executable(test_foc tests/test_foc.cpp)
 target_link_libraries(test_foc PRIVATE infinity_esc_core)
 
 add_test(NAME MathTests COMMAND test_math)
-add_test(NAME FocTests  COMMAND test_foc)
+add_test(NAME FocTests COMMAND test_foc)
 
 add_subdirectory(examples/stm32_firmware)
 
@@ -100,3 +77,33 @@ install(FILES
         "${CMAKE_CURRENT_BINARY_DIR}/InfinityEscCoreConfigVersion.cmake"
         DESTINATION ${INSTALL_CONFIGDIR}
 )
+
+# ==========================================================
+# Packaging configuration (CPack)
+# ==========================================================
+
+include(CPack)
+
+set(CPACK_PACKAGE_NAME "Infinity-ESC-Core")
+set(CPACK_PACKAGE_VENDOR "Infinity R&D / SlotRacingClub")
+set(CPACK_PACKAGE_CONTACT "support@slotracingclub.com")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Infinity-ESC Core library for STM32 and embedded ESC control.")
+set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
+set(CPACK_PACKAGE_HOMEPAGE_URL "https://gitlab.com/slotracing/infinity-racing/infinity-esc-core")
+
+set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_SOURCE_DIR}/LICENSE")
+set(CPACK_RESOURCE_FILE_README "${CMAKE_SOURCE_DIR}/README.md")
+
+# Archive (tar.gz and zip) formats
+set(CPACK_GENERATOR "TGZ;ZIP")
+
+set(CPACK_SOURCE_IGNORE_FILES
+        "/build/"
+        "/\\.git/"
+        "/legacy/"
+)
+
+# Define archive filenames
+set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-${PROJECT_VERSION}")
+set(CPACK_SOURCE_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-${PROJECT_VERSION}-src")
+
