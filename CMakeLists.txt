@@ -20,6 +20,7 @@ add_library(infinity_esc_core
         src/utils/config.cpp
         src/hw/hal_stm32.cpp
         src/hw/drivers.cpp
+        src/hw/hal_stub.cpp
 )
 
 target_include_directories(infinity_esc_core
