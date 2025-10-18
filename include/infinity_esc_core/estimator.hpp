@@ -4,8 +4,8 @@
  * @brief Rotor position and speed estimation (simplified observer model).
  *
  * This component estimates the electrical angle (theta) and angular velocity (omega)
- * from current and voltage vectors. In early versions, this is a low-pass filter-
- * based numerical integrator, suitable for simulation and initial control tests.
+ * from current and voltage vectors. In early versions, this is a low-pass filter-based
+ * numerical integrator, suitable for simulation and initial control tests.
  */
 
 #include "infinity_esc_core/math.hpp"
@@ -27,10 +27,10 @@ namespace infinity::esc {
     void update(const Vec2& v_dq, const Vec2& i_dq, float dt);
 
     /** Return last estimated electrical angle (radians). */
-    float theta() const { return _theta; }
+    [[nodiscard]] float theta() const { return _theta; }
 
     /** Return last estimated electrical speed (rad/s). */
-    float omega() const { return _omega; }
+    [[nodiscard]] float omega() const { return _omega; }
 
   private:
     float _theta{0.0f};   ///< estimated electrical angle
