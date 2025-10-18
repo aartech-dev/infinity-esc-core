@@ -22,7 +22,7 @@
 13. [x] Command/response framing and CRC checking.
 
 ### Phase 5: Build & Integration
-14. [ ] Add unit tests for math and control components.
+14. [x] Add unit tests for math and control components.
 15. [ ] Add GitLab Actions for CI build.
 16. [ ] Add example firmware (`main.cpp`) for STM32 target.
 17. [ ] Prepare integration interface for `Infinity-ESC` (core library import).
