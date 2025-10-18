@@ -1,13 +1,13 @@
 # Infinity-ESC Core (C++ Port)
 
-**Infinity-ESC Core** is a **modular, modern C++20 clean-room reimplementation** inspired by the open-source project  
-[ESCape32 by Neoxic](https://github.com/neoxic/ESCape32).
+**Infinity-ESC Core** is a **modular, modern C++20 clean-room reimplementation** inspired by the open-source 
+project [ESCape32 by Neoxic](https://github.com/neoxic/ESCape32).
 
-It provides the core control logic for next-generation **electronic speed controllers (ESC)** used in high-precision slot racing,  
-targeting STM32-based systems. The design emphasizes **determinism, safety, and configurability**.
+It provides the core control logic for next-generation **electronic speed controllers (ESC)** used in high-precision 
+slot racing, targeting STM32-based systems. The design emphasizes **determinism, safety, and configurability**.
 
-This repository contains **no code, binaries, or derived artifacts** from ESCape32.  
-Only functional and algorithmic concepts (e.g., FOC, safety, telemetry) serve as references.
+This repository contains **no code, binaries, or derived artifacts** from ESCape32. Only functional 
+and algorithmic concepts (e.g., FOC, safety, telemetry) serve as references.
 
 ---
 
