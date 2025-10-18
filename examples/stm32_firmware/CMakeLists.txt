@@ -6,9 +6,12 @@ add_executable(example_stm32
         platform_config.hpp
 )
 
+# Include directories for Infinity-ESC Core
 target_include_directories(example_stm32 PRIVATE
         ${CMAKE_SOURCE_DIR}/include
+        ${CMAKE_SOURCE_DIR}/src
         ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
+# Link against the core library target
 target_link_libraries(example_stm32 PRIVATE infinity_esc_core)
