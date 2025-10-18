@@ -1,6 +1,6 @@
 # Infinity-ESC Core (C++ Port)
 
-**Infinity-ESC Core** is a clean-room, modern C++20 reimplementation inspired by the original  
+**Infinity-ESC Core** is a clean-room, modern C++20 reimplementation inspired by the original 
 [ESCape32 firmware by Neoxic](https://github.com/neoxic/ESCape32).
 
 No source code, binaries, or other files from ESCape32 are included in this repository.  
