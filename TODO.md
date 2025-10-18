@@ -1,4 +1,3 @@
-
 # Infinity-ESC Core – Development TODO
 
 ### Phase 1: Foundation Setup
@@ -13,7 +12,7 @@
 7. [x] Add a low-level driver interface (ADC, PWM, UART).
 
 ### Phase 3: Control Core
-8. [x] Port FOC algorithm logic from a conceptual model (not code) of ESCape32.
+8. [x] Port FOC algorithm logic from conceptual model (not code) of ESCape32.
 9. [x] Implement observer/estimator classes.
 10. [x] Define configuration structures and default motor parameters.
 
@@ -24,15 +23,21 @@
 
 ### Phase 5: Build & Integration
 14. [x] Add unit tests for math and control components.
-15. [x] Add the GitLab CI / CD pipeline (build, test, docs, release).
-16. [x] Integrate GitLab Pages for documentation hosting.
-17. [x] Implement automated changelog and version tagging.
-18. [x] Add example firmware (`main.cpp`) for STM32 target.
-19. [x] Prepare integration interface for `Infinity-ESC` (core library import).
+15. [x] Add GitLab Actions for CI build.
+16. [x] Add example firmware (`main.cpp`) for STM32 target.
+17. [x] Prepare integration interface for `Infinity-ESC` (core library import).
+
+### Phase 6: Packaging & Release Artifacts
+18. [x] Add CPack-based distribution packaging.
+19. [x] Implement GitLab semantic versioning + automated changelog + releases.
+
+### Phase 7: Documentation Deployment (next)
+20. [ ] Versioned Doxygen documentation for GitLab Pages.
+21. [ ] Auto-generate `/latest` and `/vX.Y.Z` documentation pages.
 
 ---
 
-**Developer notes**
+**Developer Notes**
 - Avoid HAL-specific dependencies inside `control/` and `safety/`.
 - Keep each module testable in isolation.
 - Focus on readability, determinism, and hardware agnosticism.
