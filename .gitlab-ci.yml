@@ -69,24 +69,33 @@ docs:
 # GitLab Pages publication
 pages:
   stage: deploy
-  dependencies:
-    - docs
+  needs:
+    - job: docs
+      artifacts: true
   script:
+    - echo "Preparing GitLab Pages deployment..."
     - mkdir -p public
     - |
+      SRC_DIR="docs/html"
+      if [ ! -d "$SRC_DIR" ]; then
+        echo "Docs directory not found at $SRC_DIR — checking build/docs/html"
+        SRC_DIR="build/docs/html"
+      fi
+
       if [ "$CI_COMMIT_BRANCH" = "main" ]; then
+        echo "Deploying latest documentation for main branch"
         mkdir -p public/latest
-        cp -r docs/html/* public/latest/ || echo "Docs not found"
+        cp -r "$SRC_DIR"/* public/latest/ || echo "Docs not found"
       else
+        echo "Deploying documentation for feature branch: $CI_COMMIT_REF_SLUG"
         mkdir -p "public/branches/${CI_COMMIT_REF_SLUG}"
-        cp -r docs/html/* "public/branches/${CI_COMMIT_REF_SLUG}/" || echo "Docs not found"
+        cp -r "$SRC_DIR"/* "public/branches/${CI_COMMIT_REF_SLUG}/" || echo "Docs not found"
       fi
   artifacts:
     paths:
       - public
-  only:
-    - branches
-    - merge_requests
+  rules:
+    - if: $CI_COMMIT_BRANCH
 
 # ================================================================
 # Infinity-ESC Core — GitLab CI/CD (Semantic versioning + Packaging)
