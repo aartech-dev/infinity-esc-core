@@ -7,12 +7,12 @@
 4. [x] Add header conventions and `namespace infinity::esc`.
 
 ### Phase 2: Hardware & Math Layer
-5. [ ] Implement basic math utilities (vector, dq transforms, clarke/park).
+5. [x] Implement basic math utilities (vector, dq transforms, clarke/park).
 6. [ ] Create MCU abstraction layer (`hw/hal_stm32.cpp`).
-7. [ ] Add low-level driver interface (ADC, PWM, UART).
+7. [ ] Add a low-level driver interface (ADC, PWM, UART).
 
 ### Phase 3: Control Core
-8. [ ] Port FOC algorithm logic from conceptual model (not code) of ESCape32.
+8. [ ] Port FOC algorithm logic from a conceptual model (not code) of ESCape32.
 9. [ ] Implement observer/estimator classes.
 10. [ ] Define configuration structures and default motor parameters.
 
