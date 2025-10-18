@@ -27,10 +27,10 @@ namespace infinity::esc {
     /** Set desired torque-producing and flux currents (Id, Iq). */
     static void setTarget(const Vec2& dq_ref);
 
-    /** Provide most recent measured 3-phase currents. */
+    /** Provide the most recent measured 3-phase currents. */
     static void setMeasuredCurrents(const Vec3& i_abc);
 
-    /** Return most recent voltage command (for diagnostics). */
+    /** Return the most recent voltage command (for diagnostics). */
     static Vec2 getVoltageCommand();
 
   private:
