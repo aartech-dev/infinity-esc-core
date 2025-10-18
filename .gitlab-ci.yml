@@ -18,6 +18,8 @@ variables:
 
 default:
   image: gcc:13
+
+.build_env: &build_env
   before_script:
     - apt-get update -qq
     - apt-get install -y cmake make g++ git doxygen graphviz
@@ -31,6 +33,7 @@ default:
 # ================================================================
 build:
   stage: build
+  extends: .build_env
   script:
     - cmake -B "$BUILD_DIR" -S .
     - cmake --build "$BUILD_DIR" --config "$CMAKE_BUILD_TYPE"
