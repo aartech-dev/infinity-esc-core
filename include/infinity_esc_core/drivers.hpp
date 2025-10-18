@@ -18,7 +18,7 @@ public:
     explicit AdcDriver(uint8_t channel) : _ch(channel) {}
 
     /** Read normalized value (0.0 – 1.0) from ADC channel */
-    float read() const { return hal::read_adc(_ch); }
+    [[nodiscard]] float read() const { return hal::read_adc(_ch); }
 
 private:
     uint8_t _ch;
