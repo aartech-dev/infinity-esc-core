@@ -12,7 +12,7 @@
 7. [x] Add a low-level driver interface (ADC, PWM, UART).
 
 ### Phase 3: Control Core
-8. [x] Port FOC algorithm logic from conceptual model (not code) of ESCape32.
+8. [x] Port FOC algorithm logic from a conceptual model (not code) of ESCape32.
 9. [x] Implement observer/estimator classes.
 10. [x] Define configuration structures and default motor parameters.
 
@@ -35,7 +35,7 @@
 20. [ ] Generate Doxygen documentation reliably into `/docs/html/`.
 21. [ ] Ensure GitLab Pages deploy copies `docs/html` → `public/` correctly.
 22. [ ] Auto-generate versioned `/latest` and `/vX.Y.Z` documentation directories.
-23. [ ] Add fallback handling if docs/html/ is missing during CI (skip deploy gracefully).
+23. [ ] Add fallback handling if docs/html/ is missing during CI (skip deployment gracefully).
 
 ### Phase 8: Slot Car Integration
 24. [ ] Add DShot or PWM input interface.
@@ -44,7 +44,7 @@
 27. [ ] Integrate FOC control loop timing and tuning for 12V slot-racing use case.
 28. [ ] Document motor profiles and ESC parameters in `docs/slotcar.md`.
 29. [ ] Validate firmware operation on real track and log performance metrics.
-30. [ ] Publish precompiled binary (v1.0.0-slotcar) for public testing.
+30. [ ] Publish a precompiled binary (v1.0.0-slotcar) for public testing.
 
 ---
 
