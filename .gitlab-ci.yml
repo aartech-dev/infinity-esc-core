@@ -1,5 +1,5 @@
 # ================================================================
-# Infinity-ESC Core — GitLab CI/CD (Pages + Release)
+# Infinity-ESC Core — GitLab CI/CD (Semantic versioning + Release)
 # ================================================================
 
 stages:
@@ -69,15 +69,17 @@ docs:
 # GitLab Pages publication
 pages:
   stage: deploy
+  dependencies:
+    - docs
   script:
     - mkdir -p public
     - |
       if [ "$CI_COMMIT_BRANCH" = "main" ]; then
         mkdir -p public/latest
-        cp -r docs/html/* public/latest/
+        cp -r docs/html/* public/latest/ || echo "Docs not found"
       else
         mkdir -p "public/branches/${CI_COMMIT_REF_SLUG}"
-        cp -r docs/html/* "public/branches/${CI_COMMIT_REF_SLUG}/"
+        cp -r docs/html/* "public/branches/${CI_COMMIT_REF_SLUG}/" || echo "Docs not found"
       fi
   artifacts:
     paths:
@@ -86,23 +88,40 @@ pages:
     - branches
     - merge_requests
 
-# Automatic version tagging and changelog
+# Semantic versioning + changelog + release notes
 release:
   stage: release
   image: alpine:latest
   before_script:
-    - apk add --no-cache git bash
+    - apk add --no-cache git bash curl jq
     - git config user.name "CI Release Bot"
     - git config user.email "ci-bot@slotracingclub.com"
   script:
     - |
       latest_tag=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
       echo "Latest tag: $latest_tag"
-      IFS='.' read -r major minor patch <<<"${latest_tag#v}"
-      patch=$((patch + 1))
-      new_tag="v${major}.${minor}.${patch}"
+
+      # Determine bump type based on commits
+      commits=$(git log "${latest_tag}..HEAD" --pretty=format:"%s")
+      major=0; minor=0; patch=0
+      echo "$commits" | grep -qiE "breaking" && major=1
+      if [ $major -eq 0 ]; then
+        echo "$commits" | grep -qiE "^feat" && minor=1
+        echo "$commits" | grep -qiE "^fix" && patch=1
+      fi
+
+      IFS='.' read -r M m p <<<"${latest_tag#v}"
+      if [ $major -eq 1 ]; then
+        M=$((M+1)); m=0; p=0
+      elif [ $minor -eq 1 ]; then
+        m=$((m+1)); p=0
+      else
+        p=$((p+1))
+      fi
+      new_tag="v${M}.${m}.${p}"
       echo "New tag: $new_tag"
 
+      # Generate changelog and release notes
       echo "# Changelog" > CHANGELOG.md
       echo "## ${new_tag} - $(date +'%Y-%m-%d')" >> CHANGELOG.md
       git log "${latest_tag}..HEAD" --pretty=format:"- %s" >> CHANGELOG.md
@@ -111,8 +130,19 @@ release:
       git add CHANGELOG.md
       git commit -m "docs: update changelog for ${new_tag}" || true
       git tag -a "${new_tag}" -m "Release ${new_tag}"
+
+      # Push tag and changelog
       git push origin "${new_tag}"
       git push origin HEAD:main
+
+      # Generate release notes to GitLab Releases API
+      project_id=$(curl --header "PRIVATE-TOKEN: ${GITLAB_TOKEN}" "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}" | jq -r '.id')
+      changelog=$(cat CHANGELOG.md | sed 's/"/\\"/g')
+      curl --request POST --header "PRIVATE-TOKEN: ${GITLAB_TOKEN}" \
+        "${CI_API_V4_URL}/projects/${project_id}/releases" \
+        --form "name=${new_tag}" \
+        --form "tag_name=${new_tag}" \
+        --form "description=${changelog}"
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
       when: on_success
