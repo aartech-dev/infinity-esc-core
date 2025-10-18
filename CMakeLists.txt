@@ -24,3 +24,6 @@ target_link_libraries(infinity_esc_core
     PUBLIC
         m
 )
+
+# Legacy code (not compiled)
+# Sources under /legacy are kept for reference and should not be part of the build.
