@@ -1,15 +1,11 @@
 #pragma once
-/**
- * @file hal_stub.hpp
- * @brief Stub for MCU hardware abstraction (e.g. STM32 HAL replacement).
- */
 
-namespace infinity::esc {
+namespace infinity::esc::hw {
 
-class HALStub {
-public:
-    /** Initialize MCU peripherals or mock environment */
-    static void init();
-};
+  class HalStub {
+  public:
+    HalStub() = default;
+    static void initialize();
+  };
 
-} // namespace infinity::esc
+} // namespace infinity::esc::hw
