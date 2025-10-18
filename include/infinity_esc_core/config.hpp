@@ -27,9 +27,12 @@ namespace infinity::esc {
 
   /** Safety and protection limits. */
   struct SafetyConfig {
-    float over_current{50.0f};   ///< Overcurrent threshold [A]
-    float over_voltage{25.0f};   ///< Overvoltage threshold [V]
-    float over_temp{100.0f};     ///< Overtemperature threshold [°C]
+    float over_current{50.0f};     ///< Overcurrent fault threshold [A]
+    float over_voltage{25.0f};     ///< Overvoltage fault threshold [V]
+    float under_voltage{18.0f};    ///< Undervoltage warning threshold [V]
+    float under_voltage_recover{20.0f}; ///< Voltage recovery threshold [V]
+    float over_temp{100.0f};       ///< Overtemperature fault threshold [°C]
+    float warn_temp{85.0f};        ///< Temperature warning threshold [°C]
   };
 
   /** Aggregated configuration (for initialization or parameter load). */
