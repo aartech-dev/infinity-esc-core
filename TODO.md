@@ -8,8 +8,8 @@
 
 ### Phase 2: Hardware & Math Layer
 5. [x] Implement basic math utilities (vector, dq transforms, clarke/park).
-6. [ ] Create MCU abstraction layer (`hw/hal_stm32.cpp`).
-7. [ ] Add a low-level driver interface (ADC, PWM, UART).
+6. [x] Create MCU abstraction layer (`hw/hal_stm32.cpp`).
+7. [x] Add a low-level driver interface (ADC, PWM, UART).
 
 ### Phase 3: Control Core
 8. [ ] Port FOC algorithm logic from a conceptual model (not code) of ESCape32.
