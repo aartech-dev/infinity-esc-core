@@ -3,8 +3,8 @@
 ### Phase 1: Foundation Setup
 1. [x] Initialize CMake project structure.
 2. [x] Define `README.md`, `LICENSE`, and documentation style.
-3. [ ] Create `src/` skeleton folders (`control`, `safety`, `telemetry`, `hw`, `utils`).
-4. [ ] Add header conventions and `namespace infinity::esc`.
+3. [x] Create `src/` skeleton folders (`control`, `safety`, `telemetry`, `hw`, `utils`).
+4. [x] Add header conventions and `namespace infinity::esc`.
 
 ### Phase 2: Hardware & Math Layer
 5. [ ] Implement basic math utilities (vector, dq transforms, clarke/park).
