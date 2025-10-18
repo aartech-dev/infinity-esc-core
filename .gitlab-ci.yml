@@ -73,27 +73,29 @@ pages:
     - job: docs
       artifacts: true
   script:
-    - echo "Preparing GitLab Pages deployment..."
+    - echo "Deploying GitLab Pages..."
+    - ls -R
     - mkdir -p public
     - |
       SRC_DIR="docs/html"
       if [ ! -d "$SRC_DIR" ]; then
-        echo "Docs directory not found at $SRC_DIR — checking build/docs/html"
+        echo "Docs not found at $SRC_DIR, checking build/docs/html..."
         SRC_DIR="build/docs/html"
       fi
 
-      if [ "$CI_COMMIT_BRANCH" = "main" ]; then
-        echo "Deploying latest documentation for main branch"
+      if [ -d "$SRC_DIR" ]; then
+        echo "Copying documentation from $SRC_DIR to public/"
         mkdir -p public/latest
-        cp -r "$SRC_DIR"/* public/latest/ || echo "Docs not found"
+        cp -r "$SRC_DIR"/* public/latest/ || echo "Nothing to copy"
+        ls -R public/
       else
-        echo "Deploying documentation for feature branch: $CI_COMMIT_REF_SLUG"
-        mkdir -p "public/branches/${CI_COMMIT_REF_SLUG}"
-        cp -r "$SRC_DIR"/* "public/branches/${CI_COMMIT_REF_SLUG}/" || echo "Docs not found"
+        echo "ERROR: No documentation found to deploy!"
+        exit 1
       fi
   artifacts:
     paths:
       - public
+  publish: public
   rules:
     - if: $CI_COMMIT_BRANCH
 
