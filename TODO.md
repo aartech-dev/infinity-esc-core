@@ -13,11 +13,11 @@
 
 ### Phase 3: Control Core
 8. [x] Port FOC algorithm logic from a conceptual model (not code) of ESCape32.
-9. [ ] Implement observer/estimator classes.
-10. [ ] Define configuration structures and default motor parameters.
+9. [x] Implement observer/estimator classes.
+10. [x] Define configuration structures and default motor parameters.
 
 ### Phase 4: Safety and Telemetry
-11. [ ] Safety limits and error recovery state machine.
+11. [x] Safety limits and error recovery state machine.
 12. [ ] Telemetry interface abstraction (UART/CAN).
 13. [ ] Command/response framing and CRC checking.
 
