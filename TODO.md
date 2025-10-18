@@ -19,7 +19,7 @@
 ### Phase 4: Safety and Telemetry
 11. [x] Safety limits and error recovery state machine.
 12. [x] Telemetry interface abstraction (UART/CAN).
-13. [ ] Command/response framing and CRC checking.
+13. [x] Command/response framing and CRC checking.
 
 ### Phase 5: Build & Integration
 14. [ ] Add unit tests for math and control components.
