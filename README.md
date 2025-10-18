@@ -9,6 +9,12 @@ slot racing, targeting STM32-based systems. The design emphasizes **determinism,
 This repository contains **no code, binaries, or derived artifacts** from ESCape32. Only functional 
 and algorithmic concepts (e.g., FOC, safety, telemetry) serve as references.
 
+**Infinity-ESC Core** is designed for STM32 microcontrollers and compatible open hardware. It serves as both:
+- a **standalone firmware** for hobbyist and research use (open hardware ESCs, slot cars, robotics, etc.), and
+- the **foundation layer** for the proprietary Infinity-ESC firmware used in professional racing and industrial ESC controllers.
+
+Developed by **Infinity R&D / SlotRacingClub**, the project aims to unify open community-driven ESC development while ensuring full compatibility with the commercial Infinity-ESC ecosystem.
+
 ---
 
 ## Overview
@@ -20,6 +26,62 @@ and algorithmic concepts (e.g., FOC, safety, telemetry) serve as references.
 | **Safety Engine**    | Fault detection, limit supervision, and recovery logic |
 | **Math Layer**       | DQ/Clarke/Park transforms and numeric utilities |
 | **HAL Layer**        | MCU abstraction for STM32 peripherals |
+
+---
+
+## Architecture Overview
+
+```
+Open Source Layer:
+──────────────────────────────────────────
+Infinity-ESC Core (MIT License)
+──────────────────────────────────────────
+• Core FOC control logic
+• Math & transformations
+• Safety & recovery logic
+• UART telemetry + CRC
+• STM32 example firmware
+──────────────────────────────────────────
+
+Proprietary Layer:
+──────────────────────────────────────────
+Infinity-ESC (Commercial License)
+──────────────────────────────────────────
+• Hybrid sensor models
+• CAN & BLE telemetry
+• Bootloader + Flash manager
+• GUI & tuning tools
+──────────────────────────────────────────
+```
+
+This modular structure allows the open-source community to use and improve the control core freely while enabling Infinity’s commercial line to build on top of the same foundation.
+
+## Compatibility and Use Cases
+
+The Infinity-ESC Core can be integrated into various projects, such as:
+
+| Use Case | Example |
+|-----------|----------|
+| Slot Racing | [Slot-Car eCom by Adrian Blakey](https://github.com/adrianblakey/slot-car-ecom) |
+| DIY ESC builds | STM32G4/H7 custom boards |
+| Educational Robotics | University / TKI research projects |
+| Simulation | Host-based testbench builds using `ctest` |
+
+It can fully replace the ESCape32 firmware core in compatible hardware setups, providing modern, modular and testable codebase while maintaining simple UART telemetry communication.
+
+## Project Roadmap (Summary)
+
+| Phase | Focus | Status |
+|--------|--------|--------|
+| 1 | Foundation setup & repo structure | ✅ Done |
+| 2 | Math & HAL abstractions | ✅ Done |
+| 3 | Control core & FOC implementation | ✅ Done |
+| 4 | Safety & Telemetry modules | ✅ Done |
+| 5 | CI/CD & Build integration | ✅ Done |
+| 6 | Packaging & Release automation | ✅ Done |
+| 7 | Documentation deployment | 🟡 In progress |
+| 8 | Open community firmware release | 🟡 In progress |
+| 9 | Infinity-ESC Pro integration | 🟡 In progress |
 
 ---
 
