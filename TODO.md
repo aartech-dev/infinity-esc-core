@@ -32,12 +32,24 @@
 19. [x] Implement GitLab semantic versioning + automated changelog + releases.
 
 ### Phase 7: Documentation Deployment (next)
-20. [ ] Versioned Doxygen documentation for GitLab Pages.
-21. [ ] Auto-generate `/latest` and `/vX.Y.Z` documentation pages.
+20. [ ] Generate Doxygen documentation reliably into `/docs/html/`.
+21. [ ] Ensure GitLab Pages deploy copies `docs/html` → `public/` correctly.
+22. [ ] Auto-generate versioned `/latest` and `/vX.Y.Z` documentation directories.
+23. [ ] Add fallback handling if docs/html/ is missing during CI (skip deploy gracefully).
+
+### Phase 8: Slot Car Integration
+24. [ ] Add DShot or PWM input interface.
+25. [ ] Validate telemetry communication with eCom controller.
+26. [ ] Configure realistic slot-racing voltage/current/temperature safety limits.
+27. [ ] Integrate FOC control loop timing and tuning for 12V slot-racing use case.
+28. [ ] Document motor profiles and ESC parameters in `docs/slotcar.md`.
+29. [ ] Validate firmware operation on real track and log performance metrics.
+30. [ ] Publish precompiled binary (v1.0.0-slotcar) for public testing.
 
 ---
 
 **Developer Notes**
-- Avoid HAL-specific dependencies inside `control/` and `safety/`.
-- Keep each module testable in isolation.
-- Focus on readability, determinism, and hardware agnosticism.
+- Keep ESC logic hardware-agnostic and testable in isolation.
+- Maintain deterministic timing in all FOC and telemetry loops.
+- Target: STM32G4 / STM32H7 family first, optional AT32 later.
+- Focus on clarity and maintainability – no feature bloat.
