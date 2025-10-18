@@ -86,7 +86,6 @@ docs:
 # ================================================================
 pages:
   stage: deploy
-  extends: .build_env
   needs:
     - job: docs
       artifacts: true
