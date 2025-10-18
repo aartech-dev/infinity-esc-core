@@ -1,16 +1,96 @@
-# You can override the included template(s) by including variable overrides
-# SAST customization: https://docs.gitlab.com/ee/user/application_security/sast/#customizing-the-sast-settings
-# Secret Detection customization: https://docs.gitlab.com/user/application_security/secret_detection/pipeline/configure
-# Dependency Scanning customization: https://docs.gitlab.com/ee/user/application_security/dependency_scanning/#customizing-the-dependency-scanning-settings
-# Container Scanning customization: https://docs.gitlab.com/ee/user/application_security/container_scanning/#customizing-the-container-scanning-settings
-# Note that environment variables can be set in several places
-# See https://docs.gitlab.com/ee/ci/variables/#cicd-variable-precedence
+# ================================================================
+# Infinity-ESC Core — GitLab CI/CD pipeline (with security scan)
+# ================================================================
+
 stages:
-- test
-- secret-detection
+  - build
+  - test
+  - secret-detection
+
+# ----------------------------------------------------------------
+# Default environment and cache
+# ----------------------------------------------------------------
+default:
+  image: gcc:13
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y cmake make g++ git
+  cache:
+    key: "${CI_COMMIT_REF_SLUG}"
+    paths:
+      - build/
+  variables:
+    BUILD_DIR: build
+    CMAKE_BUILD_TYPE: Debug
+
+# ----------------------------------------------------------------
+# Build library + unit tests
+# ----------------------------------------------------------------
+build:
+  stage: build
+  script:
+    - cmake -B "$BUILD_DIR" -S .
+    - cmake --build "$BUILD_DIR" --config "$CMAKE_BUILD_TYPE"
+  artifacts:
+    when: always
+    paths:
+      - "$BUILD_DIR"
+    expire_in: 1 week
+  tags: [linux, docker]
+  only:
+    - main
+    - merge_requests
+    - branches
+
+# ----------------------------------------------------------------
+# Run unit tests
+# ----------------------------------------------------------------
+test:
+  stage: test
+  script:
+    - cd "$BUILD_DIR"
+    - ctest --output-on-failure
+  dependencies:
+    - build
+  artifacts:
+    when: always
+    reports:
+      junit: "$BUILD_DIR/Testing/**/Test.xml"
+    paths:
+      - "$BUILD_DIR/Testing"
+  tags: [linux, docker]
+  only:
+    - main
+    - merge_requests
+    - branches
+
+# ----------------------------------------------------------------
+# Optional Windows build (MinGW)
+# ----------------------------------------------------------------
+windows_build:
+  stage: build
+  tags: [windows]
+  script:
+    - cmake -G "MinGW Makefiles" -B "$env:BUILD_DIR" -S .
+    - mingw32-make -C "$env:BUILD_DIR"
+  artifacts:
+    when: always
+    paths:
+      - "$env:BUILD_DIR"
+    expire_in: 1 week
+  only:
+    - main
+    - merge_requests
+
+# ----------------------------------------------------------------
+# Secret detection — GitLab Security template
+# ----------------------------------------------------------------
 variables:
   SECRET_DETECTION_ENABLED: 'true'
+
 secret_detection:
   stage: secret-detection
+  allow_failure: true
+
 include:
-- template: Security/Secret-Detection.gitlab-ci.yml
+  - template: Security/Secret-Detection.gitlab-ci.yml
