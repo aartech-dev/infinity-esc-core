@@ -12,7 +12,7 @@
 7. [x] Add a low-level driver interface (ADC, PWM, UART).
 
 ### Phase 3: Control Core
-8. [ ] Port FOC algorithm logic from a conceptual model (not code) of ESCape32.
+8. [x] Port FOC algorithm logic from a conceptual model (not code) of ESCape32.
 9. [ ] Implement observer/estimator classes.
 10. [ ] Define configuration structures and default motor parameters.
 
