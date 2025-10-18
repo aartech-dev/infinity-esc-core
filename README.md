@@ -74,15 +74,15 @@ The CI/CD process includes:
 Documentation is generated under `docs/html/`.  
 GitLab Pages automatically publishes from the `public/` directory.
 
-If the Doxygen output is missing, the deployment step now **skips gracefully** and does not cause CI failure.  
-Versioned documentation (e.g., `/latest`, `/v1.0.0/`) will be deployed automatically once generated.
+If the Doxygen output is missing, the deployment step now **skips gracefully** and does not cause CI failure. Versioned 
+documentation (e.g., `/latest`, `/v1.0.0/`) will be deployed automatically once generated.
 
 ---
 
 ## Slot Racing Integration
 
-The project aims to fully integrate with **Slot Car eCom hardware** as a modern alternative to ESCape32.  
-Unnecessary features such as reverse drive and flight ESC telemetry modes are intentionally excluded.
+The project aims to fully integrate with **Slot Car eCom hardware** as a modern alternative to ESCape32. Unnecessary 
+features such as reverse drive and flight ESC telemetry modes are intentionally excluded.
 
 Key goals:
 - Realistic safety limits for 12 V slot racing environments
@@ -94,9 +94,10 @@ Key goals:
 
 ## Licensing
 
-Licensed under the **MIT License**.  
-Based on conceptual architecture of [ESCape32 by Neoxic](https://github.com/neoxic/ESCape32).  
-No source code or compiled binaries are reused.
+Licensed under the **MIT License**. 
+
+Based on the conceptual architecture of [ESCape32 by Neoxic](https://github.com/neoxic/ESCape32). No 
+source code or compiled binaries are reused.
 
 ---
 
