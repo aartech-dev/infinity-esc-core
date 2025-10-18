@@ -29,3 +29,17 @@ target_link_libraries(infinity_esc_core
 
 # Legacy code (not compiled)
 # Sources under /legacy are kept for reference and should not be part of the build.
+
+# ---------------------------
+# Unit Tests
+# ---------------------------
+enable_testing()
+
+add_executable(test_math tests/test_math.cpp)
+target_link_libraries(test_math PRIVATE infinity_esc_core)
+
+add_executable(test_foc tests/test_foc.cpp)
+target_link_libraries(test_foc PRIVATE infinity_esc_core)
+
+add_test(NAME MathTests COMMAND test_math)
+add_test(NAME FocTests  COMMAND test_foc)
