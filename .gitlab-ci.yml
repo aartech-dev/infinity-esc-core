@@ -26,7 +26,9 @@ default:
     paths:
       - build/
 
-# Build
+# ================================================================
+# BUILD
+# ================================================================
 build:
   stage: build
   script:
@@ -41,7 +43,9 @@ build:
     - merge_requests
     - branches
 
-# Test
+# ================================================================
+# TEST
+# ================================================================
 test:
   stage: test
   script:
@@ -55,18 +59,26 @@ test:
     paths:
       - "$BUILD_DIR/Testing"
 
-# Doxygen documentation
+# ================================================================
+# DOXYGEN DOCUMENTATION
+# ================================================================
 docs:
   stage: docs
   script:
+    - echo "Running Doxygen..."
     - mkdir -p docs/html
-    - doxygen Doxyfile || true
+    - if [ -f "Doxyfile" ]; then doxygen Doxyfile || true; else echo "No Doxyfile found, skipping Doxygen."; fi
+    - if [ ! -d "docs/html" ] || [ -z "$(ls -A docs/html)" ]; then
+      echo "<html><body><h1>No documentation generated</h1></body></html>" > docs/html/index.html;
+      fi
   artifacts:
     paths:
       - docs/html/
     expire_in: 1 week
 
-# GitLab Pages publication
+# ================================================================
+# GITLAB PAGES DEPLOYMENT
+# ================================================================
 pages:
   stage: deploy
   needs:
@@ -84,14 +96,13 @@ pages:
         SRC_DIR="build/docs/html"
         echo "Found documentation in $SRC_DIR"
       else
-        echo "WARNING: Documentation directory not found, creating placeholder."
-        mkdir -p public
-        echo "<html><body><h1>Documentation not generated</h1><p>This is a placeholder page.</p></body></html>" > public/index.html
+        echo "WARNING: No documentation found — generating placeholder page."
+        echo "<html><body><h1>Documentation not generated</h1><p>Placeholder created automatically.</p></body></html>" > public/index.html
         exit 0
       fi
 
       mkdir -p public/latest
-      cp -r "$SRC_DIR"/* public/latest/
+      cp -r "$SRC_DIR"/* public/latest/ || echo "Nothing to copy"
       echo "Deployment complete. Files in public/:"
       ls -R public/
   artifacts:
@@ -104,7 +115,6 @@ pages:
 # ================================================================
 # Infinity-ESC Core — GitLab CI/CD (Semantic versioning + Packaging)
 # ================================================================
-
 release:
   stage: release
   image: alpine:latest
@@ -151,7 +161,6 @@ release:
       mkdir -p build && cd build
       cmake -DCMAKE_BUILD_TYPE=Release ..
       cmake --build . --target package
-
       cd ..
       ls build/*.tar.gz build/*.zip
 
@@ -181,7 +190,9 @@ release:
       - CHANGELOG.md
     expire_in: 2 weeks
 
-# Secret Detection
+# ================================================================
+# SECRET DETECTION
+# ================================================================
 secret_detection:
   stage: secret-detection
   allow_failure: true
