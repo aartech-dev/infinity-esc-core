@@ -12,7 +12,7 @@
 7. [x] Add a low-level driver interface (ADC, PWM, UART).
 
 ### Phase 3: Control Core
-8. [x] Port FOC algorithm logic from a conceptual model (not code) of ESCape32.
+8. [x] Port FOC algorithm logic from conceptual model (not code) of ESCape32.
 9. [x] Implement observer/estimator classes.
 10. [x] Define configuration structures and default motor parameters.
 
@@ -31,25 +31,25 @@
 18. [x] Add CPack-based distribution packaging.
 19. [x] Implement GitLab semantic versioning + automated changelog + releases.
 
-### Phase 7: Documentation Deployment (next)
-20. [x] Generate Doxygen documentation reliably into `/docs/html/`.
-21. [x] Ensure GitLab Pages deploy copies `docs/html` → `public/` correctly.
-22. [x] Auto-generate versioned `/latest` and `/vX.Y.Z` documentation directories.
-23. [x] Add fallback handling if docs/html/ is missing during CI (skip deployment gracefully).
+### Phase 7: Documentation Deployment
+20. [x] Versioned Doxygen documentation for GitLab Pages.
+21. [x] Auto-generate `/latest` and `/vX.Y.Z` documentation pages.
 
-### Phase 8: Slot Car Integration
-24. [ ] Add DShot or PWM input interface.
-25. [ ] Validate telemetry communication with eCom controller.
-26. [ ] Configure realistic slot-racing voltage/current/temperature safety limits.
-27. [ ] Integrate FOC control loop timing and tuning for 12V slot-racing use case.
-28. [ ] Document motor profiles and ESC parameters in `docs/slotcar.md`.
-29. [ ] Validate firmware operation on real track and log performance metrics.
-30. [ ] Publish a precompiled binary (v1.0.0-slotcar) for public testing.
+### Phase 8: Open Firmware & Community Integration
+22. [ ] Finalize standalone firmware (`main.cpp` full runtime loop).
+23. [ ] Create toolchain files for STM32 and Linux targets.
+24. [ ] Test telemetry with eCom/slot car ESC setups.
+25. [ ] Publish first open community firmware build.
+
+### Phase 9: Infinity-ESC Pro Integration
+26. [ ] Extend core library for multi-channel control.
+27. [ ] Integrate advanced FOC and hybrid sensor models.
+28. [ ] Implement CAN/BLE telemetry extension.
+29. [ ] Introduce closed-source firmware packaging.
 
 ---
 
 **Developer Notes**
-- Keep ESC logic hardware-agnostic and testable in isolation.
-- Maintain deterministic timing in all FOC and telemetry loops.
-- Target: STM32G4 / STM32H7 family first, optional AT32 later.
-- Focus on clarity and maintainability – no feature bloat.
+- Keep the core platform-agnostic and modular.
+- Maintain 100% test coverage for math and safety modules.
+- Ensure backward compatibility for open-source adopters.
