@@ -28,7 +28,7 @@
 16. [x] Integrate GitLab Pages for documentation hosting.
 17. [x] Implement automated changelog and version tagging.
 18. [x] Add example firmware (`main.cpp`) for STM32 target.
-19. [ ] Prepare integration interface for `Infinity-ESC` (core library import).
+19. [x] Prepare integration interface for `Infinity-ESC` (core library import).
 
 ---
 
