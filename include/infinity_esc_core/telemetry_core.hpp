@@ -1,7 +1,8 @@
 #pragma once
 /**
  * @file telemetry_core.hpp
- * @brief Telemetry abstraction layer for UART / CAN / other links.
+ * @brief Telemetry abstraction layer for UART / CAN / other links,
+ *        including command/response framing and CRC validation.
  */
 
 #include <cstdint>
@@ -11,50 +12,81 @@
 
 namespace infinity::esc {
 
-  /** Telemetry frame type identifiers */
-  enum class TelemetryFrameType : uint8_t {
-    STATUS = 0x01,   ///< General ESC status
-    MEASURE = 0x02,  ///< Current / voltage / temperature data
-    CONFIG = 0x03,   ///< Configuration or command exchange
-    TEXT = 0x04      ///< Human-readable debug text
+/** Telemetry frame types */
+enum class TelemetryFrameType : uint8_t {
+    STATUS  = 0x01,  ///< ESC status frame
+    MEASURE = 0x02,  ///< Current/voltage/temp readings
+    CONFIG  = 0x03,  ///< Config exchange
+    TEXT    = 0x04   ///< Human-readable message
 };
 
-  /** Simple packed frame structure */
-  struct TelemetryFrame {
+/** Command identifiers */
+enum class TelemetryCommandID : uint8_t {
+    NOP          = 0x00,
+    READ_CONFIG  = 0x10,
+    RESET_SAFETY = 0x11,
+    SET_TARGET   = 0x12,
+    PING         = 0x13
+};
+
+/** Basic telemetry frame */
+struct TelemetryFrame {
     TelemetryFrameType type;
     uint8_t length;
     uint8_t payload[32];
     uint8_t crc;
-  };
+};
 
-  /**
-   * @class TelemetryCore
-   * @brief Abstracts the physical communication and provides a simple framing layer.
-   */
-  class TelemetryCore {
-  public:
+/** Command frame structure */
+struct TelemetryCommand {
+    TelemetryCommandID id;
+    uint8_t length;
+    uint8_t payload[24];
+    uint8_t crc;
+};
+
+/** Response frame structure */
+struct TelemetryResponse {
+    TelemetryCommandID id;
+    uint8_t length;
+    uint8_t payload[24];
+    uint8_t crc;
+};
+
+/**
+ * @class TelemetryCore
+ * @brief High-level telemetry interface and command processor.
+ */
+class TelemetryCore {
+public:
     TelemetryCore();
 
-    /** Initialize telemetry with driver instance. */
+    /** Initialize telemetry with UART driver instance. */
     void init(drv::UartDriver* uart);
 
-    /** Send a single frame (adds CRC). */
+    /** Send a generic telemetry frame. */
     void sendFrame(const TelemetryFrame& frame);
 
-    /** Send ESC status frame (state, voltage, current, temp). */
-    void sendStatus(const SafetyState state,
+    /** Send ESC status (state, voltage, current, temp). */
+    void sendStatus(SafetyState state,
                     float voltage,
                     float current,
                     float temperature);
 
-    /** Poll UART for received frames. */
+    /** Try to receive a telemetry frame (non-blocking). */
     bool receiveFrame(TelemetryFrame& out);
 
-  private:
+    /** Process a telemetry command (PING, RESET_SAFETY, etc.). */
+    void processCommand(const TelemetryCommand& cmd);
+
+    /** Send a generic response to a command. */
+    void sendResponse(TelemetryCommandID id, const void* data, uint8_t len);
+
+private:
     drv::UartDriver* _uart{nullptr};
 
-    /** Compute simple XOR checksum for frame integrity. */
     static uint8_t computeCRC(const TelemetryFrame& frame);
-  };
+    static uint8_t computeCRC(const TelemetryCommand& cmd);
+};
 
-}  // namespace infinity::esc
+} // namespace infinity::esc
