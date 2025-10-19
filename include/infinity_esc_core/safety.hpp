@@ -1,63 +1,76 @@
 #pragma once
 /**
  * @file safety.hpp
- * @brief Safety supervision and fault handling state machine.
+ * @brief Centralized safety manager: limits, watchdogs, BKIN and fault latching.
+ *
+ * This module performs:
+ *  - Over-/undervoltage checks
+ *  - Overtemperature checks
+ *  - ADC sanity guards (NaN/Inf/out-of-range)
+ *  - BKIN (hardware break) latching hookup from HAL
+ *  - Fault latching and explicit clear API
+ *
+ * It is designed to run at the fast control rate (e.g. FOC loop rate).
+ * All thresholds have small hysteresis and simple debounce counters.
  */
 
 #include <cstdint>
-#include "infinity_esc_core/config.hpp"
+#include <cstddef>
 
-namespace infinity::esc {
+namespace infinity_esc_core {
 
-  /**
-   * @enum SafetyState
-   * @brief Enumerates the ESC's safety and fault states.
-   */
-  enum class SafetyState : uint8_t {
-    NORMAL = 0,       ///< Normal operating state (no faults)
-    OK = NORMAL,      ///< Alias for NORMAL (legacy or readability)
-    WARNING = 1,      ///< Minor issue detected (non-critical)
-    FAULT = 2,        ///< Generic fault requiring shutdown
-    RECOVERY = 3,     ///< Controlled recovery phase after a fault
-    OVERTEMP = 4,     ///< Temperature too high
-    UNDERVOLTAGE = 5, ///< Input voltage too low
-    OVERVOLTAGE = 6,  ///< Input voltage too high
-    UNKNOWN = 255     ///< Undefined / uninitialized state
-  };
+enum class Fault : uint16_t {
+  None            = 0,
+  OverVoltage     = 1 << 0,
+  UnderVoltage    = 1 << 1,
+  OverTemp        = 1 << 2,
+  AdcInvalid      = 1 << 3,
+  BkinTrip        = 1 << 4,
+  GateFaultPin    = 1 << 5,
+};
 
-  /**
-   * @class Safety
-   * @brief Supervises system limits and handles fault transitions.
-   */
-  class Safety {
-  public:
-    Safety() = default;
+inline Fault operator|(Fault a, Fault b) {
+  return static_cast<Fault>(static_cast<uint16_t>(a) | static_cast<uint16_t>(b));
+}
+inline Fault& operator|=(Fault& a, Fault b) { a = a | b; return a; }
+inline bool any(Fault f) { return static_cast<uint16_t>(f) != 0; }
 
-    /** Initialize a safety subsystem with a configuration reference. */
-    void init(const SafetyConfig* cfg);
+struct SafetyLimits {
+  // DC link voltage [V]
+  float vbus_over_hi   = 16.0f;  ///< Trip if vbus >= over_hi (debounced)
+  float vbus_over_lo   = 15.5f;  ///< Reset point for overvoltage (hysteresis)
+  float vbus_under_lo  = 6.0f;   ///< Trip if vbus <= under_lo
+  float vbus_under_hi  = 6.5f;   ///< Reset point for undervoltage
 
-    /** Update state based on live measurements. */
-    void update(float current, float voltage, float temperature);
+  // Board temperature [°C]
+  float temp_over_hi   = 95.0f;  ///< Trip if temp >= over_hi
+  float temp_over_lo   = 85.0f;  ///< Reset point for temperature
 
-    /** Reset all faults and return to NORMAL/OK state. */
-    void reset();
+  // ADC raw range guards (12-bit typical)
+  uint16_t adc_min_raw = 1;      ///< Treat 0 as suspicious if not expected
+  uint16_t adc_max_raw = 4094;   ///< 4095 may indicate rail
 
-    /** Return current safety state. */
-    [[nodiscard]] SafetyState state() const { return _state; }
+  // Debounce (number of consecutive samples to confirm)
+  uint16_t n_debounce  = 8;
+};
 
-    /** Returns true if any fault or recovery process is active. */
-    [[nodiscard]] bool faultActive() const {
-      return _state == SafetyState::FAULT ||
-             _state == SafetyState::OVERTEMP ||
-             _state == SafetyState::OVERVOLTAGE ||
-             _state == SafetyState::UNDERVOLTAGE ||
-             _state == SafetyState::RECOVERY;
-    }
+struct SafetyStatus {
+  Fault   latched = Fault::None; ///< Sticky latched faults
+  Fault   instant = Fault::None; ///< Instantaneous (pre-latch) this cycle
+  bool    ok      = true;        ///< True if no latched faults
+};
 
-  private:
-    const SafetyConfig* _cfg{nullptr};
-    SafetyState _state{SafetyState::NORMAL};
-    uint32_t _faultTimer{0};
-  };
+/// Initialize safety manager with limits (makes a copy).
+void safety_init(const SafetyLimits& lims);
 
-}  // namespace infinity::esc
+/// Run one safety tick using latest HAL readings (called every control step).
+/// This reads hal::adc_read_latest(), gate_fault pin and BKIN latch.
+SafetyStatus safety_update(float dt_s);
+
+/// Clear all latched faults (keeps instantaneous until next update tick).
+void safety_clear_latched();
+
+/// Get the last computed status without updating.
+SafetyStatus safety_last_status();
+
+} // namespace infinity_esc_core
