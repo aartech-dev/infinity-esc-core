@@ -1,6 +1,7 @@
 #include <iostream>
 #include <thread>
 #include <chrono>
+#include <cstdio>
 
 // Core HAL & control/safety modules
 #include <infinity_esc_core/hal_stm32.hpp>
@@ -9,6 +10,8 @@
 #include <infinity_esc_core/pi.hpp>
 #include <infinity_esc_core/limiters.hpp>
 #include <infinity_esc_core/current_limit.hpp>
+#include <infinity_esc_core/telemetry_frames.hpp>
+#include <infinity_esc_core/command_bus.hpp>
 
 // Board abstraction (header-only, from boards/)
 #include "board_common.hpp"
@@ -67,6 +70,34 @@ int main() {
   ssr.configure(control::RampMode::Linear, /*duration_s=*/0.25f);
   ssr.start(/*target=*/0.0f, /*y_start=*/0.0f);
 
+  // --- Telemetry sink and command bus setup ---
+  auto sink = [](const char* data, size_t n)->int {
+    return static_cast<int>(std::fwrite(data, 1, n, stdout));
+  };
+
+  infinity_esc_core::CommandBus cmd;
+  float g_iq_ref_cmd = 0.0f;
+  float g_id_ref_cmd = 0.0f;
+
+  cmd.set_callbacks({
+    .arm = [](){ hal::pwm_arm_outputs(true); },
+    .disarm = [](){ hal::pwm_arm_outputs(false); },
+    .clear_faults = [](){ safety::safety_clear_latched(); },
+    .set_iq = [&](float v){ g_iq_ref_cmd = v; },
+    .set_id = [&](float v){ g_id_ref_cmd = v; },
+    .get_status = [&](){
+      infinity_esc_core::TlmSnapshot snap{};
+      auto st = safety::safety_last_status();
+      hal::AdcSample s{}; hal::adc_read_latest(s);
+      snap.safety_ok = st.ok;
+      snap.safety_latched = static_cast<uint16_t>(st.latched);
+      snap.safety_instant = static_cast<uint16_t>(st.instant);
+      snap.vbus_V = s.v_bus;
+      snap.temp_C = s.temp_c;
+      infinity_esc_core::TelemetryFrames::write_line(snap, sink);
+    }
+  });
+
   // --- Example control loop (replace with your scheduler/timer) ---
   const float dt_s = 1.0f / 10000.0f; // 10 kHz control tick
   uint32_t ticks = 0;
@@ -85,7 +116,6 @@ int main() {
       if (ok_stable_cnt < 500) ++ok_stable_cnt; // ~50 ms at 10 kHz
       if (!ready_to_arm && ok_stable_cnt >= 500) {
         ready_to_arm = true;
-        // Arm outputs only after OK window and initial validation
         hal::pwm_arm_outputs(true);
       }
     }
@@ -93,9 +123,9 @@ int main() {
     // 2) Read latest ADC snapshot
     hal::AdcSample s{}; hal::adc_read_latest(s);
 
-    // 3) Build references (example only: zero current; replace with your setpoints)
-    float iq_ref = 0.0f;
-    float id_ref = 0.0f;
+    // 3) Setpoints (commandable)
+    float iq_ref = g_iq_ref_cmd;
+    float id_ref = g_id_ref_cmd;
 
     // Optional soft start ramp on iq_ref
     if (ssr.active()) {
@@ -104,7 +134,7 @@ int main() {
     }
 
     // 4) Current limiters (thermal / vbus + slew)
-    cur_lim.update_limits(/*temp_C=*/s.temp_c, /*vbus_V=*/s.v_bus);
+    auto lims = cur_lim.update_limits(/*temp_C=*/s.temp_c, /*vbus_V=*/s.v_bus);
     cur_lim.apply(iq_ref, id_ref);
     iq_ref = iq_slew.update(iq_ref, dt_s);
 
@@ -121,15 +151,33 @@ int main() {
     // 7) SVPWM with linear region limit
     control::svpwm_apply_saturated(v_alpha, v_beta, s.v_bus, /*out_scale=*/nullptr);
 
-    // 8) Simple console trace for the example app (replace with telemetry)
-    if ((ticks++ % 1000) == 0) {
-      std::cout << "[t=" << ticks << "] Vbus=" << s.v_bus
-                << "V  Temp=" << s.temp_c
-                << "C  Armed=" << (ready_to_arm ? "Y" : "N")
-                << "  FaultLatched=" << (safety::any(safety::safety_last_status().latched) ? "Y" : "N")
-                << "\n";
+    // 8) Periodic telemetry (50 Hz)
+    if ((ticks % 200) == 0) {
+      infinity_esc_core::TlmSnapshot snap{};
+      auto st2 = safety::safety_last_status();
+      snap.safety_ok = st2.ok;
+      snap.safety_latched = static_cast<uint16_t>(st2.latched);
+      snap.safety_instant = static_cast<uint16_t>(st2.instant);
+      snap.vbus_V = s.v_bus;
+      snap.temp_C = s.temp_c;
+      snap.iq_max_A = lims.iq_max;
+      snap.id_max_A = lims.id_max;
+      snap.scale_T  = lims.scale_thermal;
+      snap.scale_V  = lims.scale_vbus;
+      snap.iq_ref_A = iq_ref;
+      snap.id_ref_A = id_ref;
+      snap.vq_cmd   = vq;
+      snap.vd_cmd   = vd;
+      infinity_esc_core::TelemetryFrames::write_line(snap, sink);
     }
 
+    // 9) Optional: feed command bus from UART RX
+    // Example pseudo:
+    // char rxbuf[64];
+    // size_t n = board::uart_read_nonblocking(rxbuf, sizeof(rxbuf));
+    // if (n) { cmd.feed(rxbuf, n); }
+
+    ++ticks;
     std::this_thread::sleep_for(100us);
   }
 
