@@ -43,6 +43,7 @@ add_library(infinity_esc_core
         # HAL (stub / reference)
         src/hw/hal_stm32.cpp
         src/hw/drivers.cpp
+        src/hw/current_sense.cpp
 
         # Sensors (stub implementations; safe to link without hardware)
         src/sensors/imu_stub.cpp
