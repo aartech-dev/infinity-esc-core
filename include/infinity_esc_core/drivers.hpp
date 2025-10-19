@@ -1,61 +1,44 @@
 #pragma once
 /**
  * @file drivers.hpp
- * @brief Minimal hardware driver abstractions (UART, ADC, PWM) for Infinity-ESC Core.
+ * @brief Simple driver facades used by Infinity-ESC Core (UART, PWM).
  *
  * NOTE:
- * - This header intentionally avoids vendor/HAL-specific types, so the core is portable.
- * - Boards provide concrete implementations; tests may use stubs/mocks.
- * - Keep this API small and stable.
+ * - Matches the project's existing usage:
+ *     drv::PwmDriver pwm_a(0); pwm_a.write(duty);
+ *     drv::UartDriver uart; uart.tx(byte); uart.rx(byte);
+ * - No abstract interfaces; these are small concrete facades that forward to HAL.
  */
 
 #include <cstdint>
+#include "infinity_esc_core/hal_stm32.hpp" // for hal::write_pwm forward
 
 namespace infinity::esc::drv {
 
-  /** UART driver abstraction. */
+  /** Minimal UART facade. Implementation is in src/hw/drivers.cpp. */
   class UartDriver {
   public:
-    virtual ~UartDriver() = default;
+    // Transmit one byte; returns void for simplicity in existing code.
+    void tx(uint8_t data) const;
 
-    // Initialize the UART. Return true on success.
-    virtual bool init(uint32_t baudrate) = 0;
-
-    // Transmit a single byte. Return true on success.
-    virtual bool tx(uint8_t byte) = 0;
-
-    // Receive a single byte if available. Return true on success and write to 'out'.
-    virtual bool rx(uint8_t& out) = 0;
+    // Try to receive one byte; returns false if no data available.
+    bool rx(uint8_t& out) const;
   };
 
-  /** ADC driver abstraction (indexed channels). */
-  class AdcDriver {
-  public:
-    virtual ~AdcDriver() = default;
-
-    // Initialize the ADC peripheral(s). Return true on success.
-    virtual bool init() = 0;
-
-    // Read raw ADC value from channel (0..N). Return true on success.
-    virtual bool readRaw(uint8_t channel, uint16_t& out) = 0;
-
-    // Read converted voltage for channel (volts). Return true on success.
-    virtual bool readVoltage(uint8_t channel, float& volts) = 0;
-  };
-
-  /** PWM driver abstraction (three-phase duty 0.0..1.0). */
+  /** Minimal PWM facade for a single channel. */
   class PwmDriver {
   public:
-    virtual ~PwmDriver() = default;
+    explicit PwmDriver(uint8_t channel) : _ch(channel) {}
 
-    // Initialize timer(s) for 3-phase PWM. Return true on success.
-    virtual bool init(float pwm_frequency_hz) = 0;
+    // Set duty [0.0f .. 1.0f]; clamping is done in HAL or lower.
+    void write(float duty) const {
+      hal::write_pwm(_ch, duty);
+    }
 
-    // Set phase U,V,W duty. Values are clamped to [0,1].
-    virtual void setDuty(float duty_u, float duty_v, float duty_w) = 0;
+    [[nodiscard]] uint8_t channel() const { return _ch; }
 
-    // Enable or disable PWM outputs (gate enable).
-    virtual void setEnabled(bool enabled) = 0;
+  private:
+    uint8_t _ch;
   };
 
 } // namespace infinity::esc::drv
