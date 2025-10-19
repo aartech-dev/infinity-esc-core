@@ -8,9 +8,9 @@
 namespace infinity::esc::hal {
 
 // Internal storage (host)
-static std::atomic<bool>       g_inited{false};
-static std::atomic<AdcSample>  g_last{};
-static std::atomic<bool>       g_fault_latched{false};
+static std::atomic<bool> g_inited{false};
+// NOTE: keep AdcSample non-atomic on host to avoid 16-byte atomic lib dependency
+static AdcSample g_last{};
 
 // --------------------------- Time ---------------------------
 
@@ -48,17 +48,12 @@ bool pwm_fault_active() {
 }
 
 bool pwm_fault_latched() {
-  // On host, latched == stored latch value.
-  return g_fault_latched.load(std::memory_order_acquire);
+  // Host: no latching implemented; always false
+  return false;
 }
 
 void pwm_fault_clear() {
-  g_fault_latched.store(false, std::memory_order_release);
-}
-
-bool gate_fault_active() {
-  // Host stub: treat gate-driver fault same as pwm fault.
-  return pwm_fault_active();
+  // Host: nothing to clear
 }
 
 static inline float clamp01(float x) {
@@ -80,6 +75,11 @@ void write_pwm(uint8_t channel, float duty) {
     case 2: write_pwm(0.0f, 0.0f, d); break;
     default: /* ignore invalid channel */ break;
   }
+}
+
+bool gate_fault_active() {
+  // Host stub: treat as no external gate fault
+  return false;
 }
 
 // ---------------------------- ADC ---------------------------
@@ -105,7 +105,7 @@ void adc_read_latest(AdcSample& out) {
   s.raw_temp = 1500;
   s.v_bus = 12.0f;
   s.temp_c = 35.0f;
-  g_last.store(s, std::memory_order_release);
+  g_last = s;   // plain store (non-atomic to avoid libatomic)
   out = s;
 }
 
