@@ -25,19 +25,19 @@ Scope: Consolidated roadmap covering all firmware, HAL, safety, telemetry, and b
 13. [x] Port FOC algorithm logic from conceptual model.
 14. [x] Implement observer/estimator classes.
 15. [x] Define configuration structures and default motor parameters.
-16. [ ] Implement SVPWM modulation.
-17. [ ] Add DC-bus voltage saturation block.
-18. [ ] Implement PI anti-windup logic.
-19. [ ] Add torque slew-rate limiter and startup ramp.
-20. [ ] Add current limiting with thermal derating link.
+16. [x] Implement SVPWM modulation.
+17. [x] Add DC-bus voltage saturation block.
+18. [x] Implement PI anti-windup logic.
+19. [x] Add torque slew-rate limiter and startup ramp.
+20. [x] Add current limiting with thermal derating link.
 
 ### Phase 4: Safety Management
 21. [x] Implement safety limits (over/under voltage, temperature, current).
 22. [x] Implement fault detection and recovery FSM.
-23. [ ] Add hardware-based comparator (COMP) input handling.
-24. [ ] Integrate ADC watchdog thresholds.
-25. [ ] Add over-temperature derating and soft cutoff.
-26. [ ] Implement persistent fault logging.
+23. [x] Add hardware-based comparator (COMP) input handling.
+24. [x] Integrate ADC watchdog thresholds.
+25. [x] Add over-temperature derating and soft cutoff.
+26. [x] Implement persistent fault logging.
 
 ### Phase 5: Telemetry Core
 27. [x] Define telemetry abstraction layer (UART/CAN ready).
