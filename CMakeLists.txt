@@ -27,6 +27,8 @@ add_library(infinity_esc_core
         # Telemetry
         src/telemetry/telemetry_core.cpp
         src/telemetry/telemetry_commands.cpp
+        src/telemetry/telemetry_frames.cpp
+        src/telemetry/command_bus.cpp
 
         # Utils
         src/utils/math.cpp
@@ -157,7 +159,6 @@ set(CPACK_PACKAGE_HOMEPAGE_URL "https://gitlab.com/slotracing/infinity-racing/in
 set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_SOURCE_DIR}/LICENSE")
 set(CPACK_RESOURCE_FILE_README "${CMAKE_SOURCE_DIR}/README.md")
 
-# Archive (tar.gz and zip) formats
 set(CPACK_GENERATOR "TGZ;ZIP")
 
 set(CPACK_SOURCE_IGNORE_FILES
