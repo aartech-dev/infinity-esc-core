@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.16)
 project(infinity_esc_core VERSION 1.0.0 LANGUAGES C CXX)
 
 # ==========================================================
-# General configuration
+# Language & standard
 # ==========================================================
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -11,28 +11,77 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # Core library
 # ==========================================================
 add_library(infinity_esc_core
+        # Control
         src/control/foc_core.cpp
         src/control/estimator.cpp
+
+        # Safety
         src/safety/safety.cpp
+
+        # Telemetry
         src/telemetry/telemetry_core.cpp
         src/telemetry/telemetry_commands.cpp
+
+        # Utils
         src/utils/math.cpp
         src/utils/config.cpp
+
+        # HAL (stub / reference)
         src/hw/hal_stm32.cpp
         src/hw/drivers.cpp
-        src/hw/hal_stub.cpp
+
+        # Sensors (stub implementations; safe to link without hardware)
+        src/sensors/imu_stub.cpp
+        src/sensors/temperature_stub.cpp
+        src/sensors/rpm_stub.cpp
 )
 
+# ==========================================================
+# Board Selection (header-only; paths exposed to target)
+# ==========================================================
+# Boards directory is at repo root, next to src/ and include/
+set(BOARD "stm32g431x" CACHE STRING "Target board (e.g. stm32g431x, stm32f405x, stm32h7_m4_dual)")
+message(STATUS "Building for board: ${BOARD}")
+
+if(BOARD MATCHES "stm32g4")
+  set(BOARD_FAMILY "stm32g4")
+elseif(BOARD MATCHES "stm32f4")
+  set(BOARD_FAMILY "stm32f4")
+elseif(BOARD MATCHES "stm32h7")
+  set(BOARD_FAMILY "stm32h7")
+else()
+  message(FATAL_ERROR "Unsupported board: ${BOARD}")
+endif()
+
+target_compile_definitions(infinity_esc_core PUBLIC "TARGET_BOARD_${BOARD}")
+
+# Public headers + board header paths
+# Note: include/ uses BUILD/INSTALL interface for package consumers
+include(GNUInstallDirs)
 target_include_directories(infinity_esc_core
         PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+
+        # Board headers – safe for build, excluded from install
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/boards>
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/boards/${BOARD_FAMILY}>
 )
 
+# Optional: make IDE (CLion) list board headers in the project tree
+# (no effect on build, only visibility)
+target_sources(infinity_esc_core PRIVATE
+        boards/board_common.hpp
+        boards/stm32g4/board_stm32g431x.hpp
+        boards/stm32f4/board_stm32f405x.hpp
+        boards/stm32h7/board_stm32h7_m4_dual.hpp
+)
+
+# Link C math lib on UNIX; harmless on Linux CI. On Windows the linker ignores it.
 target_link_libraries(infinity_esc_core PUBLIC m)
 
 # ==========================================================
-# Unit tests
+# Unit Tests
 # ==========================================================
 enable_testing()
 
@@ -43,17 +92,16 @@ add_executable(test_foc tests/test_foc.cpp)
 target_link_libraries(test_foc PRIVATE infinity_esc_core)
 
 add_test(NAME MathTests COMMAND test_math)
-add_test(NAME FocTests COMMAND test_foc)
+add_test(NAME FocTests  COMMAND test_foc)
 
 # ==========================================================
-# Example firmware
+# Example firmware (STM32 reference)
 # ==========================================================
 add_subdirectory(examples/stm32_firmware)
 
 # ==========================================================
-# Export and install Infinity-ESC Core as a CMake package
+# Export and install as a CMake package
 # ==========================================================
-include(GNUInstallDirs)
 set(INSTALL_CONFIGDIR ${CMAKE_INSTALL_LIBDIR}/cmake/InfinityEscCore)
 
 install(TARGETS infinity_esc_core
@@ -91,25 +139,21 @@ install(FILES
 )
 
 # ==========================================================
-# Packaging configuration (CPack)
+# Packaging (CPack)
 # ==========================================================
 include(CPack)
 
 set(CPACK_PACKAGE_NAME "Infinity-ESC-Core")
 set(CPACK_PACKAGE_VENDOR "Infinity R&D / SlotRacingClub")
 set(CPACK_PACKAGE_CONTACT "support@slotracingclub.com")
-set(CPACK_PACKAGE_DESCRIPTION_SUMMARY
-        "Infinity-ESC Core library for STM32 and embedded ESC control."
-)
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Infinity-ESC Core library for STM32 and embedded ESC control.")
 set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
-set(CPACK_PACKAGE_HOMEPAGE_URL
-        "https://gitlab.com/slotracing/infinity-racing/infinity-esc-core"
-)
+set(CPACK_PACKAGE_HOMEPAGE_URL "https://gitlab.com/slotracing/infinity-racing/infinity-esc-core")
 
 set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_SOURCE_DIR}/LICENSE")
 set(CPACK_RESOURCE_FILE_README "${CMAKE_SOURCE_DIR}/README.md")
 
-# Archive formats
+# Archive (tar.gz and zip) formats
 set(CPACK_GENERATOR "TGZ;ZIP")
 
 set(CPACK_SOURCE_IGNORE_FILES
@@ -120,6 +164,4 @@ set(CPACK_SOURCE_IGNORE_FILES
 
 # Define archive filenames
 set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-${PROJECT_VERSION}")
-set(CPACK_SOURCE_PACKAGE_FILE_NAME
-        "${CPACK_PACKAGE_NAME}-${PROJECT_VERSION}-src"
-)
+set(CPACK_SOURCE_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-${PROJECT_VERSION}-src")
