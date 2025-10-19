@@ -80,3 +80,13 @@ float read_adc(uint8_t channel);
 void init();
 
 } // namespace infinity_esc_core::hal
+
+// -------------------------------------------------------------------
+// Backward-compatibility namespace alias
+// Many existing units refer to `infinity::esc::hal::...` or `hal::...`
+// (when compiled inside namespace infinity::esc). Provide an alias so
+// those references remain valid without touching all call sites.
+// -------------------------------------------------------------------
+namespace infinity { namespace esc {
+  namespace hal = ::infinity_esc_core::hal;
+} }
