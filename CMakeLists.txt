@@ -20,19 +20,24 @@ add_library(infinity_esc_core
         src/control/pi.cpp
         src/control/limiters.cpp
         src/control/current_limit.cpp
+        src/control/transform.cpp
+        src/control/angle_source.cpp
 
         # Safety
         src/safety/safety.cpp
+        src/safety/adc_watchdog.cpp
 
         # Telemetry
         src/telemetry/telemetry_core.cpp
         src/telemetry/telemetry_commands.cpp
         src/telemetry/telemetry_frames.cpp
         src/telemetry/command_bus.cpp
+        src/telemetry/telemetry_v2.cpp
 
         # Utils
         src/utils/math.cpp
         src/utils/config.cpp
+        src/utils/config_store.cpp
 
         # HAL (stub / reference)
         src/hw/hal_stm32.cpp
