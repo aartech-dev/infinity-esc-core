@@ -1,6 +1,7 @@
 #include "infinity_esc_core/command_bus.hpp"
 #include <cctype>
-#include <charconv>
+#include <cstdlib>   // strtof
+#include <cerrno>
 
 namespace infinity_esc_core {
 
@@ -55,6 +56,7 @@ void CommandBus::handle_line_(std::string_view line) {
     return;
   }
   if (starts("SET_ID")) {
+    // SET_ID <val>
     size_t sp = line.find_first_of(" \t");
     if (sp != std::string::npos) {
       bool ok=false;
@@ -71,15 +73,26 @@ void CommandBus::handle_line_(std::string_view line) {
 }
 
 float CommandBus::parse_float_(std::string_view s, bool& ok) {
-  // Trim
+  // Trim ASCII whitespace
   size_t b = 0, e = s.size();
   while (b < e && std::isspace(static_cast<unsigned char>(s[b]))) ++b;
   while (e > b && std::isspace(static_cast<unsigned char>(s[e-1]))) --e;
-  float v = 0.0f;
-  const char* first = s.data() + b;
-  const char* last  = s.data() + e;
-  auto r = std::from_chars(first, last, v);
-  ok = (r.ec == std::errc());
+
+  // Copy the trimmed slice to a small temporary buffer for strtof (null-terminated)
+  // This avoids relying on std::from_chars(float) which may be unavailable.
+  char buf[48]; // plenty for typical command numbers
+  size_t len = e > b ? (e - b) : 0;
+  if (len >= sizeof(buf)) len = sizeof(buf) - 1;
+  for (size_t i = 0; i < len; ++i) buf[i] = s[b + i];
+  buf[len] = '\0';
+
+  // Parse using C-locale strtof
+  errno = 0;
+  char* endp = nullptr;
+  float v = std::strtof(buf, &endp);
+
+  // Valid if at least one char consumed and no ERANGE
+  ok = (endp != buf) && (errno == 0);
   return v;
 }
 
