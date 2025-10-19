@@ -113,7 +113,7 @@ void adc_read_latest(AdcSample& out) {
   out = s;
 }
 
-uint64_t get_time_us() {
+uint32_t get_time_us() {
   using namespace std::chrono;
   static const auto t0 = steady_clock::now();
   return (uint32_t)duration_cast<microseconds>(steady_clock::now() - t0).count();
