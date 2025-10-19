@@ -24,7 +24,7 @@ namespace infinity_esc_core {
         s.iq_ref_A, s.id_ref_A, s.vq_cmd, s.vd_cmd
     );
     if (n <= 0) return -1;
-    const size_t len = static_cast<size_t>(n);
+    const auto len = static_cast<size_t>(n);
     return safe_sink(sink, line, len);
   }
 
