@@ -15,13 +15,14 @@ add_library(infinity_esc_core
         src/control/foc_core.cpp
         src/control/estimator.cpp
 
-        # Control (new: #13–#20)
+        # Control (new: #13–#20 + observer)
         src/control/svpwm.cpp
         src/control/pi.cpp
         src/control/limiters.cpp
         src/control/current_limit.cpp
         src/control/transform.cpp
         src/control/angle_source.cpp
+        src/control/observer.cpp
 
         # Safety
         src/safety/safety.cpp
@@ -80,13 +81,20 @@ target_include_directories(infinity_esc_core
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/boards/${BOARD_FAMILY}>
 )
 
-# Optional: make IDE (CLion) list board headers in the project tree
+# Optional: list board headers visibly in IDE
 target_sources(infinity_esc_core PRIVATE
         boards/board_common.hpp
         boards/stm32g4/board_stm32g431x.hpp
         boards/stm32f4/board_stm32f405x.hpp
         boards/stm32h7/board_stm32h7_m4_dual.hpp
 )
+
+# Board-specific source implementations (UART DMA for STM32G4)
+if(BOARD_FAMILY STREQUAL "stm32g4")
+  target_sources(infinity_esc_core PRIVATE
+          boards/stm32g4/board_uart_stm32g4.cpp
+  )
+endif()
 
 # Link C math lib on UNIX; harmless on Linux CI. On Windows the linker ignores it.
 target_link_libraries(infinity_esc_core PUBLIC m)
