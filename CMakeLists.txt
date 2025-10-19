@@ -103,6 +103,10 @@ target_sources(infinity_esc_core PRIVATE
         boards/stm32f4/board_stm32f405x.hpp
         boards/stm32h7/board_stm32h7_m4_dual.hpp
         boards/remora/board_remora.hpp
+        boards/remora/board_current_sense_defaults.cpp
+        src/hw/hal_at32f421.cpp
+        boards/remora/startup/startup_at32f421.c
+        boards/remora/startup/system_at32f421.c
 )
 
 # Board-specific source implementations
