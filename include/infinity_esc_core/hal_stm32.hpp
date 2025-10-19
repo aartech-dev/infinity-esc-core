@@ -1,29 +1,40 @@
 #pragma once
 /**
  * @file hal_stm32.hpp
- * @brief Hardware abstraction layer stub for STM32-style MCUs.
+ * @brief Minimal MCU-level HAL facade for Infinity-ESC Core (name kept for compatibility).
  *
- * This layer hides all vendor-specific HAL calls behind a simple, portable API.
- * Implementation is non-functional until mapped to actual MCU registers.
+ * Provides:
+ *  - init()                 : platform/board init hook
+ *  - get_time_us()          : monotonic microseconds since boot
+ *  - delay_us()             : coarse delay (host stub / MCU sleep)
+ *  - uart()/adc()/pwm()     : global accessors to driver instances
+ *  - set_uart/set_adc/set_pwm: optional injection for tests
+ *
+ * The filename is kept as 'hal_stm32.hpp' to match existing includes in the project.
  */
 
 #include <cstdint>
+#include "infinity_esc_core/drivers.hpp"
 
 namespace infinity::esc::hal {
 
-/** Initialize peripherals (ADC, PWM, UART, timers). */
-void init();
+  // Initialize low-level HAL (clock, GPIO, DMA/IRQ, drivers). Return true on success.
+  bool init();
 
-/** Read an ADC channel value (normalized to 0.0–1.0). */
-float read_adc(uint8_t channel);
+  // Monotonic microseconds since boot (stubbed on host).
+  uint32_t get_time_us();
 
-/** Write PWM duty (0.0–1.0). Channel index matches phase output. */
-void write_pwm(uint8_t channel, float duty);
+  // Coarse delay in microseconds (host stub uses sleep; MCU uses busy-wait/timer).
+  void delay_us(uint32_t usec);
 
-/** Return system time in microseconds (for control loops). */
-uint32_t get_time_us();
+  // Accessors to shared driver singletons (non-owning pointers).
+  drv::UartDriver* uart();
+  drv::AdcDriver*  adc();
+  drv::PwmDriver*  pwm();
 
-/** Delay execution for given microseconds (busy-wait or timer-based). */
-void delay_us(uint32_t usec);
+  // Optional setters (for tests or custom wiring).
+  void set_uart(drv::UartDriver* u);
+  void set_adc (drv::AdcDriver* a);
+  void set_pwm (drv::PwmDriver* p);
 
-}  // namespace infinity::esc::hal
+} // namespace infinity::esc::hal
