@@ -72,7 +72,7 @@ elseif(BOARD MATCHES "stm32h7")
 
 elseif(BOARD MATCHES "remora_at32f421" OR BOARD MATCHES "at32f421")
   set(BOARD_FAMILY "at32f4x1")
-  # Enable Remora/AT32F421 paths in headers and sources
+  # Enable Remora/AT32F421 defines (used by board_common.hpp dispatch)
   target_compile_definitions(infinity_esc_core PUBLIC ESC_TARGET_AT32F4X1 ESC_BOARD_REMORA)
 
 else()
@@ -103,13 +103,10 @@ target_sources(infinity_esc_core PRIVATE
         boards/stm32f4/board_stm32f405x.hpp
         boards/stm32h7/board_stm32h7_m4_dual.hpp
         boards/remora/board_remora.hpp
-        boards/remora/board_current_sense_defaults.cpp
-        src/hw/hal_at32f421.cpp
-        boards/remora/startup/startup_at32f421.c
-        boards/remora/startup/system_at32f421.c
 )
 
-# Board-specific source implementations
+# Board-specific sources for the **core library only**
+# (Do NOT add startup or linker files here; those belong to firmware target.)
 if(BOARD_FAMILY STREQUAL "stm32g4")
   target_sources(infinity_esc_core PRIVATE
           boards/stm32g4/board_uart_stm32g4.cpp
@@ -173,7 +170,6 @@ write_basic_package_version_file(
         COMPATIBILITY SameMajorVersion
 )
 
-# Provide a simple config shim; if you have a .in template keep it, else use this file
 if(EXISTS "${CMAKE_SOURCE_DIR}/cmake/InfinityEscCoreConfig.cmake")
   configure_package_config_file(
           cmake/InfinityEscCoreConfig.cmake
