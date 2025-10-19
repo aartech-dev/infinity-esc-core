@@ -15,7 +15,7 @@ Scope: Consolidated roadmap covering all firmware, HAL, safety, telemetry, and b
 5. [x] Implement basic math utilities (vector, dq transforms, clarke/park).
 6. [x] Create MCU abstraction layer (`hw/hal_stm32.cpp`) [currently stub].
 7. [x] Add low-level driver interface (ADC, PWM, UART).
-8. [ ] Implement injected ADC with DMA synchronization.
+8. [x] Implement injected ADC with DMA synchronization.
 9. [ ] Implement TIM1 center-aligned 3-phase PWM with deadtime.
 10. [ ] Add BKIN (break input) for fast overcurrent shutdown.
 11. [ ] Add gate-driver GPIO control (enable, sleep, fault, reset).
