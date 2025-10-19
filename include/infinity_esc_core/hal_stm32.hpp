@@ -42,6 +42,9 @@ bool pwm_fault_latched();
 /** Clear any latched PWM/BRK fault flags. */
 void pwm_fault_clear();
 
+/** Optional: external gate-driver fault input (alias to pwm_fault_active on host). */
+bool gate_fault_active();
+
 /**
  * Write 3-phase duty commands (normalized 0..1).
  * Backends are expected to clamp safely.
