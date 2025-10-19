@@ -16,10 +16,10 @@ Scope: Consolidated roadmap covering all firmware, HAL, safety, telemetry, and b
 6. [x] Create MCU abstraction layer (`hw/hal_stm32.cpp`) [currently stub].
 7. [x] Add low-level driver interface (ADC, PWM, UART).
 8. [x] Implement injected ADC with DMA synchronization.
-9. [ ] Implement TIM1 center-aligned 3-phase PWM with deadtime.
-10. [ ] Add BKIN (break input) for fast overcurrent shutdown.
-11. [ ] Add gate-driver GPIO control (enable, sleep, fault, reset).
-12. [ ] Calibrate current sensor offset during startup.
+9. [x] Implement TIM1 center-aligned 3-phase PWM with deadtime.
+10. [x] Add BKIN (break input) for fast overcurrent shutdown.
+11. [x] Add gate-driver GPIO control (enable, sleep, fault, reset).
+12. [x] Calibrate current sensor offset during startup.
 
 ### Phase 3: Control Core
 13. [x] Port FOC algorithm logic from conceptual model.
