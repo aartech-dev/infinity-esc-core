@@ -60,7 +60,7 @@ option(INFINITY_BUILD_MCU "Build embedded STM32/AT32 firmware target" OFF)
 if(INFINITY_BUILD_MCU)
   message(STATUS "Embedded firmware build enabled (INFINITY_BUILD_MCU=ON)")
 
-  # Resolve board family, startup, and linker (maps BOARD -> startup/linker paths)
+  # Resolve board family, startup, and linker
   include(${CMAKE_SOURCE_DIR}/cmake/Boards.cmake)
 
   add_executable(firmware_stm32
@@ -91,7 +91,7 @@ if(INFINITY_BUILD_MCU)
     target_compile_definitions(firmware_stm32 PRIVATE ${_core_defs2})
   endif()
 
-  # Linker script if provided by Boards.cmake (required for MCU build)
+  # Linker script if provided by Boards.cmake
   if(BOARD_LINKER_SCRIPT)
     target_link_options(firmware_stm32 PRIVATE "-T${BOARD_LINKER_SCRIPT}")
   else()
@@ -113,13 +113,11 @@ if(INFINITY_BUILD_MCU)
           LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/examples"
   )
 
-  # Post-build .bin (uses objcopy if available)
-  # Tries both GNU triplet name and generic 'objcopy' to support different toolchains
+  # Post-build .bin
   find_program(OBJCOPY arm-none-eabi-objcopy)
   if(NOT OBJCOPY)
     find_program(OBJCOPY objcopy)
   endif()
-
   if(OBJCOPY)
     add_custom_command(TARGET firmware_stm32 POST_BUILD
             COMMAND ${OBJCOPY} -O binary
