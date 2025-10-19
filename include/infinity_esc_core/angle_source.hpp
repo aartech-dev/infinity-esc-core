@@ -1,55 +1,59 @@
 #pragma once
 /**
  * @file angle_source.hpp
- * @brief Angle sources for FOC (open-loop placeholder implementation).
+ * @brief Open-loop electrical angle generator with simple frequency ramp.
+ *
+ * This header provides the API expected by examples/stm32_firmware/main.cpp:
+ *  - brace-init constructor via Config
+ *  - update(float dt_s) overload and a no-arg update()
+ *  - electrical_speed_hz() accessor
  */
 
 #include <cstdint>
 
 namespace infinity_esc_core {
 
-  /**
-   * Open-loop electrical angle generator.
-   * Converts a dimensionless command (e.g. -1..+1) to electrical angular speed
-   * and integrates it to produce an electrical angle.
-   */
   class OpenLoopAngle {
   public:
     struct Config {
-      // Electrical rad/s when command == +1.0f
-      float max_elec_rad_per_s = 2.0f * 3.14159265358979323846f * 400.0f; // 400 eHz
-      // Control step time [s]
-      float dt_s = 0.0001f; // 10 kHz
+      float ramp_time_s{0.0f};  // time to reach target frequency (s)
+      float f_target_hz{0.0f};  // target electrical frequency (Hz)
     };
 
-    /** Default ctor uses default Config. */
     OpenLoopAngle();
-
-    /** Explicit configuration ctor. */
     explicit OpenLoopAngle(const Config& cfg);
 
-    /** Set new configuration at runtime. */
     void configure(const Config& cfg);
 
-    /** Set input command (typically -1..+1). */
-    void set_command(float cmd);
+    /** Reset angle/speed state. */
+    void reset(float theta0_rad = 0.0f, float fe0_hz = 0.0f);
 
-    /** Reset angle to theta_elec [rad]. */
-    void reset(float theta_elec_rad = 0.0f);
-
-    /** One control step; returns new electrical angle in [rad]. */
+    /**
+     * Update angle using an internal dt based on a monotonic timer.
+     * Falls back to a small fixed step if timer is not available.
+     * Returns current electrical angle in radians [0, 2π).
+     */
     float update();
 
-    /** Getters. */
-    [[nodiscard]] float angle() const { return theta_elec_rad_; }
-    [[nodiscard]] float omega() const { return omega_elec_rad_s_; }
-    [[nodiscard]] Config config() const { return cfg_; }
+    /**
+     * Update angle by an explicit dt (seconds). If dt <= 0, state is not advanced.
+     * Returns current electrical angle in radians [0, 2π).
+     */
+    float update(float dt_s);
+
+    /** Current electrical angle in radians [0, 2π). */
+    [[nodiscard]] float electrical_angle() const { return theta_e_; }
+
+    /** Current electrical speed (Hz). */
+    [[nodiscard]] float electrical_speed_hz() const { return fe_hz_; }
 
   private:
     Config cfg_{};
-    float cmd_ = 0.0f;
-    float omega_elec_rad_s_ = 0.0f;
-    float theta_elec_rad_   = 0.0f;
+    float  theta_e_{0.0f};     // electrical angle [rad], wrapped to [0, 2π)
+    float  fe_hz_{0.0f};       // electrical speed [Hz]
+
+    // For no-arg update() timing
+    std::uint32_t last_us_{0};
   };
 
 } // namespace infinity_esc_core
