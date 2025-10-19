@@ -1,7 +1,7 @@
 #pragma once
 /**
  * @file board_common.hpp
- * @brief Common board include resolver and safe defaults for all supported MCU families.
+ * @brief Common board includes resolver and safe defaults for all supported MCU families.
  *
  * Supported:
  *   - STM32G4  (e.g., stm32g431x)
