@@ -42,10 +42,10 @@ Scope: Consolidated roadmap covering all firmware, HAL, safety, telemetry, and b
 ### Phase 5: Telemetry Core
 27. [x] Define telemetry abstraction layer (UART/CAN ready).
 28. [x] Implement command/response protocol with CRC.
-29. [ ] Add streaming telemetry (Id, Iq, Vbus, Temp, RPM).
-30. [ ] Add telemetry commands: `GET_FAULTS`, `CLEAR_FAULTS`, `GET_PARAM`, `SET_PARAM`.
-31. [ ] Add parameter CRC validation.
-32. [ ] Extend CLI tool for live telemetry view.
+29. [x] Add streaming telemetry (Id, Iq, Vbus, Temp, RPM).
+30. [x] Add telemetry commands: `GET_FAULTS`, `CLEAR_FAULTS`, `GET_PARAM`, `SET_PARAM`.
+31. [x] Add parameter CRC validation.
+32. [x] Extend CLI tool for live telemetry view.
 
 ### Phase 6: Build System & Testing
 33. [x] Add unit tests for math and control components.
