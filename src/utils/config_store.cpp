@@ -7,7 +7,7 @@ namespace infinity_esc_core {
 
 // ---------- CRC32 (poly 0xEDB88320) ----------
 static uint32_t crc32(const void* data, size_t n) {
-  const uint8_t* p = static_cast<const uint8_t*>(data);
+  const auto* p = static_cast<const uint8_t*>(data);
   uint32_t crc = 0xFFFFFFFFu;
   for (size_t i = 0; i < n; ++i) {
     crc ^= p[i];
@@ -26,7 +26,7 @@ struct Stored {
 };
 
 // Weak hooks for platform persistence (Flash/NVRAM). Provide overrides
-// in board layer if needed. Default: RAM-backed singleton (non-persistent).
+// in the board layer if needed. Default: RAM-backed singleton (non-persistent).
 extern "C" __attribute__((weak))
 bool platform_cfg_read(Stored& out) {
   static bool have = false;
