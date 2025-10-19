@@ -3,12 +3,13 @@
  * @file hal_stm32.hpp
  * @brief Cross-platform HAL facade used by the core and drivers.
  *
- * Host builds provide safe stubs; MCU backends override where available.
+ * Primary namespace is infinity::esc::hal (matches existing project code).
+ * For compatibility, a secondary alias infinity_esc_core::hal is also provided.
  */
 
 #include <cstdint>
 
-namespace infinity_esc_core::hal {
+namespace infinity::esc::hal {
 
 // --------------------------- Time ---------------------------
 
@@ -23,17 +24,23 @@ void delay_us(uint32_t usec);
 /** Initialize PWM timers (frequency/deadtime are hints for the backend). */
 void pwm_init(uint32_t pwm_freq_hz = 20000, uint16_t deadtime_ns = 300);
 
-/** Optional: configure brake/kill input (BKIN) if available. */
+/** Configure brake/kill input (BKIN) behavior if available. */
 void pwm_config_bkin(bool enable, bool active_high);
 
-/** Optional: board gate enable pin (some designs). No-op if not present. */
+/** Optional: board gate enable pin (no-op if not present). */
 void gate_init();
 
 /** Arm or disarm the power stage outputs (gate driver enable + MOE). */
 void pwm_arm_outputs(bool enable);
 
-/** Query whether a hardware fault/BRK is currently asserted. */
+/** Query whether a hardware fault/BRK is currently asserted (live). */
 bool pwm_fault_active();
+
+/** Latched fault state (sticky until cleared). */
+bool pwm_fault_latched();
+
+/** Clear any latched PWM/BRK fault flags. */
+void pwm_fault_clear();
 
 /**
  * Write 3-phase duty commands (normalized 0..1).
@@ -79,14 +86,10 @@ float read_adc(uint8_t channel);
 /** Optional platform init (clocks, GPIOs, peripherals). */
 void init();
 
-} // namespace infinity_esc_core::hal
+} // namespace infinity::esc::hal
 
-// -------------------------------------------------------------------
-// Backward-compatibility namespace alias
-// Many existing units refer to `infinity::esc::hal::...` or `hal::...`
-// (when compiled inside namespace infinity::esc). Provide an alias so
-// those references remain valid without touching all call sites.
-// -------------------------------------------------------------------
-namespace infinity { namespace esc {
-  namespace hal = ::infinity_esc_core::hal;
-} }
+// ------------------------------------------------------------------
+// Compatibility alias for code that included this header under
+// infinity_esc_core::hal in earlier revisions.
+// ------------------------------------------------------------------
+namespace infinity_esc_core { namespace hal = ::infinity::esc::hal; }
