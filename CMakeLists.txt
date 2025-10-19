@@ -42,10 +42,8 @@ add_library(infinity_esc_core
 
         # HAL (stub / reference)
         src/hw/hal_stm32.cpp
-        src/hw/hal_at32f421.cpp
         src/hw/drivers.cpp
         src/hw/current_sense.cpp
-        boards/remora/board_current_sense_defaults.cpp
 
         # Sensors (stub implementations; safe to link without hardware)
         src/sensors/imu_stub.cpp
@@ -69,7 +67,7 @@ elseif(BOARD MATCHES "stm32h7")
   set(BOARD_FAMILY "stm32h7")
 elseif(BOARD MATCHES "remora_at32f421" OR BOARD MATCHES "at32f421")
   set(BOARD_FAMILY "at32f4x1")
-  target_compile_definitions(infinity_esc_core PUBLIC ESC_TARGET_AT32F4X1)
+  target_compile_definitions(infinity_esc_core PUBLIC ESC_TARGET_AT32F4X1 ESC_BOARD_REMORA)
 else()
   message(FATAL_ERROR "Unsupported board: ${BOARD}")
 endif()
@@ -86,6 +84,7 @@ target_include_directories(infinity_esc_core
         # Board headers – safe for build, excluded from install
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/boards>
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/boards/${BOARD_FAMILY}>
+        # Ensure remora headers are visible even if BOARD_FAMILY != remora folder name
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/boards/remora>
 )
 
