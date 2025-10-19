@@ -9,11 +9,10 @@ namespace core_hal = ::infinity::esc::hal;
 namespace infinity_esc_core {
 
   namespace {
-    constexpr float PI   = 3.14159265358979323846f;
+    constexpr float PI     = 3.14159265358979323846f;
     constexpr float TWO_PI = 2.0f * PI;
 
     inline float wrap_0_2pi(float x) {
-      // fast wrap to [0, 2π)
       x = std::fmod(x, TWO_PI);
       if (x < 0.0f) x += TWO_PI;
       return x;
@@ -23,6 +22,11 @@ namespace infinity_esc_core {
   OpenLoopAngle::OpenLoopAngle() = default;
 
   OpenLoopAngle::OpenLoopAngle(const Config& cfg) : cfg_(cfg) {}
+
+  OpenLoopAngle::OpenLoopAngle(float ramp_time_s, float f_target_hz) {
+    cfg_.ramp_time_s = ramp_time_s;
+    cfg_.f_target_hz = f_target_hz;
+  }
 
   void OpenLoopAngle::configure(const Config& cfg) {
     cfg_ = cfg;
@@ -35,7 +39,7 @@ namespace infinity_esc_core {
   }
 
   float OpenLoopAngle::update() {
-    std::uint32_t now = core_hal::get_time_us();
+    std::uint32_t now  = core_hal::get_time_us();
     std::uint32_t prev = last_us_;
     last_us_ = now;
 
@@ -47,9 +51,7 @@ namespace infinity_esc_core {
       dt_s = static_cast<float>((0xFFFFFFFFu - prev) + 1u + now) * 1e-6f;
     }
 
-    // If first call or dt too small, use a small safe step.
-    if (dt_s <= 0.0f) dt_s = 0.001f; // 1 ms
-
+    if (dt_s <= 0.0f) dt_s = 0.001f; // 1 ms fallback
     return update(dt_s);
   }
 
