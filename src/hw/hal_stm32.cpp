@@ -48,13 +48,17 @@ bool pwm_fault_active() {
 }
 
 bool pwm_fault_latched() {
-  // On host, latched == instantaneous OR any previous simulated latch.
-  // Since instantaneous is always false here, this just returns stored latch.
+  // On host, latched == stored latch value.
   return g_fault_latched.load(std::memory_order_acquire);
 }
 
 void pwm_fault_clear() {
   g_fault_latched.store(false, std::memory_order_release);
+}
+
+bool gate_fault_active() {
+  // Host stub: treat gate-driver fault same as pwm fault.
+  return pwm_fault_active();
 }
 
 static inline float clamp01(float x) {
