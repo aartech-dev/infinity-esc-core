@@ -1,6 +1,16 @@
-#include "infinity_esc_core/sensors/rpm.hpp"
+#include "infinity_esc_core/sensors/sensor_base.hpp"
 
 namespace infinity::esc::sensors {
-  // All methods are inline in the header for RpmStub; this TU ensures a symbol is emitted if needed.
-  static_assert(true, "RpmStub translation unit");
-} // namespace infinity::esc::sensors
+
+  class RpmSensorStub : public SensorBase {
+  public:
+    void init() override {}
+    void update() override { _rpm = 1000.0f; } // Constant simulated RPM
+    [[nodiscard]] float rpm() const { return _rpm; }
+  private:
+    float _rpm{0.0f};
+  };
+
+  RpmSensorStub g_rpm_sensor;
+
+}  // namespace infinity::esc::sensors
