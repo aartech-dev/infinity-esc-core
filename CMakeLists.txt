@@ -15,7 +15,7 @@ add_library(infinity_esc_core
         src/control/foc_core.cpp
         src/control/estimator.cpp
 
-        # Control (new: #13–#20 + observer)
+        # Control (extended)
         src/control/svpwm.cpp
         src/control/pi.cpp
         src/control/limiters.cpp
@@ -40,55 +40,63 @@ add_library(infinity_esc_core
         src/utils/config.cpp
         src/utils/config_store.cpp
 
-        # HAL (stub / reference)
+        # HAL (reference / stubs)
         src/hw/hal_stm32.cpp
         src/hw/drivers.cpp
         src/hw/current_sense.cpp
 
-        # Sensors (stub implementations; safe to link without hardware)
+        # Sensors (stubs)
         src/sensors/imu_stub.cpp
         src/sensors/temperature_stub.cpp
         src/sensors/rpm_stub.cpp
 )
 
 # ==========================================================
-# Board Selection (header-only; paths exposed to target)
+# Board selection & compile-time defines
 # ==========================================================
-# Add Remora/AT32 to the known targets
-set(BOARD "stm32g431x" CACHE STRING "Target board (e.g. stm32g431x, stm32f405x, stm32h7_m4_dual, remora_at32f421)")
+set(BOARD "stm32g431x" CACHE STRING
+        "Target board (e.g. stm32g431x, stm32f405x, stm32h7_m4_dual, remora_at32f421)")
 message(STATUS "Building for board: ${BOARD}")
 
 if(BOARD MATCHES "stm32g4")
   set(BOARD_FAMILY "stm32g4")
   target_compile_definitions(infinity_esc_core PUBLIC ESC_TARGET_STM32G4)
+
 elseif(BOARD MATCHES "stm32f4")
   set(BOARD_FAMILY "stm32f4")
+  target_compile_definitions(infinity_esc_core PUBLIC ESC_TARGET_STM32F4)
+
 elseif(BOARD MATCHES "stm32h7")
   set(BOARD_FAMILY "stm32h7")
+  target_compile_definitions(infinity_esc_core PUBLIC ESC_TARGET_STM32H7)
+
 elseif(BOARD MATCHES "remora_at32f421" OR BOARD MATCHES "at32f421")
   set(BOARD_FAMILY "at32f4x1")
+  # Enable Remora/AT32F421 paths in headers and sources
   target_compile_definitions(infinity_esc_core PUBLIC ESC_TARGET_AT32F4X1 ESC_BOARD_REMORA)
+
 else()
   message(FATAL_ERROR "Unsupported board: ${BOARD}")
 endif()
 
 target_compile_definitions(infinity_esc_core PUBLIC "TARGET_BOARD_${BOARD}")
 
-# Public headers + board header paths
+# ==========================================================
+# Public headers & board include paths
+# ==========================================================
 include(GNUInstallDirs)
+
 target_include_directories(infinity_esc_core
         PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
-
-        # Board headers – safe for build, excluded from install
+        # Board headers (build-only)
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/boards>
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/boards/${BOARD_FAMILY}>
-        # Ensure remora headers are visible even if BOARD_FAMILY != remora folder name
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/boards/remora>
 )
 
-# Optional: list board headers visibly in IDE
+# List headers for IDE visibility (no build effect)
 target_sources(infinity_esc_core PRIVATE
         boards/board_common.hpp
         boards/stm32g4/board_stm32g431x.hpp
@@ -103,37 +111,39 @@ if(BOARD_FAMILY STREQUAL "stm32g4")
           boards/stm32g4/board_uart_stm32g4.cpp
   )
 elseif(BOARD_FAMILY STREQUAL "at32f4x1")
-  # Remora / AT32F421 backend and board overrides
   target_sources(infinity_esc_core PRIVATE
           boards/remora/board_current_sense_defaults.cpp
           src/hw/hal_at32f421.cpp
   )
 endif()
 
-# Link C math lib on UNIX; harmless on Linux CI. On Windows the linker ignores it.
+# Link C math library when available (no-op on some platforms)
 target_link_libraries(infinity_esc_core PUBLIC m)
 
 # ==========================================================
-# Unit Tests
+# Tests (enabled if files exist)
 # ==========================================================
 enable_testing()
 
-add_executable(test_math tests/test_math.cpp)
-target_link_libraries(test_math PRIVATE infinity_esc_core)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_math.cpp")
+  add_executable(test_math tests/test_math.cpp)
+  target_link_libraries(test_math PRIVATE infinity_esc_core)
+  add_test(NAME MathTests COMMAND test_math)
+endif()
 
-add_executable(test_foc tests/test_foc.cpp)
-target_link_libraries(test_foc PRIVATE infinity_esc_core)
-
-add_test(NAME MathTests COMMAND test_math)
-add_test(NAME FocTests  COMMAND test_foc)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_foc.cpp")
+  add_executable(test_foc tests/test_foc.cpp)
+  target_link_libraries(test_foc PRIVATE infinity_esc_core)
+  add_test(NAME FocTests COMMAND test_foc)
+endif()
 
 # ==========================================================
-# Example firmware (STM32/AT32 reference)
+# Examples / firmware
 # ==========================================================
 add_subdirectory(examples/stm32_firmware)
 
 # ==========================================================
-# Export and install as a CMake package
+# CMake package export & installation
 # ==========================================================
 set(INSTALL_CONFIGDIR ${CMAKE_INSTALL_LIBDIR}/cmake/InfinityEscCore)
 
@@ -159,11 +169,17 @@ write_basic_package_version_file(
         COMPATIBILITY SameMajorVersion
 )
 
-configure_package_config_file(
-        cmake/InfinityEscCoreConfig.cmake
-        "${CMAKE_CURRENT_BINARY_DIR}/InfinityEscCoreConfig.cmake"
-        INSTALL_DESTINATION ${INSTALL_CONFIGDIR}
-)
+# Provide a simple config shim; if you have a .in template keep it, else use this file
+if(EXISTS "${CMAKE_SOURCE_DIR}/cmake/InfinityEscCoreConfig.cmake")
+  configure_package_config_file(
+          cmake/InfinityEscCoreConfig.cmake
+          "${CMAKE_CURRENT_BINARY_DIR}/InfinityEscCoreConfig.cmake"
+          INSTALL_DESTINATION ${INSTALL_CONFIGDIR}
+  )
+else()
+  file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/InfinityEscCoreConfig.cmake"
+          "include(\"\${CMAKE_CURRENT_LIST_DIR}/InfinityEscCoreTargets.cmake\")\n")
+endif()
 
 install(FILES
         "${CMAKE_CURRENT_BINARY_DIR}/InfinityEscCoreConfig.cmake"
@@ -186,7 +202,7 @@ set(CPACK_PACKAGE_HOMEPAGE_URL "https://gitlab.com/slotracing/infinity-racing/in
 set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_SOURCE_DIR}/LICENSE")
 set(CPACK_RESOURCE_FILE_README "${CMAKE_SOURCE_DIR}/README.md")
 
-# Archive (tar.gz and zip) formats
+# Archives
 set(CPACK_GENERATOR "TGZ;ZIP")
 
 set(CPACK_SOURCE_IGNORE_FILES
@@ -195,6 +211,5 @@ set(CPACK_SOURCE_IGNORE_FILES
         "/legacy/"
 )
 
-# Define archive filenames
 set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-${PROJECT_VERSION}")
 set(CPACK_SOURCE_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-${PROJECT_VERSION}-src")
