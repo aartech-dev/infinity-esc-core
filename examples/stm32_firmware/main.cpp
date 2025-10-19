@@ -15,6 +15,7 @@
 #include <infinity_esc_core/observer.hpp>
 #include <infinity_esc_core/adc_watchdog.hpp>
 #include <infinity_esc_core/config_store.hpp>
+#include <infinity_esc_core/current_sense.hpp>
 
 // Telemetry & command bus
 #include <infinity_esc_core/telemetry_frames.hpp>
@@ -64,7 +65,7 @@ int main() {
 
   // ADC setup
   hal::adc_init_sync();
-  hal::adc_calibrate_offsets(/*samples=*/256, /*delay_us=*/50);
+  hal::adc_calibrate_offsets(/*samples=*/256, /*inter_sample_delay_us=*/50);
   hal::adc_start();
 
   // Safety & ADC watchdog
@@ -81,6 +82,10 @@ int main() {
   awd.vbus_min = 1;  awd.vbus_max = 4094;
   awd.debounce = 4;
   safety_ns::adcwd_init(awd);
+
+  // Current sense configuration + auto offset calibration
+  auto cs_cfg = control::board_current_sense_defaults();
+  control::current_sense_init(cs_cfg, /*run_auto_calib=*/true);
 
   // Controllers & limiters
   control::PI iq_pi({ .kp=0.2f, .ki=150.0f, .umin=-1.0f, .umax=1.0f,
@@ -137,7 +142,7 @@ int main() {
       s2.armed       = armed_state;
       s2.vbus_V      = as.v_bus;
       s2.temp_C      = as.temp_c;
-      s2.theta_e_rad = observer.state().theta_e;     // report observer theta
+      s2.theta_e_rad = observer.state().theta_e;
       s2.fe_hz       = observer.state().fe_hz;
       infinity_esc_core::TelemetryV2::write_line(s2, example_uart::sink);
     }
@@ -148,13 +153,11 @@ int main() {
   const float dt_s = 1.0f / ctrl_hz;
   uint32_t ticks = 0;
 
-  // Arm gating logic (OK window)
   bool ready_to_arm = false;
   uint32_t ok_stable_cnt = 0;
 
-  // Observer handover: after minimum OL time and valid Vbus
   bool use_observer = false;
-  const uint32_t min_ol_ticks = static_cast<uint32_t>((cfg.f_align_s + cfg.f_ramp_s) * ctrl_hz);
+  const auto min_ol_ticks = static_cast<uint32_t>((cfg.f_align_s + cfg.f_ramp_s) * ctrl_hz);
 
   while (true) {
     // 1) Safety + ADC watchdog
@@ -182,63 +185,57 @@ int main() {
     // 2) Read latest ADC snapshot
     hal::AdcSample s{}; hal::adc_read_latest(s);
 
+    // 2b) Convert raw ADC to physical phase currents
+    const auto i_ph = control::current_sense_from_adc(s);
+
+    // 2c) Clarke to alpha/beta
+    float i_alpha = 0.0f, i_beta = 0.0f;
+    control::Clarke::to_alpha_beta(i_ph.ia_A, i_ph.ib_A, i_alpha, i_beta);
+
     // 3) Reference inputs (commandable)
     float iq_ref = g_iq_ref_cmd;
     float id_ref = g_id_ref_cmd;
 
     // 4) Limiters
-    auto lims = cur_lim.update_limits(/*temp_C=*/s.temp_c, /*vbus_V=*/s.v_bus);
+    auto lims = cur_lim.update_limits(/*temperature_C=*/s.temp_c, /*vbus_V=*/s.v_bus);
     cur_lim.apply(iq_ref, id_ref);
     iq_ref = iq_slew.update(iq_ref, dt_s);
 
-    // 5) Electrical angle source selection
-    float theta_e = 0.0f;
-    float fe_hz   = 0.0f;
+    // 5) PI control using measured dq currents
+    // For PI, we need dq-measured currents -> Park(i_alpha, i_beta, theta)
+    // We'll compute theta first using OL/observer selection, then PI.
 
-    // Compute dq voltage commands via PI below; for observer we need αβ too.
-    // PI control (placeholder: replace with measured dq currents)
-    const float iq_meas = 0.0f;
-    const float id_meas = 0.0f;
-    const float vq_cmd = iq_pi.update(iq_ref, iq_meas, dt_s);
-    const float vd_cmd = id_pi.update(id_ref, id_meas, dt_s);
-
-    // Inverse Park basis (we'll fill theta_e first, then compute αβ)
-    float v_alpha = 0.0f, v_beta  = 0.0f;
-
-    // Handover criterion: after align+ramp and Vbus above threshold
+    // Angle selection / handover
     if (!use_observer) {
-      if (ticks >= min_ol_ticks && s.v_bus >= ob_cfg.vbus_min_enable) {
+      if (ticks >= min_ol_ticks && s.v_bus >= 3.0f) { // basic enable guard
         use_observer = true;
-        // Seed observer speed with open-loop target to ease lock-in
         observer.reset(theta_ol.update(0.0f), cfg.fe_target_hz);
       }
     }
 
+    float theta_e = use_observer ? observer.state().theta_e : theta_ol.update(dt_s);
+
+    // Measured dq from currents
+    float id_meas = 0.0f, iq_meas = 0.0f;
+    control::Park::to_dq(i_alpha, i_beta, theta_e, id_meas, iq_meas);
+
+    // PI control
+    const float vq_cmd = iq_pi.update(iq_ref, iq_meas, dt_s);
+    const float vd_cmd = id_pi.update(id_ref, id_meas, dt_s);
+
+    // Observer update if enabled (needs αβ voltages actually applied)
+    float v_alpha = 0.0f, v_beta  = 0.0f;
+    control::Park::inv(vd_cmd, vq_cmd, theta_e, v_alpha, v_beta);
+
     if (use_observer) {
-      // Use last θ to generate αβ for the current PWM cycle (predictive)
-      theta_e = observer.state().theta_e;
-      control::Park::inv(vd_cmd, vq_cmd, theta_e, v_alpha, v_beta);
-
-      // Currents Clarke transform (placeholder: set to zero until wired)
-      float i_alpha = 0.0f, i_beta = 0.0f;
-      // TODO: when ADC currents available, compute:
-      // control::Clarke::to_alpha_beta(i_a, i_b, i_alpha, i_beta);
-
-      // Update observer with actual applied αβ voltages and measured currents
       theta_e = observer.update(v_alpha, v_beta, i_alpha, i_beta, s.v_bus, dt_s);
-      fe_hz   = observer.state().fe_hz;
-    } else {
-      // Open-loop phase for alignment/ramp
-      theta_e = theta_ol.update(dt_s);
-      fe_hz   = theta_ol.electrical_speed_hz();
-      control::Park::inv(vd_cmd, vq_cmd, theta_e, v_alpha, v_beta);
     }
 
-    // 6) SVPWM with linear region limit
+    // SVPWM with linear region limit
     float sv_scale = 1.0f;
     control::svpwm_apply_saturated(v_alpha, v_beta, s.v_bus, &sv_scale);
 
-    // 7) Periodic telemetry (50 Hz): tlm + tlm2 (report θ from active source)
+    // Periodic telemetry (50 Hz): tlm + tlm2
     if ((ticks % 200) == 0) {
       // tlm v1
       infinity_esc_core::TlmSnapshot snap{};
@@ -267,7 +264,7 @@ int main() {
       s2.vbus_V    = s.v_bus;
       s2.temp_C    = s.temp_c;
       s2.theta_e_rad = theta_e;
-      s2.fe_hz       = fe_hz;
+      s2.fe_hz       = use_observer ? observer.state().fe_hz : theta_ol.electrical_speed_hz();
       s2.iq_ref_A    = iq_ref;
       s2.id_ref_A    = id_ref;
       s2.vq_cmd      = vq_cmd;
@@ -280,7 +277,7 @@ int main() {
       infinity_esc_core::TelemetryV2::write_line(s2, example_uart::sink);
     }
 
-    // 8) Command RX (UART adapter; nonblocking)
+    // Command RX (UART adapter; nonblocking)
     char rxbuf[96];
     const size_t n = example_uart::read_nonblocking(rxbuf, sizeof(rxbuf));
     if (n) { cmd.feed(rxbuf, n); }
