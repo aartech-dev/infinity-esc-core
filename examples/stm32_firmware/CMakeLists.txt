@@ -7,6 +7,8 @@ project(example_stm32 LANGUAGES C CXX)
 add_executable(example_stm32
         main.cpp
         platform_config.hpp
+        uart_adapter.cpp
+        uart_adapter.hpp
 )
 
 # Inherit public include dirs from the core; add this example dir and boards/
@@ -64,6 +66,8 @@ if(INFINITY_BUILD_MCU)
   add_executable(firmware_stm32
           main.cpp
           platform_config.hpp
+          uart_adapter.cpp
+          uart_adapter.hpp
           ${BOARD_STARTUP_SOURCES}
   )
 
