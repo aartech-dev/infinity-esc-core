@@ -28,7 +28,7 @@ set_target_properties(example_stm32 PROPERTIES
         CXX_STANDARD_REQUIRED YES
 )
 
-# Propagate compile definitions from the core (e.g., ESC_TARGET_STM32G4)
+# Propagate compile definitions from the core (e.g., ESC_TARGET_STM32G4/AT32F4X1)
 get_target_property(_core_defs infinity_esc_core COMPILE_DEFINITIONS)
 if(_core_defs)
   target_compile_definitions(example_stm32 PRIVATE ${_core_defs})
@@ -55,12 +55,12 @@ install(TARGETS example_stm32
 # ------------------------------------------------------------
 # Optional embedded build (MCU ELF) — OFF by default
 # ------------------------------------------------------------
-option(INFINITY_BUILD_MCU "Build embedded STM32 firmware target" OFF)
+option(INFINITY_BUILD_MCU "Build embedded STM32/AT32 firmware target" OFF)
 
 if(INFINITY_BUILD_MCU)
   message(STATUS "Embedded firmware build enabled (INFINITY_BUILD_MCU=ON)")
 
-  # Resolve board family, startup, and linker
+  # Resolve board family, startup, and linker (maps BOARD -> startup/linker paths)
   include(${CMAKE_SOURCE_DIR}/cmake/Boards.cmake)
 
   add_executable(firmware_stm32
@@ -91,9 +91,11 @@ if(INFINITY_BUILD_MCU)
     target_compile_definitions(firmware_stm32 PRIVATE ${_core_defs2})
   endif()
 
-  # Linker script if provided by Boards.cmake
+  # Linker script if provided by Boards.cmake (required for MCU build)
   if(BOARD_LINKER_SCRIPT)
     target_link_options(firmware_stm32 PRIVATE "-T${BOARD_LINKER_SCRIPT}")
+  else()
+    message(FATAL_ERROR "No BOARD_LINKER_SCRIPT set for BOARD='${BOARD}' – check cmake/Boards.cmake and boards/<family>/linker/")
   endif()
 
   # Output name includes BOARD if provided
@@ -111,14 +113,23 @@ if(INFINITY_BUILD_MCU)
           LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/examples"
   )
 
-  # Post-build .bin
-  find_program(OBJCOPY arm-none-eabi-objcopy objcopy)
+  # Post-build .bin (uses objcopy if available)
+  # Tries both GNU triplet name and generic 'objcopy' to support different toolchains
+  find_program(OBJCOPY arm-none-eabi-objcopy)
+  if(NOT OBJCOPY)
+    find_program(OBJCOPY objcopy)
+  endif()
+
   if(OBJCOPY)
     add_custom_command(TARGET firmware_stm32 POST_BUILD
-            COMMAND ${OBJCOPY} -O binary $<TARGET_FILE:firmware_stm32> $<TARGET_FILE_DIR:firmware_stm32>/$<TARGET_FILE_BASE_NAME:firmware_stm32>.bin
+            COMMAND ${OBJCOPY} -O binary
+            $<TARGET_FILE:firmware_stm32>
+            $<TARGET_FILE_DIR:firmware_stm32>/$<TARGET_FILE_BASE_NAME:firmware_stm32>.bin
             COMMENT "Generating firmware binary (.bin) with objcopy"
             VERBATIM
     )
+  else()
+    message(WARNING "objcopy not found — .bin artifact will not be generated")
   endif()
 
   # Optional install of the embedded firmware ELF/BIN
