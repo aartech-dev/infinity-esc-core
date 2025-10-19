@@ -3,10 +3,16 @@
  * @file angle_source.hpp
  * @brief Open-loop electrical angle generator with simple frequency ramp.
  *
- * This header provides the API expected by examples/stm32_firmware/main.cpp:
- *  - brace-init constructor via Config
- *  - update(float dt_s) overload and a no-arg update()
- *  - electrical_speed_hz() accessor
+ * API:
+ *  - OpenLoopAngle()
+ *  - OpenLoopAngle(const Config&)
+ *  - OpenLoopAngle(float ramp_time_s, float f_target_hz)   // convenience
+ *  - configure(const Config&)
+ *  - reset(theta0_rad, fe0_hz)
+ *  - update()                    // uses hal::get_time_us() delta
+ *  - update(float dt_s)          // explicit dt
+ *  - electrical_angle()          // radians [0, 2π)
+ *  - electrical_speed_hz()       // Hz
  */
 
 #include <cstdint>
@@ -22,6 +28,7 @@ namespace infinity_esc_core {
 
     OpenLoopAngle();
     explicit OpenLoopAngle(const Config& cfg);
+    OpenLoopAngle(float ramp_time_s, float f_target_hz); // convenience
 
     void configure(const Config& cfg);
 
@@ -33,13 +40,13 @@ namespace infinity_esc_core {
      * Falls back to a small fixed step if timer is not available.
      * Returns current electrical angle in radians [0, 2π).
      */
-    float update();
+    [[nodiscard]] float update();
 
     /**
      * Update angle by an explicit dt (seconds). If dt <= 0, state is not advanced.
      * Returns current electrical angle in radians [0, 2π).
      */
-    float update(float dt_s);
+    [[nodiscard]] float update(float dt_s);
 
     /** Current electrical angle in radians [0, 2π). */
     [[nodiscard]] float electrical_angle() const { return theta_e_; }
