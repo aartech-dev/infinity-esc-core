@@ -5,11 +5,12 @@
 #include <chrono>
 #include <thread>
 
-namespace infinity_esc_core::hal {
+namespace infinity::esc::hal {
 
 // Internal storage (host)
-static std::atomic<bool> g_inited{false};
-static std::atomic<AdcSample> g_last{};
+static std::atomic<bool>       g_inited{false};
+static std::atomic<AdcSample>  g_last{};
+static std::atomic<bool>       g_fault_latched{false};
 
 // --------------------------- Time ---------------------------
 
@@ -42,8 +43,18 @@ void pwm_arm_outputs(bool /*enable*/) {
 }
 
 bool pwm_fault_active() {
-  // Stub: no fault on host
+  // Stub: no instantaneous hardware fault on host
   return false;
+}
+
+bool pwm_fault_latched() {
+  // On host, latched == instantaneous OR any previous simulated latch.
+  // Since instantaneous is always false here, this just returns stored latch.
+  return g_fault_latched.load(std::memory_order_acquire);
+}
+
+void pwm_fault_clear() {
+  g_fault_latched.store(false, std::memory_order_release);
 }
 
 static inline float clamp01(float x) {
@@ -105,4 +116,4 @@ void init() {
   g_inited.store(true, std::memory_order_release);
 }
 
-} // namespace infinity_esc_core::hal
+} // namespace infinity::esc::hal
