@@ -11,9 +11,15 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # Core library
 # ==========================================================
 add_library(infinity_esc_core
-        # Control
+        # Control (existing)
         src/control/foc_core.cpp
         src/control/estimator.cpp
+
+        # Control (new: #13–#20)
+        src/control/svpwm.cpp
+        src/control/pi.cpp
+        src/control/limiters.cpp
+        src/control/current_limit.cpp
 
         # Safety
         src/safety/safety.cpp
@@ -39,12 +45,12 @@ add_library(infinity_esc_core
 # ==========================================================
 # Board Selection (header-only; paths exposed to target)
 # ==========================================================
-# Boards directory is at repo root, next to src/ and include/
 set(BOARD "stm32g431x" CACHE STRING "Target board (e.g. stm32g431x, stm32f405x, stm32h7_m4_dual)")
 message(STATUS "Building for board: ${BOARD}")
 
 if(BOARD MATCHES "stm32g4")
   set(BOARD_FAMILY "stm32g4")
+  target_compile_definitions(infinity_esc_core PUBLIC ESC_TARGET_STM32G4)
 elseif(BOARD MATCHES "stm32f4")
   set(BOARD_FAMILY "stm32f4")
 elseif(BOARD MATCHES "stm32h7")
@@ -56,7 +62,6 @@ endif()
 target_compile_definitions(infinity_esc_core PUBLIC "TARGET_BOARD_${BOARD}")
 
 # Public headers + board header paths
-# Note: include/ uses BUILD/INSTALL interface for package consumers
 include(GNUInstallDirs)
 target_include_directories(infinity_esc_core
         PUBLIC
@@ -69,7 +74,6 @@ target_include_directories(infinity_esc_core
 )
 
 # Optional: make IDE (CLion) list board headers in the project tree
-# (no effect on build, only visibility)
 target_sources(infinity_esc_core PRIVATE
         boards/board_common.hpp
         boards/stm32g4/board_stm32g431x.hpp
@@ -162,6 +166,5 @@ set(CPACK_SOURCE_IGNORE_FILES
         "/legacy/"
 )
 
-# Define archive filenames
 set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-${PROJECT_VERSION}")
 set(CPACK_SOURCE_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-${PROJECT_VERSION}-src")
