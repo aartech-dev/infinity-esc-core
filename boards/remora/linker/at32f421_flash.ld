@@ -1,7 +1,4 @@
-/* AT32F421 (Remora) simple linker script
- * Adjust sizes to match your concrete part.
- * Example: 128K Flash, 32K RAM.
- */
+/* AT32F421 linker script — adjust sizes to your exact part. */
 MEMORY
 {
   FLASH (rx)  : ORIGIN = 0x08000000, LENGTH = 128K
