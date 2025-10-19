@@ -72,7 +72,6 @@ elseif(BOARD MATCHES "stm32h7")
 
 elseif(BOARD MATCHES "remora_at32f421" OR BOARD MATCHES "at32f421")
   set(BOARD_FAMILY "at32f4x1")
-  # Enable Remora/AT32F421 defines (used by board_common.hpp dispatch)
   target_compile_definitions(infinity_esc_core PUBLIC ESC_TARGET_AT32F4X1 ESC_BOARD_REMORA)
 
 else()
@@ -105,8 +104,7 @@ target_sources(infinity_esc_core PRIVATE
         boards/remora/board_remora.hpp
 )
 
-# Board-specific sources for the **core library only**
-# (Do NOT add startup or linker files here; those belong to firmware target.)
+# Board-specific sources for the core library only
 if(BOARD_FAMILY STREQUAL "stm32g4")
   target_sources(infinity_esc_core PRIVATE
           boards/stm32g4/board_uart_stm32g4.cpp
@@ -118,8 +116,26 @@ elseif(BOARD_FAMILY STREQUAL "at32f4x1")
   )
 endif()
 
-# Link C math library when available (no-op on some platforms)
+# ==========================================================
+# Libraries
+# ==========================================================
+# C math lib (no-op where not needed)
 target_link_libraries(infinity_esc_core PUBLIC m)
+
+# libatomic is needed on some hosts when using std::atomic on non-lock-free types.
+# Link it ONLY for host builds with GCC (avoid bare-metal toolchains).
+if(NOT DEFINED INFINITY_BUILD_MCU OR NOT INFINITY_BUILD_MCU)
+  if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    find_library(ATOMIC_LIB atomic)
+    if(ATOMIC_LIB)
+      message(STATUS "Linking libatomic for host build: ${ATOMIC_LIB}")
+      target_link_libraries(infinity_esc_core PUBLIC ${ATOMIC_LIB})
+    else()
+      # Fallback name if find_library fails on some distros
+      target_link_libraries(infinity_esc_core PUBLIC atomic)
+    endif()
+  endif()
+endif()
 
 # ==========================================================
 # Tests (enabled if files exist)
@@ -202,14 +218,11 @@ set(CPACK_PACKAGE_HOMEPAGE_URL "https://gitlab.com/slotracing/infinity-racing/in
 set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_SOURCE_DIR}/LICENSE")
 set(CPACK_RESOURCE_FILE_README "${CMAKE_SOURCE_DIR}/README.md")
 
-# Archives
 set(CPACK_GENERATOR "TGZ;ZIP")
-
 set(CPACK_SOURCE_IGNORE_FILES
         "/build/"
         "/\\.git/"
         "/legacy/"
 )
-
 set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-${PROJECT_VERSION}")
 set(CPACK_SOURCE_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-${PROJECT_VERSION}-src")
