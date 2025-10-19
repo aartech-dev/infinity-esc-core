@@ -1,65 +1,48 @@
 #pragma once
 /**
  * @file board_common.hpp
- * @brief Minimal common board abstraction for Infinity-ESC Core.
+ * @brief Common board include resolver and safe defaults for all supported MCU families.
  *
- * This header provides:
- *  - Compile-time BOARD / FAMILY detection from TARGET_BOARD_* define
- *  - A tiny BoardInfo struct with name/family
- *  - Safe inline stubs for basic readings (voltage/current/temperature)
- *  - A lightweight init_board() hook
- *
- * Board-specific headers (e.g. stm32g4/board_stm32g431x.hpp) may include this
- * file and provide additional helpers. If they provide stronger (non-inline)
- * functions with the same signature, prefer different function names to avoid
- * ODR conflicts. The core can always call these inline stubs safely.
+ * Supported:
+ *   - STM32G4  (e.g., stm32g431x)
+ *   - STM32F4  (e.g., stm32f405x)
+ *   - STM32H7  (e.g., stm32h7_m4_dual)
+ *   - AT32F4x1 / Remora ESC (e.g., remora_at32f421)
  */
 
 #include <cstdint>
+#include <cstdio>
 
-#if   defined(TARGET_BOARD_stm32g431x)
-  #define INFINITY_ESC_BOARD_NAME   "stm32g431x"
-  #define INFINITY_ESC_BOARD_FAMILY "stm32g4"
-#elif defined(TARGET_BOARD_stm32g474x)
-  #define INFINITY_ESC_BOARD_NAME   "stm32g474x"
-  #define INFINITY_ESC_BOARD_FAMILY "stm32g4"
-#elif defined(TARGET_BOARD_stm32f405x)
-  #define INFINITY_ESC_BOARD_NAME   "stm32f405x"
-  #define INFINITY_ESC_BOARD_FAMILY "stm32f4"
-#elif defined(TARGET_BOARD_stm32h7_m4_dual)
-  #define INFINITY_ESC_BOARD_NAME   "stm32h7_m4_dual"
-  #define INFINITY_ESC_BOARD_FAMILY "stm32h7"
-#elif defined(TARGET_BOARD_stm32h743x)
-  #define INFINITY_ESC_BOARD_NAME   "stm32h743x"
-  #define INFINITY_ESC_BOARD_FAMILY "stm32h7"
+#if defined(ESC_TARGET_STM32G4)
+  #include "stm32g4/board_stm32g431x.hpp"
+#elif defined(ESC_TARGET_STM32F4)
+  #include "stm32f4/board_stm32f405x.hpp"
+#elif defined(ESC_TARGET_STM32H7)
+  #include "stm32h7/board_stm32h7_m4_dual.hpp"
+#elif defined(ESC_TARGET_AT32F4X1) || defined(ESC_BOARD_REMORA)
+  #include "remora/board_remora.hpp"
 #else
-  #define INFINITY_ESC_BOARD_NAME   "unknown"
-  #define INFINITY_ESC_BOARD_FAMILY "unknown"
+  #warning "No specific ESC_TARGET_* macro defined – using generic defaults."
+  namespace infinity::esc::board {
+    inline constexpr const char* unknown_board = "Generic Board";
+    struct BoardInfo {
+      const char* name   = unknown_board;
+      const char* family = "generic";
+      uint32_t pwm_freq_hz = 20000;
+      uint16_t deadtime_ns = 300;
+    };
+    inline constexpr BoardInfo info{};
+    inline void init_board() { std::printf("Board init: %s\n", info.name); }
+  }
 #endif
 
+// ===========================================================
+// Common safety and info utilities
+// ===========================================================
 namespace infinity::esc::board {
 
-struct BoardInfo {
-  const char* name;
-  const char* family;
-};
+    inline void print_info() {
+      std::printf("Board: %s (family: %s)\n", info.name, info.family);
+    }
 
-inline constexpr BoardInfo info{
-  INFINITY_ESC_BOARD_NAME,
-  INFINITY_ESC_BOARD_FAMILY
-};
-
-inline void  init_board() noexcept {}
-inline float read_voltage() noexcept { return 12.0f; }
-inline float read_current() noexcept { return 0.0f; }
-inline float read_temperature() noexcept { return 25.0f; }
-
-struct Capabilities {
-  bool has_can  : 1 {false};
-  bool has_uart : 1 {true};
-  bool has_ble  : 1 {false};
-  bool has_imu  : 1 {false};
-};
-inline constexpr Capabilities caps{};
-
-} // namespace infinity::esc::board
+  } // namespace infinity::esc::board
