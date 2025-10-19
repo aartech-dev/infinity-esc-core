@@ -1,29 +1,64 @@
 #pragma once
 /**
  * @file hal_stm32.hpp
- * @brief Minimal HAL functions used by the core and driver facades.
+ * @brief STM32G4 HAL interface (ADC sync + DMA + timing stubs).
  *
- * NOTE: This matches the existing project pattern where HAL is a free-function
- * facade (not a class) under namespace infinity::esc::hal.
+ * This header updates the legacy HAL stub to support synchronized
+ * ADC acquisition with DMA and introduces AdcSample structure.
+ * It keeps compatibility with the existing free-function design.
  */
 
 #include <cstdint>
+#include <cstddef>
 
 namespace infinity::esc::hal {
 
-  /** Initialize a platform (clock, GPIO, ADC, PWM, UART). Stub for host builds. */
-  void init();
+// -----------------------------------------------------------------------------
+// ADC sample structure (scaled + raw)
+// -----------------------------------------------------------------------------
+struct AdcSample {
+  float i_a = 0.0f;      ///< Phase A current [A]
+  float i_b = 0.0f;      ///< Phase B current [A]
+  float v_bus = 0.0f;    ///< DC-bus voltage [V]
+  float temp_c = 0.0f;   ///< Board temperature [°C]
 
-  /** Read an ADC channel as float volts (stub returns 0.0f). */
-  float read_adc(uint8_t channel);
+  uint16_t raw_i_a  = 0; ///< Raw ADC value (IA)
+  uint16_t raw_i_b  = 0; ///< Raw ADC value (IB)
+  uint16_t raw_vbus = 0; ///< Raw ADC value (VBUS)
+  uint16_t raw_temp = 0; ///< Raw ADC value (TEMP)
+};
 
-  /** Write PWM duty to a given channel (0..1). */
-  void write_pwm(uint8_t channel, float duty);
+// -----------------------------------------------------------------------------
+// Platform initialization and timing
+// -----------------------------------------------------------------------------
+/** Initialize system clocks and basic peripherals (stub for host builds). */
+void init();
 
-  /** Monotonic microseconds since start. */
-  uint32_t get_time_us();
+/** Return monotonic microseconds since start. */
+uint64_t get_time_us();
 
-  /** Busy/wait sleep for microseconds (host uses std::this_thread::sleep_for). */
-  void delay_us(uint32_t usec);
+/** Busy-wait delay in microseconds (MCU) or std::this_thread::sleep_for (host). */
+void delay_us(uint32_t usec);
+
+// -----------------------------------------------------------------------------
+// ADC synchronized capture (TIM1 trigger + DMA)
+// -----------------------------------------------------------------------------
+/** Configure synchronized ADC capture using TIM1 trigger. */
+void adc_init_sync();
+
+/** Start ADC conversions (DMA circular mode). */
+void adc_start();
+
+/** Stop ADC conversions safely. */
+void adc_stop();
+
+/** Read latest captured sample (scaled + raw). */
+void adc_read_latest(AdcSample& out);
+
+// -----------------------------------------------------------------------------
+// PWM output interface (placeholder until SVPWM stage)
+// -----------------------------------------------------------------------------
+/** Write normalized phase duties (−1..+1). */
+void write_pwm(float a, float b, float c);
 
 } // namespace infinity::esc::hal
