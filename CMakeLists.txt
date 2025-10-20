@@ -164,6 +164,9 @@ add_executable(test_telemetry_crc tests/test_telemetry_crc.cpp)
 target_link_libraries(test_telemetry_crc PRIVATE infinity_esc_core)
 add_test(NAME TelemetryCrcTests COMMAND test_telemetry_crc)
 
+add_executable(test_telemetry_frames tests/test_telemetry_frames.cpp)
+target_link_libraries(test_telemetry_frames PRIVATE infinity_esc_core)
+add_test(NAME TelemetryFramesTests COMMAND test_telemetry_frames)
 
 # ==========================================================
 # Examples / firmware
