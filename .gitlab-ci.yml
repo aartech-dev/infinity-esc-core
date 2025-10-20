@@ -7,6 +7,7 @@ stages:
   - test
   - docs
   - deploy
+  - firmware
   - release
   - secret-detection
 
@@ -22,24 +23,24 @@ default:
 .build_env: &build_env
   before_script:
     - apt-get update -qq
-    - apt-get install -y cmake make g++ git doxygen graphviz
+    - apt-get install -y cmake ninja-build make g++ git doxygen graphviz
   cache:
     key: "${CI_COMMIT_REF_SLUG}"
     paths:
-      - build/
+      - ${BUILD_DIR}/
 
 # ================================================================
-# BUILD
+# BUILD (host)
 # ================================================================
 build:
   stage: build
   extends: .build_env
   script:
-    - cmake -B "$BUILD_DIR" -S .
-    - cmake --build "$BUILD_DIR" --config "$CMAKE_BUILD_TYPE"
+    - cmake -B "${BUILD_DIR}" -S . -G Ninja -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE}"
+    - cmake --build "${BUILD_DIR}" --config "${CMAKE_BUILD_TYPE}"
   artifacts:
     paths:
-      - "$BUILD_DIR"
+      - "${BUILD_DIR}"
     expire_in: 1 week
   only:
     - main
@@ -47,21 +48,22 @@ build:
     - branches
 
 # ================================================================
-# TEST
+# TEST (host)
 # ================================================================
 test:
   stage: test
   extends: .build_env
   script:
-    - cd "$BUILD_DIR"
+    - cd "${BUILD_DIR}"
     - ctest --output-on-failure
   dependencies:
     - build
   artifacts:
     reports:
-      junit: "$BUILD_DIR/Testing/**/Test.xml"
+      junit: "${BUILD_DIR}/Testing/**/Test.xml"
     paths:
-      - "$BUILD_DIR/Testing"
+      - "${BUILD_DIR}/Testing"
+    expire_in: 1 week
 
 # ================================================================
 # DOXYGEN DOCUMENTATION
@@ -116,6 +118,48 @@ pages:
   publish: public
   rules:
     - if: $CI_COMMIT_BRANCH
+
+# ================================================================
+# MCU FIRMWARE BUILDS (matrix)
+# ================================================================
+# Use this template to build firmware for STM32G431x and Remora AT32F421.
+.build_mcu_env: &build_mcu_env
+  image: ghcr.io/zephyrproject-rtos/docker-img:latest
+  before_script:
+    - arm-none-eabi-gcc --version
+    - cmake --version
+  artifacts:
+    when: always
+    paths:
+      - build-mcu/examples/*.elf
+      - build-mcu/examples/*.bin
+    expire_in: 1 week
+
+firmware:stm32g431x:
+  stage: firmware
+  <<: *build_mcu_env
+  script:
+    - cmake -S . -B build-mcu -G Ninja
+      -DBOARD=stm32g431x
+      -DINFINITY_BUILD_MCU=ON
+      -DCMAKE_BUILD_TYPE=Release
+      -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-arm-gcc.cmake
+    - cmake --build build-mcu --target firmware_stm32 -j
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" || $CI_PIPELINE_SOURCE == "merge_request_event"'
+
+firmware:remora_at32f421:
+  stage: firmware
+  <<: *build_mcu_env
+  script:
+    - cmake -S . -B build-mcu -G Ninja
+      -DBOARD=remora_at32f421
+      -DINFINITY_BUILD_MCU=ON
+      -DCMAKE_BUILD_TYPE=Release
+      -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-arm-gcc.cmake
+    - cmake --build build-mcu --target firmware_stm32 -j
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" || $CI_PIPELINE_SOURCE == "merge_request_event"'
 
 # ================================================================
 # Infinity-ESC Core — GitLab CI/CD (Semantic versioning + Packaging)
