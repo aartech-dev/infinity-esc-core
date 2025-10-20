@@ -138,21 +138,32 @@ if(NOT DEFINED INFINITY_BUILD_MCU OR NOT INFINITY_BUILD_MCU)
 endif()
 
 # ==========================================================
-# Tests (enabled if files exist)
+# Unit Tests
 # ==========================================================
 enable_testing()
 
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_math.cpp")
-  add_executable(test_math tests/test_math.cpp)
-  target_link_libraries(test_math PRIVATE infinity_esc_core)
-  add_test(NAME MathTests COMMAND test_math)
-endif()
+# Existing tests
+add_executable(test_math tests/test_math.cpp)
+target_link_libraries(test_math PRIVATE infinity_esc_core)
+add_test(NAME MathTests COMMAND test_math)
 
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_foc.cpp")
-  add_executable(test_foc tests/test_foc.cpp)
-  target_link_libraries(test_foc PRIVATE infinity_esc_core)
-  add_test(NAME FocTests COMMAND test_foc)
-endif()
+add_executable(test_foc tests/test_foc.cpp)
+target_link_libraries(test_foc PRIVATE infinity_esc_core)
+add_test(NAME FocTests COMMAND test_foc)
+
+# New tests
+add_executable(test_limiters tests/test_limiters.cpp)
+target_link_libraries(test_limiters PRIVATE infinity_esc_core)
+add_test(NAME LimitersTests COMMAND test_limiters)
+
+add_executable(test_command_bus tests/test_command_bus.cpp)
+target_link_libraries(test_command_bus PRIVATE infinity_esc_core)
+add_test(NAME CommandBusTests COMMAND test_command_bus)
+
+add_executable(test_telemetry_crc tests/test_telemetry_crc.cpp)
+target_link_libraries(test_telemetry_crc PRIVATE infinity_esc_core)
+add_test(NAME TelemetryCrcTests COMMAND test_telemetry_crc)
+
 
 # ==========================================================
 # Examples / firmware
