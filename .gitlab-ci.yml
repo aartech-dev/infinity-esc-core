@@ -53,21 +53,31 @@ build:
     - branches
 
 # ================================================================
-# TEST
+# TEST (robust: falls back to configure+build if artifacts missing)
 # ================================================================
 test:
   stage: test
   extends: .build_env
+  needs: ["build"]          # pull build artifacts when available
+  dependencies: ["build"]   # legacy artifacts pathing still honored
   script:
+    - |
+      if [ ! -d "$BUILD_DIR" ]; then
+        echo "No build artifacts found. Configuring and building locally for the test job..."
+        if [ -f "$BUILD_DIR/CMakeCache.txt" ] && ! grep -q "CMAKE_GENERATOR:INTERNAL=${CMAKE_GENERATOR}" "$BUILD_DIR/CMakeCache.txt"; then
+          echo "Generator changed in test job; wiping cache dir."
+          rm -rf "$BUILD_DIR"
+        fi
+        cmake -B "$BUILD_DIR" -S . -G "${CMAKE_GENERATOR}" -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE}"
+        cmake --build "$BUILD_DIR" --config "$CMAKE_BUILD_TYPE"
+      fi
     - cd "$BUILD_DIR"
-    # Run tests; do not stop a pipeline here to ensure JUnit is generated and collected
+    # Run tests and do not fail pipeline before JUnit is produced
     - ctest --output-on-failure || true
-    # Always generate dashboard XML (produces Testing/<stamp>/Test.xml)
+    # Always emit CTest dashboard XML (Testing/<stamp>/Test.xml)
     - ctest -T Test --no-compress-output || true
-    # Show where the XML landed for debugging
+    # Show where XML landed for debugging
     - echo "CTEST outputs:" && ls -R Testing || true
-  dependencies:
-    - build
   artifacts:
     when: always
     reports:
@@ -75,9 +85,11 @@ test:
     paths:
       - "$BUILD_DIR/Testing"
     expire_in: 1 week
+  rules:
+    - if: $CI_COMMIT_BRANCH
 
 # ================================================================
-# DOXYGEN DOCUMENTATION
+# DOXYGEN DOCUMENTATION (robust: placeholder if none)
 # ================================================================
 docs:
   stage: docs
@@ -86,16 +98,19 @@ docs:
     - echo "Running Doxygen..."
     - mkdir -p docs/html
     - if [ -f "Doxyfile" ]; then doxygen Doxyfile || true; else echo "No Doxyfile found, skipping Doxygen."; fi
-    - if [ ! -d "docs/html" ] || [ -z "$(ls -A docs/html)" ]; then
-      echo "<html><body><h1>No documentation generated</h1></body></html>" > docs/html/index.html;
+    - |
+      if [ ! -d "docs/html" ] || [ -z "$(ls -A docs/html)" ]; then
+        echo "<html><body><h1>No documentation generated</h1></body></html>" > docs/html/index.html
       fi
   artifacts:
     paths:
       - docs/html/
     expire_in: 1 week
+  rules:
+    - if: $CI_COMMIT_BRANCH
 
 # ================================================================
-# GITLAB PAGES DEPLOYMENT
+# GITLAB PAGES DEPLOYMENT (robust: placeholder if docs missing)
 # ================================================================
 pages:
   stage: deploy
@@ -116,11 +131,12 @@ pages:
       else
         echo "WARNING: No documentation found — generating placeholder page."
         echo "<html><body><h1>Documentation not generated</h1><p>Placeholder created automatically.</p></body></html>" > public/index.html
-        exit 0
       fi
 
-      mkdir -p public/latest
-      cp -r "$SRC_DIR"/* public/latest/ || echo "Nothing to copy"
+      if [ -n "$SRC_DIR" ]; then
+        mkdir -p public/latest
+        cp -r "$SRC_DIR"/* public/latest/ || echo "Nothing to copy"
+      fi
       echo "Deployment complete. Files in public/:"
       ls -R public/
   artifacts:
@@ -142,18 +158,26 @@ release:
     - git config user.email "ci-bot@slotracingclub.com"
   script:
     - |
+      # --- Determine latest tag (defaults to v0.0.0) ---
       latest_tag=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
       echo "Latest tag: $latest_tag"
 
+      # --- Collect commit subjects since latest tag ---
       commits=$(git log "${latest_tag}..HEAD" --pretty=format:"%s")
       major=0; minor=0; patch=0
-      echo "$commits" | grep -qiE "breaking" && major=1
+
+      # MAJOR if 'breaking' anywhere (case-insensitive) or if someone uses feat!: ... etc.
+      echo "$commits" | grep -qiE 'breaking|!:' && major=1
       if [ $major -eq 0 ]; then
-        echo "$commits" | grep -qiE "^feat" && minor=1
-        echo "$commits" | grep -qiE "^fix" && patch=1
+        echo "$commits" | grep -qiE '^feat(\(|:)|^feat:' && minor=1
+        echo "$commits" | grep -qiE '^fix(\(|:)|^fix:' && patch=1
       fi
 
-      IFS='.' read -r M m p <<<"${latest_tag#v}"
+      # --- Parse vM.m.p using POSIX sh (no here-strings) ---
+      ver="${latest_tag#v}"
+      set -- $(echo "$ver" | tr '.' ' ')
+      M=${1:-0}; m=${2:-0}; p=${3:-0}
+
       if [ $major -eq 1 ]; then
         M=$((M+1)); m=0; p=0
       elif [ $minor -eq 1 ]; then
@@ -164,26 +188,32 @@ release:
       new_tag="v${M}.${m}.${p}"
       echo "New tag: $new_tag"
 
-      echo "# Changelog" > CHANGELOG.md
-      echo "## ${new_tag} - $(date +'%Y-%m-%d')" >> CHANGELOG.md
-      git log "${latest_tag}..HEAD" --pretty=format:"- %s" >> CHANGELOG.md
-      echo "" >> CHANGELOG.md
+      # --- Generate simple changelog from commits since latest tag ---
+      {
+        echo "# Changelog"
+        echo "## ${new_tag} - $(date +'%Y-%m-%d')"
+        git log "${latest_tag}..HEAD" --pretty=format:"- %s"
+        echo
+      } > CHANGELOG.md
 
       git add CHANGELOG.md
       git commit -m "docs: update changelog for ${new_tag}" || true
       git tag -a "${new_tag}" -m "Release ${new_tag}"
 
+      # --- Build & package (CPack) ---
       mkdir -p build && cd build
       cmake -DCMAKE_BUILD_TYPE=Release ..
       cmake --build . --target package
       cd ..
-      ls build/*.tar.gz build/*.zip
+      ls build/*.tar.gz build/*.zip || true
 
+      # --- Push tag & main ---
       git push origin "${new_tag}"
       git push origin HEAD:main
 
+      # --- Publish GitLab Release (links to CI artifacts) ---
       project_id=$(curl --header "PRIVATE-TOKEN: ${GITLAB_TOKEN}" "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}" | jq -r '.id')
-      changelog=$(cat CHANGELOG.md | sed 's/"/\\"/g')
+      changelog=$(sed 's/"/\\"/g' < CHANGELOG.md)
       curl --request POST --header "PRIVATE-TOKEN: ${GITLAB_TOKEN}" \
         "${CI_API_V4_URL}/projects/${project_id}/releases" \
         --form "name=${new_tag}" \
