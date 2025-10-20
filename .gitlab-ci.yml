@@ -1,11 +1,13 @@
 # ================================================================
 # Infinity-ESC Core — GitLab CI/CD (Semantic versioning + Release)
 # ================================================================
+
 stages:
   - build
   - test
   - docs
   - deploy
+  - package
   - release
   - secret-detection
 
@@ -36,6 +38,7 @@ build:
   extends: .build_env
   script:
     - |
+      # Keep the generator consistent across cached runs
       if [ -f "$BUILD_DIR/CMakeCache.txt" ] && ! grep -q "CMAKE_GENERATOR:INTERNAL=${CMAKE_GENERATOR}" "$BUILD_DIR/CMakeCache.txt"; then
         echo "Generator changed; wiping cache dir."
         rm -rf "$BUILD_DIR"
@@ -52,7 +55,7 @@ build:
     - branches
 
 # ================================================================
-# TEST (robust: falls back to configure+build if artifacts missing)
+# TEST
 # ================================================================
 test:
   stage: test
@@ -61,6 +64,7 @@ test:
   dependencies: ["build"]
   script:
     - |
+      # If build artifacts were not restored, configure + build here
       if [ ! -d "$BUILD_DIR" ]; then
         echo "No build artifacts found. Configuring and building locally for the test job..."
         if [ -f "$BUILD_DIR/CMakeCache.txt" ] && ! grep -q "CMAKE_GENERATOR:INTERNAL=${CMAKE_GENERATOR}" "$BUILD_DIR/CMakeCache.txt"; then
@@ -71,6 +75,7 @@ test:
         cmake --build "$BUILD_DIR" --config "$CMAKE_BUILD_TYPE"
       fi
     - cd "$BUILD_DIR"
+    # Run tests and always produce JUnit
     - ctest --output-on-failure || true
     - ctest -T Test --no-compress-output || true
     - echo "CTEST outputs:" && ls -R Testing || true
@@ -85,7 +90,7 @@ test:
     - if: $CI_COMMIT_BRANCH
 
 # ================================================================
-# DOXYGEN DOCUMENTATION (robust: placeholder if none)
+# DOXYGEN
 # ================================================================
 docs:
   stage: docs
@@ -95,6 +100,7 @@ docs:
     - mkdir -p docs/html
     - if [ -f "Doxyfile" ]; then doxygen Doxyfile || true; else echo "No Doxyfile found, skipping Doxygen."; fi
     - |
+      # Ensure Pages has something to publish even if Doxygen produced nothing
       if [ ! -d "docs/html" ] || [ -z "$(ls -A docs/html)" ]; then
         echo "<html><body><h1>No documentation generated</h1></body></html>" > docs/html/index.html
       fi
@@ -106,7 +112,7 @@ docs:
     - if: $CI_COMMIT_BRANCH
 
 # ================================================================
-# GITLAB PAGES DEPLOYMENT (robust: placeholder if docs missing)
+# PAGES
 # ================================================================
 pages:
   stage: deploy
@@ -143,86 +149,96 @@ pages:
     - if: $CI_COMMIT_BRANCH
 
 # ================================================================
-# RELEASE (tag-driven, no API token needed)
+# PACKAGE (Release build + CPack TGZ/ZIP, with fallback)
 # ================================================================
-release:
-  stage: release
-  image: alpine:latest
+package:
+  stage: package
+  image: gcc:13
   before_script:
-    - apk add --no-cache git bash curl jq cmake make g++ tar zip
-    - git config user.name "CI Release Bot"
-    - git config user.email "ci-bot@slotracingclub.com"
+    - apt-get update -qq
+    - apt-get install -y cmake make g++ tar zip git
   script:
+    - mkdir -p build && cd build
+    - cmake -DCMAKE_BUILD_TYPE=Release ..
+    - cmake --build . --config Release
+    - cpack -G TGZ || true
+    - cpack -G ZIP || true
+    - cd ..
     - |
-      set -e
-      tag="${CI_COMMIT_TAG}"
-      echo "Releasing tag: $tag"
-
-      # --------- Changelog text to env var for release:description ----------
-      latest_prev=$(git describe --tags --abbrev=0 --exclude="$tag" 2>/dev/null || echo "")
+      TGZ_FILE=$(ls build/*.tar.gz 2>/dev/null | head -n1 || true)
+      ZIP_FILE=$(ls build/*.zip    2>/dev/null | head -n1 || true)
+      # Fallback archives if CPack did not produce them
+      if [ -z "$TGZ_FILE" ]; then
+        echo "No tar.gz from CPack; creating fallback tarball..."
+        tar -czf "build/infinity-esc-core-${CI_COMMIT_REF_NAME}.tar.gz" include src CMakeLists.txt README.md LICENSE || true
+      fi
+      if [ -z "$ZIP_FILE" ]; then
+        echo "No zip from CPack; creating fallback zip..."
+        (cd . && zip -r "build/infinity-esc-core-${CI_COMMIT_REF_NAME}.zip" include src CMakeLists.txt README.md LICENSE >/dev/null 2>&1 || true)
+      fi
+    - ls -l build/*.tar.gz build/*.zip || true
+    - |
+      # Lightweight release notes for the tag/release
+      latest_prev=$(git describe --tags --abbrev=0 --exclude="${CI_COMMIT_TAG}" 2>/dev/null || echo "")
       {
         echo "# Changelog"
-        echo "## ${tag} - $(date +'%Y-%m-%d')"
-        if [ -n "$latest_prev" ]; then
-          git log "${latest_prev}..${tag}" --pretty=format:"- %s"
+        echo "## ${CI_COMMIT_TAG:-${CI_COMMIT_SHORT_SHA}} - $(date +'%Y-%m-%d')"
+        if [ -n "$latest_prev" ] && [ -n "${CI_COMMIT_TAG}" ]; then
+          git log "${latest_prev}..${CI_COMMIT_TAG}" --pretty=format:"- %s"
         else
-          git log "${tag}" -1 --pretty=format:"- %s"
+          git log -n 20 --pretty=format:"- %s"
         fi
         echo
       } > RELEASE_NOTES.txt
-      export RELEASE_NOTES="$(cat RELEASE_NOTES.txt)"
-
-      # --------- Build + CPack (TGZ + ZIP), with robust fallbacks ----------
-      mkdir -p build && cd build
-      cmake -DCMAKE_BUILD_TYPE=Release ..
-      cmake --build . --config Release
-
-      # Try CPack generators
-      cpack -G TGZ || true
-      cpack -G ZIP || true
-
-      cd ..
-      # Fallback: if no tar.gz, create one; if no zip, create one
-      TGZ_FILE=$(ls build/*.tar.gz 2>/dev/null | head -n1 || true)
-      ZIP_FILE=$(ls build/*.zip    2>/dev/null | head -n1 || true)
-
-      if [ -z "$TGZ_FILE" ]; then
-        echo "No tar.gz from CPack; creating fallback tarball..."
-        tar -czf "build/infinity-esc-core-${tag}.tar.gz" include src CMakeLists.txt README.md LICENSE || true
-        TGZ_FILE="build/infinity-esc-core-${tag}.tar.gz"
-      fi
-
-      if [ -z "$ZIP_FILE" ]; then
-        echo "No zip from CPack; creating fallback zip..."
-        (cd . && zip -r "build/infinity-esc-core-${tag}.zip" include src CMakeLists.txt README.md LICENSE >/dev/null 2>&1 || true)
-        ZIP_FILE="build/infinity-esc-core-${tag}.zip"
-      fi
-
-      echo "Artifacts:"
-      ls -l "$TGZ_FILE" || true
-      ls -l "$ZIP_FILE" || true
-
-      # Expose names for 'release:' asset links (variables are allowed there)
-      export ASSET_TGZ_PATH="$(basename "$TGZ_FILE")"
-      export ASSET_ZIP_PATH="$(basename "$ZIP_FILE")"
-  release:
-    name: $CI_COMMIT_TAG
-    tag_name: $CI_COMMIT_TAG
-    description: $RELEASE_NOTES
-    assets:
-      links:
-        - name: Package (tar.gz)
-          url: ${CI_PROJECT_URL}/-/jobs/${CI_JOB_ID}/artifacts/file/build/$ASSET_TGZ_PATH
-        - name: Package (zip)
-          url: ${CI_PROJECT_URL}/-/jobs/${CI_JOB_ID}/artifacts/file/build/$ASSET_ZIP_PATH
-  rules:
-    - if: '$CI_COMMIT_TAG'
   artifacts:
     paths:
       - build/*.tar.gz
       - build/*.zip
       - RELEASE_NOTES.txt
     expire_in: 2 weeks
+  rules:
+    - if: '$CI_COMMIT_TAG'                # package on tag pipelines
+    - if: '$CI_COMMIT_BRANCH == "main"'   # or manually run on main branch
+
+# ================================================================
+# RELEASE (GitLab Release via release-cli, artifact links to this job)
+# ================================================================
+release:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  needs:
+    - job: package
+      artifacts: true
+  script:
+    - |
+      # Stage package artifacts into this job so links point to the current job ID
+      mkdir -p out
+      cp -f build/*.tar.gz build/*.zip out/ 2>/dev/null || true
+
+      # Read generated notes (fallback to a simple message)
+      if [ -f RELEASE_NOTES.txt ]; then
+        export RELEASE_NOTES="$(cat RELEASE_NOTES.txt)"
+      else
+        export RELEASE_NOTES="Release ${CI_COMMIT_TAG}"
+      fi
+
+      TGZ_NAME="$(ls out/*.tar.gz 2>/dev/null | xargs -n1 basename | head -n1)"
+      ZIP_NAME="$(ls out/*.zip    2>/dev/null | xargs -n1 basename | head -n1)"
+
+      release-cli create \
+        --name "${CI_COMMIT_TAG}" \
+        --tag-name "${CI_COMMIT_TAG}" \
+        --description "${RELEASE_NOTES}" \
+        $( [ -n "$TGZ_NAME" ] && echo --assets-link "{\"name\":\"Package (tar.gz)\",\"url\":\"${CI_PROJECT_URL}/-/jobs/${CI_JOB_ID}/artifacts/file/out/${TGZ_NAME}\"}" ) \
+        $( [ -n "$ZIP_NAME" ] && echo --assets-link "{\"name\":\"Package (zip)\",\"url\":\"${CI_PROJECT_URL}/-/jobs/${CI_JOB_ID}/artifacts/file/out/${ZIP_NAME}\"}" )
+  artifacts:
+    paths:
+      - out/*.tar.gz
+      - out/*.zip
+      - RELEASE_NOTES.txt
+    expire_in: 2 weeks
+  rules:
+    - if: '$CI_COMMIT_TAG'
 
 # ================================================================
 # SECRET DETECTION
