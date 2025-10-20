@@ -144,5 +144,5 @@ Scope: Consolidated roadmap covering all firmware, HAL, safety, telemetry, and b
 **Status Summary (2025‑10‑19)**  
 Core math, safety, and telemetry frameworks: **completed**.  
 HAL, SVPWM, and fast protection layers: **under implementation**.  
-Track‑ready validation expected after completion of Phases 2–4 and 16.
+Track‑ready validation is expected after completion of Phases 2–4 and 16.
 
