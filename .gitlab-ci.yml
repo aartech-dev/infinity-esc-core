@@ -7,7 +7,6 @@ stages:
   - test
   - docs
   - deploy
-  - firmware
   - release
   - secret-detection
 
@@ -16,6 +15,7 @@ variables:
   CMAKE_BUILD_TYPE: Debug
   SECRET_DETECTION_ENABLED: 'true'
   GIT_STRATEGY: fetch
+  CMAKE_GENERATOR: "Unix Makefiles"
 
 default:
   image: gcc:13
@@ -23,29 +23,23 @@ default:
 .build_env: &build_env
   before_script:
     - apt-get update -qq
-    - apt-get install -y cmake ninja-build make g++ git doxygen graphviz
+    - apt-get install -y cmake make g++ git doxygen graphviz
   cache:
     key: "${CI_COMMIT_REF_SLUG}"
     paths:
-      - ${BUILD_DIR}/
+      - build/
 
 # ================================================================
-# BUILD (host)
+# BUILD
 # ================================================================
-# --- BUILD (host) ---
 build:
   stage: build
   extends: .build_env
-  variables:
-    CMAKE_GENERATOR: "Unix Makefiles"
   script:
-    # If the build dir exists with a different generator, wipe it
     - |
-      if [ -f "$BUILD_DIR/CMakeCache.txt" ]; then
-        if ! grep -q "CMAKE_GENERATOR:INTERNAL=${CMAKE_GENERATOR}" "$BUILD_DIR/CMakeCache.txt"; then
-          echo "CMake generator mismatch -> cleaning $BUILD_DIR"
-          rm -rf "$BUILD_DIR"
-        fi
+      if [ -f "$BUILD_DIR/CMakeCache.txt" ] && ! grep -q "CMAKE_GENERATOR:INTERNAL=${CMAKE_GENERATOR}" "$BUILD_DIR/CMakeCache.txt"; then
+        echo "Generator changed; wiping cache dir."
+        rm -rf "$BUILD_DIR"
       fi
     - cmake -B "$BUILD_DIR" -S . -G "${CMAKE_GENERATOR}" -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE}"
     - cmake --build "$BUILD_DIR" --config "$CMAKE_BUILD_TYPE"
@@ -58,32 +52,24 @@ build:
     - merge_requests
     - branches
 
-# --- TEST (host) ---
+# ================================================================
+# TEST
+# ================================================================
 test:
   stage: test
   extends: .build_env
-  variables:
-    CMAKE_GENERATOR: "Unix Makefiles"
   script:
-    # Safety: if the cache got corrupted, reconfigure
-    - |
-      if [ ! -f "$BUILD_DIR/CMakeCache.txt" ] || ! grep -q "CMAKE_GENERATOR:INTERNAL=${CMAKE_GENERATOR}" "$BUILD_DIR/CMakeCache.txt"; then
-        echo "Reconfiguring build dir for ${CMAKE_GENERATOR}"
-        rm -rf "$BUILD_DIR"
-        cmake -B "$BUILD_DIR" -S . -G "${CMAKE_GENERATOR}" -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE}"
-        cmake --build "$BUILD_DIR" --config "$CMAKE_BUILD_TYPE"
-      fi
     - cd "$BUILD_DIR"
-    - ctest --output-on-failure
+    - ctest --output-on-failure --no-compress-output --tests-regex ".*" --repeat until-fail:1
+    - ctest --output-junit "Testing/ci-ctest-report.xml"
   dependencies:
     - build
   artifacts:
     reports:
-      junit: "$BUILD_DIR/Testing/**/Test.xml"
+      junit: "$BUILD_DIR/Testing/ci-ctest-report.xml"
     paths:
       - "$BUILD_DIR/Testing"
     expire_in: 1 week
-
 
 # ================================================================
 # DOXYGEN DOCUMENTATION
@@ -140,48 +126,6 @@ pages:
     - if: $CI_COMMIT_BRANCH
 
 # ================================================================
-# MCU FIRMWARE BUILDS (matrix)
-# ================================================================
-# Use this template to build firmware for STM32G431x and Remora AT32F421.
-.build_mcu_env: &build_mcu_env
-  image: ghcr.io/zephyrproject-rtos/docker-img:latest
-  before_script:
-    - arm-none-eabi-gcc --version
-    - cmake --version
-  artifacts:
-    when: always
-    paths:
-      - build-mcu/examples/*.elf
-      - build-mcu/examples/*.bin
-    expire_in: 1 week
-
-firmware:stm32g431x:
-  stage: firmware
-  <<: *build_mcu_env
-  script:
-    - cmake -S . -B build-mcu -G Ninja
-      -DBOARD=stm32g431x
-      -DINFINITY_BUILD_MCU=ON
-      -DCMAKE_BUILD_TYPE=Release
-      -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-arm-gcc.cmake
-    - cmake --build build-mcu --target firmware_stm32 -j
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main" || $CI_PIPELINE_SOURCE == "merge_request_event"'
-
-firmware:remora_at32f421:
-  stage: firmware
-  <<: *build_mcu_env
-  script:
-    - cmake -S . -B build-mcu -G Ninja
-      -DBOARD=remora_at32f421
-      -DINFINITY_BUILD_MCU=ON
-      -DCMAKE_BUILD_TYPE=Release
-      -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-arm-gcc.cmake
-    - cmake --build build-mcu --target firmware_stm32 -j
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main" || $CI_PIPELINE_SOURCE == "merge_request_event"'
-
-# ================================================================
 # Infinity-ESC Core — GitLab CI/CD (Semantic versioning + Packaging)
 # ================================================================
 release:
@@ -193,7 +137,6 @@ release:
     - git config user.email "ci-bot@slotracingclub.com"
   script:
     - |
-      # --- Determine next semantic version ---
       latest_tag=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
       echo "Latest tag: $latest_tag"
 
@@ -216,7 +159,6 @@ release:
       new_tag="v${M}.${m}.${p}"
       echo "New tag: $new_tag"
 
-      # --- Generate changelog ---
       echo "# Changelog" > CHANGELOG.md
       echo "## ${new_tag} - $(date +'%Y-%m-%d')" >> CHANGELOG.md
       git log "${latest_tag}..HEAD" --pretty=format:"- %s" >> CHANGELOG.md
@@ -226,18 +168,15 @@ release:
       git commit -m "docs: update changelog for ${new_tag}" || true
       git tag -a "${new_tag}" -m "Release ${new_tag}"
 
-      # --- Build and package ---
       mkdir -p build && cd build
       cmake -DCMAKE_BUILD_TYPE=Release ..
       cmake --build . --target package
       cd ..
       ls build/*.tar.gz build/*.zip
 
-      # --- Push tag ---
       git push origin "${new_tag}"
       git push origin HEAD:main
 
-      # --- Publish release to GitLab API ---
       project_id=$(curl --header "PRIVATE-TOKEN: ${GITLAB_TOKEN}" "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}" | jq -r '.id')
       changelog=$(cat CHANGELOG.md | sed 's/"/\\"/g')
       curl --request POST --header "PRIVATE-TOKEN: ${GITLAB_TOKEN}" \
