@@ -127,15 +127,14 @@ elseif(BOARD_FAMILY STREQUAL "remora")
   endif()
 
   # NOTE:
-  # Startup .c ja Linker .ld kuuluvat firmware-targettiin (examples/stm32_firmware),
-  # EI core-kirjastoon. Älä lisää niitä tähän kirjastoon.
+  # Startup .c ja Linker .ld belongs to firmware target (examples/stm32_firmware),
 endif()
 
 # Link C math lib on UNIX; harmless on Linux CI. On Windows the linker ignores it.
 target_link_libraries(infinity_esc_core PUBLIC m)
 
 # Some Linux toolchains need explicit atomic when std::atomic<T> holds aggregates.
-if(UNIX AND NOT APPLE)
+if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
   target_link_libraries(infinity_esc_core PUBLIC atomic)
 endif()
 
