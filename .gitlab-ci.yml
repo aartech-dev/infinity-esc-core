@@ -60,16 +60,18 @@ test:
   extends: .build_env
   script:
     - cd "$BUILD_DIR"
-    - ctest --output-on-failure --no-compress-output --tests-regex ".*" --repeat until-fail:1
-    - ctest --output-junit "Testing/ci-ctest-report.xml"
+    - ctest --output-on-failure
+    # Generate CTest dashboard XML so the JUnit artifact exists reliably:
+    - ctest -T Test --no-compress-output
   dependencies:
     - build
   artifacts:
     reports:
-      junit: "$BUILD_DIR/Testing/ci-ctest-report.xml"
+      junit: "$BUILD_DIR/Testing/**/Test.xml"
     paths:
       - "$BUILD_DIR/Testing"
     expire_in: 1 week
+
 
 # ================================================================
 # DOXYGEN DOCUMENTATION
