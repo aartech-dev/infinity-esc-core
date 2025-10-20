@@ -1,35 +1,37 @@
-#include <iostream>
+#include <cassert>
 #include <cmath>
-#include "infinity_esc_core/foc_core.hpp"
-#include "infinity_esc_core/math.hpp"
+#include <infinity_esc_core/angle_source.hpp>
 
-using namespace infinity::esc;
-
-static int testsPassed = 0;
-static int testsFailed = 0;
-
-#define TEST_CASE(name, expr) \
-do { \
-if (expr) { ++testsPassed; } \
-else { ++testsFailed; std::cerr << "FAILED: " << name << std::endl; } \
-} while (0)
+static inline bool approx(float a, float b, float eps=1e-4f) {
+  return std::fabs(a-b) <= eps * (1.0f + std::max(std::fabs(a), std::fabs(b)));
+}
 
 int main() {
-  std::cout << "[Test] FOC core behavior..." << std::endl;
+  using namespace infinity_esc_core;
 
-  FocCore::init();
+  // Construct with config (align + ramp)
+  OpenLoopAngle::Config cfg {
+    .align_time_s = 0.05f,
+    .align_theta  = 0.0f,
+    .ramp_time_s  = 0.10f,
+    .f_target_hz  = 50.0f
+  };
+  OpenLoopAngle ola(cfg);
+  ola.reset(0.0f);
 
-  Vec2 target{0.5f, 0.5f};
-  FocCore::setTarget(target);
-  FocCore::setMeasuredCurrents({0.2f, 0.1f, -0.3f});
-  FocCore::update();
-  Vec2 v = FocCore::getVoltageCommand();
+  float dt = 1.0f / 10000.0f; // 10 kHz
+  float theta = 0.0f;
+  for (int i=0;i< (int)((cfg.align_time_s + cfg.ramp_time_s) * 10000.0f); ++i) {
+    theta = ola.update(dt);
+  }
 
-  TEST_CASE("Voltage command finite", std::isfinite(v.x) && std::isfinite(v.y));
-  TEST_CASE("Voltage command nonzero", std::fabs(v.x) > 1e-6f || std::fabs(v.y) > 1e-6f);
+  // After ramp, electrical speed should be about target
+  const float fe = ola.electrical_speed_hz();
+  assert(approx(fe, cfg.f_target_hz, 0.05f)); // within 5%
 
-  std::cout << "FOC tests passed: " << testsPassed
-            << ", failed: " << testsFailed << std::endl;
+  // Angle must be wrapped to [0, 2pi)
+  assert(theta >= 0.0f);
+  assert(theta <  2.0f * 3.14159265f);
 
-  return testsFailed ? 1 : 0;
+  return 0;
 }
