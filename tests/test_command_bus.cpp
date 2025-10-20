@@ -3,6 +3,8 @@
 #include <string>
 #include <infinity_esc_core/command_bus.hpp>
 
+// Exercise parser with multiple synonyms and CRLF/LF endings.
+
 int main() {
   using namespace infinity_esc_core;
 
@@ -20,14 +22,15 @@ int main() {
       .get_status = [&] { ++status_calls; },
   });
 
-  // Use the parser’s actual keyword for clearing faults: "clear_faults"
+  // Try both "status" and "get_status", with mixed newline styles.
   const char* script =
-      "arm\n"
+      "arm\r\n"
       "status\n"
-      "set_iq 1.5\n"
+      "set_iq 1.5\r\n"
       "set_id -0.5\n"
-      "clear_faults\n"
-      "disarm\n";
+      "clear_faults\r\n"
+      "get_status\n"
+      "disarm\r\n";
 
   bus.feed(script, std::strlen(script));
 
@@ -39,7 +42,7 @@ int main() {
   assert(cleared == true);
   assert(iq == 1.5f);
   assert(id == -0.5f);
-  assert(status_calls >= 1);
+  assert(status_calls >= 1); // at least one of status/get_status fired
 
   return 0;
 }
