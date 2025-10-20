@@ -36,11 +36,11 @@ Open Source Layer:
 ──────────────────────────────────────────
 Infinity-ESC Core (MIT License)
 ──────────────────────────────────────────
-• Core FOC control logic
-• Math & transformations
-• Safety & recovery logic
-• UART telemetry + CRC
-• STM32 example firmware
+• FOC control & math layer
+• Safety & fault management
+• Telemetry / UART protocol
+• STM32 & Remora examples
+• GitLab CI/CD + Doxygen
 ──────────────────────────────────────────
 
 Proprietary Layer:
@@ -65,7 +65,7 @@ The Infinity-ESC Core can be integrated into various projects, such as:
 | Slot Racing | [Slot-Car eCom by Adrian Blakey](https://github.com/adrianblakey/slot-car-ecom) |
 | DIY ESC builds | STM32G4/H7 custom boards |
 | Educational Robotics | University / TKI research projects |
-| Simulation | Host-based testbench builds using `ctest` |
+| Simulation | Host builds with `ctest` for algorithm validation |
 
 It can fully replace the ESCape32 firmware core in compatible hardware setups, providing modern, modular and testable codebase while maintaining simple UART telemetry communication.
 
@@ -92,9 +92,10 @@ infinity-esc-core/
 ├── include/infinity_esc_core/      # Public headers
 ├── src/                            # Implementation files
 ├── tests/                          # Unit tests
-├── examples/stm32_firmware/        # STM32 example firmware
-├── cmake/                          # CMake config templates
-├── docs/                           # Doxygen output (auto-generated)
+├── examples/stm32_firmware/        # STM32 firmware example
+├── boards/                         # Board-specific configuration
+├── cmake/                          # CMake toolchain and helpers
+├── docs/                           # Doxygen + Markdown documentation
 └── CMakeLists.txt
 ```
 
@@ -102,32 +103,52 @@ infinity-esc-core/
 
 ## Build Instructions
 
-### Local (Windows / Linux)
-
+### Host Build
 ```bash
-mkdir build && cd build
-cmake -DCMAKE_BUILD_TYPE=Debug ..
-cmake --build .
-ctest --output-on-failure
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build -j
+./build/examples/example_stm32_stm32g431x
 ```
 
-### STM32 Example
-
+### MCU Firmware Build (STM32G4)
 ```bash
-cmake -B build -S . -DCMAKE_TOOLCHAIN_FILE=toolchain-stm32.cmake
-cmake --build build --target example_stm32
+cmake -S . -B build-g4 -G Ninja   -DBOARD=stm32g431x   -DINFINITY_BUILD_MCU=ON   -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-arm-gcc.cmake   -DCMAKE_BUILD_TYPE=Release
+cmake --build build-g4 --target firmware_stm32 -j
 ```
+
+### Documentation
+```bash
+doxygen Doxyfile
+# Output: docs/html/index.html
+```
+---
+
+## Highlights
+- **C++20**: namespaces, RAII, constexpr, atomics, templates.
+- **Control**: FOC core, SVPWM, PI controllers, limiters, open-loop angle, observer (voltage model + PLL).
+- **Safety**: debounced watchdogs + state-machine fault system.
+- **HAL**: STM32/AT32 abstraction with unified API.
+- **Telemetry**: CRC protected, dual-format UART and future CAN stream.
+- **Build**: CMake + unit tests + GitLab CI, host and MCU targets.
+- **Docs**: Doxygen (API) + Markdown (guides), published via GitLab Pages.
+
+## Documentation Index
+
+- [**Getting Started**](docs/getting-started.md)
+- [**Remora (AT32F421)**](docs/remora/README.md)
+- [**STM32G4 (G431)**](docs/stm32g4/README.md)
+- [**Telemetry Streaming / AI**](docs/streaming/README.md)
+- [**API Reference (Doxygen)**](docs/html/index.html)
 
 ---
 
-## GitLab CI/CD Pipeline
+## CI/CD Pipeline Summary
 
-The CI/CD process includes:
-- Building and testing the core library
-- Generating Doxygen documentation
-- Publishing documentation to GitLab Pages
-- Semantic versioning and changelog generation
-- Packaging binaries with CPack
+- ✅ Build and test core logic on host
+- ✅ Build STM32 and Remora firmware
+- ✅ Generate Doxygen and deploy via GitLab Pages
+- ✅ Automated semantic versioning and changelog
+- ✅ Binary packaging with CPack
 
 ---
 
@@ -143,14 +164,14 @@ documentation (e.g., `/latest`, `/v1.0.0/`) will be deployed automatically once 
 
 ## Slot Racing Integration
 
-The project aims to fully integrate with **Slot Car eCom hardware** as a modern alternative to ESCape32. Unnecessary 
-features such as reverse drive and flight ESC telemetry modes are intentionally excluded.
+Infinity-ESC Core aims to deliver a realistic, high-performance ESC solution tuned for 12 V slot racing systems.  
+The firmware emphasizes predictable torque response, safety, and smooth FOC handover behavior.
 
-Key goals:
-- Realistic safety limits for 12 V slot racing environments
-- Deterministic FOC loop timing tuned for car-scale inertia
-- Simple telemetry protocol compatible with eCom controller
-- Modular HAL for easy porting to STM32G4 / STM32H7 targets
+**Key properties:**
+- Safe-current control and BKIN cutoff under 2 µs.
+- Deterministic 10 kHz control frequency.
+- Live telemetry via UART and optional Kafka bridge.
+- Full integration into Infinity Racing’s professional line.
 
 ---
 
