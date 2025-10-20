@@ -1,0 +1,67 @@
+# ===========================================================
+# Doxyfile for Infinity-ESC Core
+# ===========================================================
+
+PROJECT_NAME           = "Infinity-ESC Core"
+PROJECT_NUMBER         = 1.0.0
+OUTPUT_DIRECTORY       = docs
+CREATE_SUBDIRS         = NO
+
+# -----------------------------------------------------------
+# INPUT SOURCES
+# -----------------------------------------------------------
+INPUT                  = include src boards examples
+FILE_PATTERNS          = *.hpp *.h *.cpp *.md
+RECURSIVE              = YES
+USE_MDFILE_AS_MAINPAGE = README.md
+
+# -----------------------------------------------------------
+# OUTPUT OPTIONS
+# -----------------------------------------------------------
+GENERATE_HTML          = YES
+HTML_OUTPUT            = html
+GENERATE_LATEX         = NO
+GENERATE_TREEVIEW      = YES
+HTML_DYNAMIC_SECTIONS  = YES
+AUTOLINK_SUPPORT       = YES
+MARKDOWN_SUPPORT       = YES
+FULL_PATH_NAMES        = NO
+
+# -----------------------------------------------------------
+# EXTRACTION
+# -----------------------------------------------------------
+EXTRACT_ALL            = YES
+EXTRACT_PRIVATE        = NO
+EXTRACT_STATIC         = YES
+SORT_MEMBER_DOCS       = YES
+SORT_BRIEF_DOCS        = YES
+SOURCE_BROWSER         = YES
+INLINE_SOURCES         = NO
+
+# -----------------------------------------------------------
+# WARNINGS & LOGGING
+# -----------------------------------------------------------
+QUIET                  = NO
+WARN_IF_UNDOCUMENTED   = NO
+WARNINGS               = YES
+WARN_LOGFILE           = docs/doxygen_warnings.log
+
+# -----------------------------------------------------------
+# DIAGRAMS (Graphviz)
+# -----------------------------------------------------------
+HAVE_DOT               = YES
+DOT_NUM_THREADS        = 2
+DOT_IMAGE_FORMAT       = svg
+CALL_GRAPH             = NO
+CALLER_GRAPH           = NO
+CLASS_DIAGRAMS         = YES
+DOT_TRANSPARENT        = YES
+
+# -----------------------------------------------------------
+# PROJECT LAYOUT (for GitLab Pages)
+# -----------------------------------------------------------
+OUTPUT_LANGUAGE        = English
+GENERATE_TAGFILE       = docs/infinity_esc_core.tag
+ALPHABETICAL_INDEX     = YES
+DISABLE_INDEX          = NO
+SEARCHENGINE           = YES
