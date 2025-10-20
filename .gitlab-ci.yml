@@ -32,38 +32,58 @@ default:
 # ================================================================
 # BUILD (host)
 # ================================================================
+# --- BUILD (host) ---
 build:
   stage: build
   extends: .build_env
+  variables:
+    CMAKE_GENERATOR: "Unix Makefiles"
   script:
-    - cmake -B "${BUILD_DIR}" -S . -G Ninja -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE}"
-    - cmake --build "${BUILD_DIR}" --config "${CMAKE_BUILD_TYPE}"
+    # If the build dir exists with a different generator, wipe it
+    - |
+      if [ -f "$BUILD_DIR/CMakeCache.txt" ]; then
+        if ! grep -q "CMAKE_GENERATOR:INTERNAL=${CMAKE_GENERATOR}" "$BUILD_DIR/CMakeCache.txt"; then
+          echo "CMake generator mismatch -> cleaning $BUILD_DIR"
+          rm -rf "$BUILD_DIR"
+        fi
+      fi
+    - cmake -B "$BUILD_DIR" -S . -G "${CMAKE_GENERATOR}" -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE}"
+    - cmake --build "$BUILD_DIR" --config "$CMAKE_BUILD_TYPE"
   artifacts:
     paths:
-      - "${BUILD_DIR}"
+      - "$BUILD_DIR"
     expire_in: 1 week
   only:
     - main
     - merge_requests
     - branches
 
-# ================================================================
-# TEST (host)
-# ================================================================
+# --- TEST (host) ---
 test:
   stage: test
   extends: .build_env
+  variables:
+    CMAKE_GENERATOR: "Unix Makefiles"
   script:
-    - cd "${BUILD_DIR}"
+    # Safety: if cache got corrupted, reconfigure
+    - |
+      if [ ! -f "$BUILD_DIR/CMakeCache.txt" ] || ! grep -q "CMAKE_GENERATOR:INTERNAL=${CMAKE_GENERATOR}" "$BUILD_DIR/CMakeCache.txt"; then
+        echo "Reconfiguring build dir for ${CMAKE_GENERATOR}"
+        rm -rf "$BUILD_DIR"
+        cmake -B "$BUILD_DIR" -S . -G "${CMAKE_GENERATOR}" -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE}"
+        cmake --build "$BUILD_DIR" --config "$CMAKE_BUILD_TYPE"
+      fi
+    - cd "$BUILD_DIR"
     - ctest --output-on-failure
   dependencies:
     - build
   artifacts:
     reports:
-      junit: "${BUILD_DIR}/Testing/**/Test.xml"
+      junit: "$BUILD_DIR/Testing/**/Test.xml"
     paths:
-      - "${BUILD_DIR}/Testing"
+      - "$BUILD_DIR/Testing"
     expire_in: 1 week
+
 
 # ================================================================
 # DOXYGEN DOCUMENTATION
