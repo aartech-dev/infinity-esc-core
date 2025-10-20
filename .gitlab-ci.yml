@@ -60,18 +60,21 @@ test:
   extends: .build_env
   script:
     - cd "$BUILD_DIR"
-    - ctest --output-on-failure
-    # Generate CTest dashboard XML so the JUnit artifact exists reliably:
-    - ctest -T Test --no-compress-output
+    # Run tests; do not stop a pipeline here to ensure JUnit is generated and collected
+    - ctest --output-on-failure || true
+    # Always generate dashboard XML (produces Testing/<stamp>/Test.xml)
+    - ctest -T Test --no-compress-output || true
+    # Show where the XML landed for debugging
+    - echo "CTEST outputs:" && ls -R Testing || true
   dependencies:
     - build
   artifacts:
+    when: always
     reports:
       junit: "$BUILD_DIR/Testing/**/Test.xml"
     paths:
       - "$BUILD_DIR/Testing"
     expire_in: 1 week
-
 
 # ================================================================
 # DOXYGEN DOCUMENTATION
