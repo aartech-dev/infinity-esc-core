@@ -158,74 +158,44 @@ release:
     - git config user.email "ci-bot@slotracingclub.com"
   script:
     - |
-      # --- Determine latest tag (defaults to v0.0.0) ---
-      latest_tag=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
-      echo "Latest tag: $latest_tag"
+      # Tag-driven release: use the pipeline tag as the version
+      tag="${CI_COMMIT_TAG}"
+      echo "Releasing tag: $tag"
 
-      # --- Collect commit subjects since latest tag ---
-      commits=$(git log "${latest_tag}..HEAD" --pretty=format:"%s")
-      major=0; minor=0; patch=0
-
-      # MAJOR if 'breaking' anywhere (case-insensitive) or if someone uses feat!: ... etc.
-      echo "$commits" | grep -qiE 'breaking|!:' && major=1
-      if [ $major -eq 0 ]; then
-        echo "$commits" | grep -qiE '^feat(\(|:)|^feat:' && minor=1
-        echo "$commits" | grep -qiE '^fix(\(|:)|^fix:' && patch=1
-      fi
-
-      # --- Parse vM.m.p using POSIX sh (no here-strings) ---
-      ver="${latest_tag#v}"
-      set -- $(echo "$ver" | tr '.' ' ')
-      M=${1:-0}; m=${2:-0}; p=${3:-0}
-
-      if [ $major -eq 1 ]; then
-        M=$((M+1)); m=0; p=0
-      elif [ $minor -eq 1 ]; then
-        m=$((m+1)); p=0
-      else
-        p=$((p+1))
-      fi
-      new_tag="v${M}.${m}.${p}"
-      echo "New tag: $new_tag"
-
-      # --- Generate simple changelog from commits since latest tag ---
+      # Generate a simple changelog section for this tag (commits since previous tag)
+      latest_prev=$(git describe --tags --abbrev=0 --exclude="$tag" 2>/dev/null || echo "")
       {
         echo "# Changelog"
-        echo "## ${new_tag} - $(date +'%Y-%m-%d')"
-        git log "${latest_tag}..HEAD" --pretty=format:"- %s"
+        echo "## ${tag} - $(date +'%Y-%m-%d')"
+        if [ -n "$latest_prev" ]; then
+          git log "${latest_prev}..${tag}" --pretty=format:"- %s"
+        else
+          git log "${tag}" -1 --pretty=format:"- %s"
+        fi
         echo
       } > CHANGELOG.md
 
-      git add CHANGELOG.md
-      git commit -m "docs: update changelog for ${new_tag}" || true
-      git tag -a "${new_tag}" -m "Release ${new_tag}"
-
-      # --- Build & package (CPack) ---
+      # Build & package
       mkdir -p build && cd build
       cmake -DCMAKE_BUILD_TYPE=Release ..
       cmake --build . --target package
       cd ..
       ls build/*.tar.gz build/*.zip || true
 
-      # --- Push tag & main ---
-      git push origin "${new_tag}"
-      git push origin HEAD:main
-
-      # --- Publish GitLab Release (links to CI artifacts) ---
+      # Publish GitLab Release for this exact tag
       project_id=$(curl --header "PRIVATE-TOKEN: ${GITLAB_TOKEN}" "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}" | jq -r '.id')
       changelog=$(sed 's/"/\\"/g' < CHANGELOG.md)
       curl --request POST --header "PRIVATE-TOKEN: ${GITLAB_TOKEN}" \
         "${CI_API_V4_URL}/projects/${project_id}/releases" \
-        --form "name=${new_tag}" \
-        --form "tag_name=${new_tag}" \
+        --form "name=${tag}" \
+        --form "tag_name=${tag}" \
         --form "description=${changelog}" \
         --form "assets[links][][name]=Release Package (tar.gz)" \
-        --form "assets[links][][url]=${CI_PROJECT_URL}/-/jobs/${CI_JOB_ID}/artifacts/file/build/Infinity-ESC-Core-${new_tag}.tar.gz" \
+        --form "assets[links][][url]=${CI_PROJECT_URL}/-/jobs/${CI_JOB_ID}/artifacts/file/build/Infinity-ESC-Core-${tag}.tar.gz" \
         --form "assets[links][][name]=Release Package (zip)" \
-        --form "assets[links][][url]=${CI_PROJECT_URL}/-/jobs/${CI_JOB_ID}/artifacts/file/build/Infinity-ESC-Core-${new_tag}.zip"
+        --form "assets[links][][url]=${CI_PROJECT_URL}/-/jobs/${CI_JOB_ID}/artifacts/file/build/Infinity-ESC-Core-${tag}.zip"
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-      when: on_success
+    - if: '$CI_COMMIT_TAG'   # run only on tag pipelines
   artifacts:
     paths:
       - build/*.tar.gz
