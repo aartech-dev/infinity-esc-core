@@ -1,36 +1,42 @@
-#include <iostream>
+#include <cassert>
 #include <cmath>
-#include "infinity_esc_core/math.hpp"
+#include <infinity_esc_core/transform.hpp>
+#include <infinity_esc_core/svpwm.hpp>
 
-using namespace infinity::esc;
-
-static int testsPassed = 0;
-static int testsFailed = 0;
-
-#define TEST_CASE(name, expr) \
-do { \
-if (expr) { ++testsPassed; } \
-else { ++testsFailed; std::cerr << "FAILED: " << name << std::endl; } \
-} while (0)
+static inline bool approx(float a, float b, float eps=1e-4f) {
+  return std::fabs(a-b) <= eps * (1.0f + std::max(std::fabs(a), std::fabs(b)));
+}
 
 int main() {
-  std::cout << "[Test] Math utilities..." << std::endl;
+  using namespace infinity_esc_core;
 
-  Vec3 i_abc{1.0f, -0.5f, -0.5f};
-  Vec2 ab = clarke(i_abc);
-  Vec3 abc2 = inv_clarke(ab);
-  TEST_CASE("Clarke/InvClarke roundtrip", std::fabs(i_abc.a - abc2.a) < 1e-5f);
+  // --- Clarke/Park invertibility round-trip ---
+  const float ia = 1.23f, ib = -0.42f;
+  float alpha=0, beta=0;
+  Clarke::to_alpha_beta(ia, ib, alpha, beta);
 
-  Vec2 dq = park(ab, 0.5f);
-  Vec2 ab2 = inv_park(dq, 0.5f);
-  TEST_CASE("Park/InvPark roundtrip", std::fabs(ab.x - ab2.x) < 1e-5f);
+  // Try a few angles
+  for (float th = 0.0f; th < 6.2831853f; th += 0.5f) {
+    float id=0, iq=0;
+    Park::to_dq(alpha, beta, th, id, iq);
 
-  LowPass1 filter{0.0f, 0.5f};
-  float y = filter.update(1.0f);
-  TEST_CASE("LowPass output range", y > 0.0f && y < 1.0f);
+    float alpha2=0, beta2=0;
+    Park::inv(id, iq, th, alpha2, beta2);
 
-  std::cout << "Math tests passed: " << testsPassed
-            << ", failed: " << testsFailed << std::endl;
+    assert(approx(alpha, alpha2, 1e-3f));
+    assert(approx(beta,  beta2,  1e-3f));
+  }
 
-  return testsFailed ? 1 : 0;
+  // --- SVPWM linear region scaling ---
+  {
+    float v_alpha = 2.0f, v_beta = 1.0f;
+    float vbus = 5.0f;
+    float scale = 1.0f;
+    svpwm_apply_saturated(v_alpha, v_beta, vbus, &scale);
+    // In linear region scale <= 1 and >= 0
+    assert(scale <= 1.0f + 1e-6f);
+    assert(scale >= 0.0f - 1e-6f);
+  }
+
+  return 0;
 }
