@@ -211,26 +211,43 @@ release:
       artifacts: true
   script:
     - |
-      # Stage package artifacts into this job so links point to the current job ID
-      mkdir -p out
-      cp -f build/*.tar.gz build/*.zip out/ 2>/dev/null || true
+      # Install jq for safe JSON construction
+      apk add --no-cache jq >/dev/null
 
-      # Read generated notes (fallback to a simple message)
+      # Stage artifacts into this job and publish via 'artifacts:' from this job
+      mkdir -p out
+      cp -f build/*.tar.gz out/ 2>/dev/null || true
+      cp -f build/*.zip    out/ 2>/dev/null || true
+
+      # Read release notes (fallback)
       if [ -f RELEASE_NOTES.txt ]; then
-        export RELEASE_NOTES="$(cat RELEASE_NOTES.txt)"
+        RELEASE_NOTES="$(cat RELEASE_NOTES.txt)"
       else
-        export RELEASE_NOTES="Release ${CI_COMMIT_TAG}"
+        RELEASE_NOTES="Release ${CI_COMMIT_TAG}"
       fi
 
+      # Collect asset filenames
       TGZ_NAME="$(ls out/*.tar.gz 2>/dev/null | xargs -n1 basename | head -n1)"
       ZIP_NAME="$(ls out/*.zip    2>/dev/null | xargs -n1 basename | head -n1)"
 
-      release-cli create \
-        --name "${CI_COMMIT_TAG}" \
-        --tag-name "${CI_COMMIT_TAG}" \
-        --description "${RELEASE_NOTES}" \
-        $( [ -n "$TGZ_NAME" ] && echo --assets-link "{\"name\":\"Package (tar.gz)\",\"url\":\"${CI_PROJECT_URL}/-/jobs/${CI_JOB_ID}/artifacts/file/out/${TGZ_NAME}\"}" ) \
-        $( [ -n "$ZIP_NAME" ] && echo --assets-link "{\"name\":\"Package (zip)\",\"url\":\"${CI_PROJECT_URL}/-/jobs/${CI_JOB_ID}/artifacts/file/out/${ZIP_NAME}\"}" )
+      # Build --assets-link flags as a single string (JSON built with jq to avoid quoting issues)
+      RELEASE_ASSET_FLAGS=""
+      if [ -n "$TGZ_NAME" ]; then
+        TGZ_JSON=$(jq -n --arg n "Package (tar.gz)" --arg u "${CI_PROJECT_URL}/-/jobs/${CI_JOB_ID}/artifacts/file/out/${TGZ_NAME}" '{name:$n,url:$u}')
+        RELEASE_ASSET_FLAGS="$RELEASE_ASSET_FLAGS --assets-link '$TGZ_JSON'"
+      fi
+      if [ -n "$ZIP_NAME" ]; then
+        ZIP_JSON=$(jq -n --arg n "Package (zip)" --arg u "${CI_PROJECT_URL}/-/jobs/${CI_JOB_ID}/artifacts/file/out/${ZIP_NAME}" '{name:$n,url:$u}')
+        RELEASE_ASSET_FLAGS="$RELEASE_ASSET_FLAGS --assets-link '$ZIP_JSON'"
+      fi
+
+      # Create GitLab Release for this exact tag
+      # NOTE: Using eval so the composed flags with quotes are passed correctly
+      eval release-cli create \
+        --name "\"${CI_COMMIT_TAG}\"" \
+        --tag-name "\"${CI_COMMIT_TAG}\"" \
+        --description "\"${RELEASE_NOTES}\"" \
+        ${RELEASE_ASSET_FLAGS}
   artifacts:
     paths:
       - out/*.tar.gz
