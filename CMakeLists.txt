@@ -44,9 +44,8 @@ add_library(infinity_esc_core
         src/hw/hal_stm32.cpp
         src/hw/drivers.cpp
         src/hw/current_sense.cpp
-
-        # Optional: Remora/AT32 backend (only if present & selected)
-        # src/hw/hal_at32f421.cpp   # <- added conditionally below
+        # NOTE: Remora HAL C++ backend (src/hw/hal_at32f421.cpp) lisätään vain,
+        # jos sellainen on repoissa ja halutaan kääntää sitä vastaan.
 )
 
 # ==========================================================
@@ -60,8 +59,10 @@ if(BOARD MATCHES "stm32g4")
   target_compile_definitions(infinity_esc_core PUBLIC ESC_TARGET_STM32G4)
 elseif(BOARD MATCHES "stm32f4")
   set(BOARD_FAMILY "stm32f4")
+  target_compile_definitions(infinity_esc_core PUBLIC ESC_TARGET_STM32F4)
 elseif(BOARD MATCHES "stm32h7")
   set(BOARD_FAMILY "stm32h7")
+  target_compile_definitions(infinity_esc_core PUBLIC ESC_TARGET_STM32H7)
 elseif(BOARD MATCHES "remora")
   set(BOARD_FAMILY "remora")
   target_compile_definitions(infinity_esc_core PUBLIC ESC_TARGET_REMORA_AT32F421)
@@ -84,23 +85,24 @@ target_include_directories(infinity_esc_core
 )
 
 # ----------------------------------------------------------
-# Optional: list board headers visibly in IDE (family-scoped)
+# List board headers visibly in IDE (guard with EXISTS)
 # ----------------------------------------------------------
-# Always present
-target_sources(infinity_esc_core PRIVATE
-        boards/board_common.hpp
-)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/board_common.hpp")
+  target_sources(infinity_esc_core PRIVATE boards/board_common.hpp)
+endif()
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/stm32g4/board_stm32g431x.hpp")
   target_sources(infinity_esc_core PRIVATE boards/stm32g4/board_stm32g431x.hpp)
 endif()
+
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/stm32f4/board_stm32f405x.hpp")
   target_sources(infinity_esc_core PRIVATE boards/stm32f4/board_stm32f405x.hpp)
 endif()
+
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/stm32h7/board_stm32h7_m4_dual.hpp")
   target_sources(infinity_esc_core PRIVATE boards/stm32h7/board_stm32h7_m4_dual.hpp)
 endif()
-# Remora header listed only if it exists in the tree
+
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/remora/board_remora_at32f421.hpp")
   target_sources(infinity_esc_core PRIVATE boards/remora/board_remora_at32f421.hpp)
 endif()
@@ -112,35 +114,27 @@ if(BOARD_FAMILY STREQUAL "stm32g4")
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/stm32g4/board_uart_stm32g4.cpp")
     target_sources(infinity_esc_core PRIVATE boards/stm32g4/board_uart_stm32g4.cpp)
   endif()
+
 elseif(BOARD_FAMILY STREQUAL "remora")
-  # HAL backend (only if present)
+  # Optional C++ HAL backend for Remora (if implemented in your tree)
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/hw/hal_at32f421.cpp")
     target_sources(infinity_esc_core PRIVATE src/hw/hal_at32f421.cpp)
   endif()
 
-  # Board UART, startup and linker (guard every file with EXISTS)
+  # Optional Remora UART board adapter (host/CI safe)
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/remora/board_uart_remora.cpp")
     target_sources(infinity_esc_core PRIVATE boards/remora/board_uart_remora.cpp)
   endif()
 
-  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/remora/startup/startup_at32f421.c")
-    target_sources(infinity_esc_core PRIVATE boards/remora/startup/startup_at32f421.c)
-  endif()
-
-  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/remora/linker/at32f421_flash.ld")
-    # Linker script is passed as a link option (not compiled)
-    target_link_options(infinity_esc_core PRIVATE "-T${CMAKE_CURRENT_SOURCE_DIR}/boards/remora/linker/at32f421_flash.ld")
-  endif()
-
-  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/remora/board_current_sense_defaults.cpp")
-    target_sources(infinity_esc_core PRIVATE boards/remora/board_current_sense_defaults.cpp)
-  endif()
+  # NOTE:
+  # Startup .c ja Linker .ld kuuluvat firmware-targettiin (examples/stm32_firmware),
+  # EI core-kirjastoon. Älä lisää niitä tähän kirjastoon.
 endif()
 
 # Link C math lib on UNIX; harmless on Linux CI. On Windows the linker ignores it.
 target_link_libraries(infinity_esc_core PUBLIC m)
 
-# Some host toolchains require atomic lib explicitly (seen on CI with std::atomic<T> aggregates)
+# Some Linux toolchains need explicit atomic when std::atomic<T> holds aggregates.
 if(UNIX AND NOT APPLE)
   target_link_libraries(infinity_esc_core PUBLIC atomic)
 endif()
