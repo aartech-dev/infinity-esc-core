@@ -149,6 +149,53 @@ pages:
     - if: $CI_COMMIT_BRANCH
 
 # ================================================================
+# DEPLOYMENTS for JIRA integration
+# ================================================================
+# Minimal "sim" environment deployment to emit GitLab Deployment events
+deploy_sim:
+  stage: deploy
+  image: alpine:3.20
+  needs: ["build"]
+  script:
+    - echo "Deploying Infinity-ESC Core to SIM environment..."
+    - echo "This placeholder creates a GitLab Environment so JIRA sees a deployment."
+  environment:
+    name: sim
+    url: https://sim.infinity.local
+  rules:
+    # Run for branches that include a JIRA issue key (CORE-/ENG-/WIFI-), for tags, and for MRs
+    - if: '$CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH =~ /^(CORE|ENG|WIFI)-[0-9]+/'
+    - if: '$CI_COMMIT_TAG'
+    - if: '$CI_MERGE_REQUEST_IID'
+
+# Per-MR review environment (optional but useful)
+deploy_review:
+  stage: deploy
+  image: alpine:3.20
+  script:
+    - echo "Deploying review environment for $CI_COMMIT_REF_SLUG"
+  environment:
+    name: review/$CI_COMMIT_REF_SLUG
+    url: https://review.infinity.local/$CI_COMMIT_REF_SLUG
+    on_stop: stop_review
+  rules:
+    - if: '$CI_MERGE_REQUEST_IID'
+      when: on_success
+
+stop_review:
+  stage: deploy
+  image: alpine:3.20
+  script:
+    - echo "Stopping review environment for $CI_COMMIT_REF_SLUG"
+  environment:
+    name: review/$CI_COMMIT_REF_SLUG
+    action: stop
+  rules:
+    - if: '$CI_MERGE_REQUEST_IID'
+      when: manual
+      allow_failure: true
+
+# ================================================================
 # PACKAGE (Release build + CPack TGZ/ZIP, with fallback)
 # ================================================================
 package:
