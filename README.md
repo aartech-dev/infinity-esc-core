@@ -1,12 +1,12 @@
 # Infinity-ESC Core (C++ Port)
 
-**Infinity-ESC Core** is a **modular, modern C++20 clean-room reimplementation** inspired by the open-source 
+**Infinity-ESC Core** is a **modular, modern C++20 clean-room reimplementation** inspired by the open-source
 project [ESCape32 by Neoxic](https://github.com/neoxic/ESCape32).
 
-It provides the core control logic for next-generation **electronic speed controllers (ESC)** used in high-precision 
+It provides the core control logic for next-generation **electronic speed controllers (ESC)** used in high-precision
 slot racing, targeting STM32-based systems. The design emphasizes **determinism, safety, and configurability**.
 
-This repository contains **no code, binaries, or derived artifacts** from ESCape32. Only functional 
+This repository contains **no code, binaries, or derived artifacts** from ESCape32. Only functional
 and algorithmic concepts (e.g., FOC, safety, telemetry) serve as references.
 
 **Infinity-ESC Core** is designed for STM32 microcontrollers and compatible open hardware. It serves as both:
@@ -14,6 +14,19 @@ and algorithmic concepts (e.g., FOC, safety, telemetry) serve as references.
 - the **foundation layer** for the proprietary Infinity-ESC firmware used in professional racing and industrial ESC controllers.
 
 Developed by **Infinity R&D / SlotRacingClub**, the project aims to unify open community-driven ESC development while ensuring full compatibility with the commercial Infinity-ESC ecosystem.
+
+---
+
+## Issue Tracking & Roadmap (Live in JIRA)
+
+All issues, features, bugs, and roadmap items are **tracked in JIRA** (live, source of truth).  
+Use the following projects:
+
+- **CORE** – Infinity-ESC Core (open): `https://slotracing.atlassian.net/browse/CORE`
+
+> Pull requests / commits should reference a JIRA key in the branch or commit message (e.g., `CORE-123: fix PWM timing`).
+
+The historical high-level roadmap that used to live in Markdown is preserved below for context, but **all ongoing planning has moved to JIRA**.
 
 ---
 
@@ -67,21 +80,15 @@ The Infinity-ESC Core can be integrated into various projects, such as:
 | Educational Robotics | University / TKI research projects |
 | Simulation | Host builds with `ctest` for algorithm validation |
 
-It can fully replace the ESCape32 firmware core in compatible hardware setups, providing modern, modular and testable codebase while maintaining simple UART telemetry communication.
+It can fully replace the ESCape32 firmware core in compatible hardware setups, providing modern, modular, and testable codebase while maintaining simple UART telemetry communication.
 
-## Project Roadmap (Summary)
+## Legacy Roadmap Snapshot (read-only)
 
-| Phase | Focus | Status |
-|--------|--------|--------|
-| 1 | Foundation setup & repo structure | ✅ Done |
-| 2 | Math & HAL abstractions | ✅ Done |
-| 3 | Control core & FOC implementation | ✅ Done |
-| 4 | Safety & Telemetry modules | ✅ Done |
-| 5 | CI/CD & Build integration | ✅ Done |
-| 6 | Packaging & Release automation | ✅ Done |
-| 7 | Documentation deployment | 🟡 In progress |
-| 8 | Open community firmware release | 🟡 In progress |
-| 9 | Infinity-ESC Pro integration | 🟡 In progress |
+> **Note:** The live roadmap has moved to JIRA. The table below is a static snapshot for historical context only (as of 2025-10-22).
+
+- 2025 Q3: Community release milestones (M1–M5)
+- 2025 Q4: Integration phase (M6–M8)
+- 2026 H1: Ecosystem expansion (M9–M11)
 
 ---
 
@@ -126,10 +133,10 @@ doxygen Doxyfile
 ## Highlights
 - **C++20**: namespaces, RAII, constexpr, atomics, templates.
 - **Control**: FOC core, SVPWM, PI controllers, limiters, open-loop angle, observer (voltage model + PLL).
-- **Safety**: debounced watchdogs + state-machine fault system.
+- **Safety**: debounced watchdogs and state-machine fault system.
 - **HAL**: STM32/AT32 abstraction with unified API.
 - **Telemetry**: CRC protected, dual-format UART and future CAN stream.
-- **Build**: CMake + unit tests + GitLab CI, host and MCU targets.
+- **Build**: CMake + unit tests + GitLab CI, host, and MCU targets.
 - **Docs**: Doxygen (API) + Markdown (guides), published via GitLab Pages.
 
 ## Documentation Index
@@ -138,7 +145,8 @@ doxygen Doxyfile
 - [**Remora (AT32F421)**](docs/remora/README.md)
 - [**STM32G4 (G431)**](docs/stm32g4/README.md)
 - [**Telemetry Streaming / AI**](docs/streaming/README.md)
-- [**API Reference (Doxygen)**](docs/html/index.html)
+- **JIRA**: `https://slotracing.atlassian.net/browse/CORE/browse/CORE`
+- **API Reference (Doxygen)**: `docs/html/index.html` (published via Pages)
 
 ---
 
@@ -155,10 +163,7 @@ doxygen Doxyfile
 ## Documentation Deployment
 
 Documentation is generated under `docs/html/`.  
-GitLab Pages automatically publishes from the `public/` directory.
-
-If the Doxygen output is missing, the deployment step now **skips gracefully** and does not cause CI failure. Versioned 
-documentation (e.g., `/latest`, `/v1.0.0/`) will be deployed automatically once generated.
+GitLab Pages publishes from the `public/` directory. If Doxygen output is missing, deployment step skips gracefully.
 
 ---
 
@@ -177,10 +182,9 @@ The firmware emphasizes predictable torque response, safety, and smooth FOC hand
 
 ## Licensing
 
-Licensed under the **MIT License**. 
+Licensed under the **MIT License**.
 
-Based on the conceptual architecture of [ESCape32 by Neoxic](https://github.com/neoxic/ESCape32). No 
-source code or compiled binaries are reused.
+Based on the conceptual architecture of [ESCape32 by Neoxic](https://github.com/neoxic/ESCape32). No source code or compiled binaries are reused.
 
 ---
 
