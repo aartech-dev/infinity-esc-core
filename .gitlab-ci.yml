@@ -26,7 +26,7 @@ default:
     - apt-get update -qq
     - apt-get install -y cmake make g++ git doxygen graphviz
   cache:
-    # Isolate cache per project and branch to avoid CMakeCache cross-pollution
+    # Isolate cache per project and branch to avoid cross-polluted CMakeCache
     key: "${CI_PROJECT_PATH_SLUG}-${CI_COMMIT_REF_SLUG}"
     paths:
       - build/
@@ -147,14 +147,20 @@ pages:
         mkdir -p public/latest
         cp -r "$SRC_DIR"/* public/latest/ || echo "Nothing to copy"
       fi
+
+      # Ensure root index exists and points to latest (prevents 404 on root URL)
+      if [ ! -f public/index.html ]; then
+        printf '%s\n' '<meta http-equiv="refresh" content="0; url=/latest/">' > public/index.html
+      fi
+
       echo "Deployment complete. Files in public/:"
       ls -R public/
   artifacts:
     paths:
       - public
-  publish: public
   rules:
-    - if: $CI_COMMIT_BRANCH
+    # Run only on default branch for a stable Pages site/URL
+    - if: '$CI_DEFAULT_BRANCH == $CI_COMMIT_BRANCH'
 
 # ================================================================
 # DEPLOYMENTS for JIRA integration
@@ -219,6 +225,7 @@ package:
     - |
       TGZ_FILE=$(ls build/*.tar.gz 2>/dev/null | head -n1 || true)
       ZIP_FILE=$(ls build/*.zip    2>/dev/null | head -n1 || true)
+      # Fallback archives if CPack did not produce them
       if [ -z "$TGZ_FILE" ]; then
         echo "No tar.gz from CPack; creating fallback tarball..."
         tar -czf "build/infinity-esc-core-${CI_COMMIT_REF_NAME}.tar.gz" include src CMakeLists.txt README.md LICENSE || true
@@ -229,6 +236,7 @@ package:
       fi
     - ls -l build/*.tar.gz build/*.zip || true
     - |
+      # Lightweight release notes for the tag/release
       latest_prev=$(git describe --tags --abbrev=0 --exclude="${CI_COMMIT_TAG}" 2>/dev/null || echo "")
       {
         echo "# Changelog"
@@ -247,8 +255,8 @@ package:
       - RELEASE_NOTES.txt
     expire_in: 2 weeks
   rules:
-    - if: '$CI_COMMIT_TAG'
-    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_TAG'                # package on tag pipelines
+    - if: '$CI_COMMIT_BRANCH == "main"'   # or manually run on main branch
 
 # ================================================================
 # RELEASE (GitLab Release via release-cli, artifact links to this job)
@@ -261,17 +269,26 @@ release:
       artifacts: true
   script:
     - |
+      # Install jq for safe JSON construction
       apk add --no-cache jq >/dev/null
+
+      # Stage artifacts into this job and publish via 'artifacts:' from this job
       mkdir -p out
       cp -f build/*.tar.gz out/ 2>/dev/null || true
       cp -f build/*.zip    out/ 2>/dev/null || true
+
+      # Read release notes (fallback)
       if [ -f RELEASE_NOTES.txt ]; then
         RELEASE_NOTES="$(cat RELEASE_NOTES.txt)"
       else
         RELEASE_NOTES="Release ${CI_COMMIT_TAG}"
       fi
+
+      # Collect asset filenames
       TGZ_NAME="$(ls out/*.tar.gz 2>/dev/null | xargs -n1 basename | head -n1)"
       ZIP_NAME="$(ls out/*.zip    2>/dev/null | xargs -n1 basename | head -n1)"
+
+      # Build --assets-link flags as a single string (JSON built with jq to avoid quoting issues)
       RELEASE_ASSET_FLAGS=""
       if [ -n "$TGZ_NAME" ]; then
         TGZ_JSON=$(jq -n --arg n "Package (tar.gz)" --arg u "${CI_PROJECT_URL}/-/jobs/${CI_JOB_ID}/artifacts/file/out/${TGZ_NAME}" '{name:$n,url:$u}')
@@ -281,6 +298,9 @@ release:
         ZIP_JSON=$(jq -n --arg n "Package (zip)" --arg u "${CI_PROJECT_URL}/-/jobs/${CI_JOB_ID}/artifacts/file/out/${ZIP_NAME}" '{name:$n,url:$u}')
         RELEASE_ASSET_FLAGS="$RELEASE_ASSET_FLAGS --assets-link '$ZIP_JSON'"
       fi
+
+      # Create GitLab Release for this exact tag
+      # NOTE: Using eval so the composed flags with quotes are passed correctly
       eval release-cli create \
         --name "\"${CI_COMMIT_TAG}\"" \
         --tag-name "\"${CI_COMMIT_TAG}\"" \
