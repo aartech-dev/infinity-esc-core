@@ -26,7 +26,7 @@ default:
     - apt-get update -qq
     - apt-get install -y cmake make g++ git doxygen graphviz
   cache:
-    # FIX: eristä cache per repo + branch, ettei toisen polun CMakeCache vuoda tänne
+    # Isolate cache per project and branch to avoid CMakeCache cross-pollution
     key: "${CI_PROJECT_PATH_SLUG}-${CI_COMMIT_REF_SLUG}"
     paths:
       - build/
@@ -39,17 +39,17 @@ build:
   extends: .build_env
   script:
     - |
-      # FIX: tyhjennä build jos CMakeCache on luotu eri lähdehakemistosta
+      # Wipe build directory if CMakeCache was generated from another source path
       if [ -f "$BUILD_DIR/CMakeCache.txt" ]; then
         SRC_DIR=$(awk -F= '/^CMAKE_HOME_DIRECTORY:INTERNAL=/{print $2}' "$BUILD_DIR/CMakeCache.txt" || true)
         if [ -n "$SRC_DIR" ] && [ "$SRC_DIR" != "$CI_PROJECT_DIR" ]; then
-          echo "Source dir changed ($SRC_DIR -> $CI_PROJECT_DIR); wiping $BUILD_DIR"
+          echo "Source directory changed ($SRC_DIR -> $CI_PROJECT_DIR); cleaning $BUILD_DIR"
           rm -rf "$BUILD_DIR"
         fi
       fi
       # Keep the generator consistent across cached runs
       if [ -f "$BUILD_DIR/CMakeCache.txt" ] && ! grep -q "CMAKE_GENERATOR:INTERNAL=${CMAKE_GENERATOR}" "$BUILD_DIR/CMakeCache.txt"; then
-        echo "Generator changed; wiping cache dir."
+        echo "Generator changed; wiping cache directory."
         rm -rf "$BUILD_DIR"
       fi
     - cmake -B "$BUILD_DIR" -S . -G "${CMAKE_GENERATOR}" -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE}"
@@ -73,18 +73,17 @@ test:
   dependencies: ["build"]
   script:
     - |
-      # If build artifacts were not restored, configure + build here
+      # Rebuild if build artifacts are missing
       if [ ! -d "$BUILD_DIR" ]; then
         echo "No build artifacts found. Configuring and building locally for the test job..."
         if [ -f "$BUILD_DIR/CMakeCache.txt" ] && ! grep -q "CMAKE_GENERATOR:INTERNAL=${CMAKE_GENERATOR}" "$BUILD_DIR/CMakeCache.txt"; then
-          echo "Generator changed in test job; wiping cache dir."
+          echo "Generator changed in test job; wiping cache directory."
           rm -rf "$BUILD_DIR"
         fi
         cmake -B "$BUILD_DIR" -S . -G "${CMAKE_GENERATOR}" -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE}"
         cmake --build "$BUILD_DIR" --config "$CMAKE_BUILD_TYPE"
       fi
     - cd "$BUILD_DIR"
-    # Run tests and always produce JUnit
     - ctest --output-on-failure || true
     - ctest -T Test --no-compress-output || true
     - echo "CTEST outputs:" && ls -R Testing || true
@@ -220,7 +219,6 @@ package:
     - |
       TGZ_FILE=$(ls build/*.tar.gz 2>/dev/null | head -n1 || true)
       ZIP_FILE=$(ls build/*.zip    2>/dev/null | head -n1 || true)
-      # Fallback archives if CPack did not produce them
       if [ -z "$TGZ_FILE" ]; then
         echo "No tar.gz from CPack; creating fallback tarball..."
         tar -czf "build/infinity-esc-core-${CI_COMMIT_REF_NAME}.tar.gz" include src CMakeLists.txt README.md LICENSE || true
@@ -231,7 +229,6 @@ package:
       fi
     - ls -l build/*.tar.gz build/*.zip || true
     - |
-      # Lightweight release notes for the tag/release
       latest_prev=$(git describe --tags --abbrev=0 --exclude="${CI_COMMIT_TAG}" 2>/dev/null || echo "")
       {
         echo "# Changelog"
@@ -264,26 +261,17 @@ release:
       artifacts: true
   script:
     - |
-      # Install jq for safe JSON construction
       apk add --no-cache jq >/dev/null
-
-      # Stage artifacts into this job and publish via 'artifacts:' from this job
       mkdir -p out
       cp -f build/*.tar.gz out/ 2>/dev/null || true
       cp -f build/*.zip    out/ 2>/dev/null || true
-
-      # Read release notes (fallback)
       if [ -f RELEASE_NOTES.txt ]; then
         RELEASE_NOTES="$(cat RELEASE_NOTES.txt)"
       else
         RELEASE_NOTES="Release ${CI_COMMIT_TAG}"
       fi
-
-      # Collect asset filenames
       TGZ_NAME="$(ls out/*.tar.gz 2>/dev/null | xargs -n1 basename | head -n1)"
       ZIP_NAME="$(ls out/*.zip    2>/dev/null | xargs -n1 basename | head -n1)"
-
-      # Build --assets-link flags as a single string (JSON built with jq to avoid quoting issues)
       RELEASE_ASSET_FLAGS=""
       if [ -n "$TGZ_NAME" ]; then
         TGZ_JSON=$(jq -n --arg n "Package (tar.gz)" --arg u "${CI_PROJECT_URL}/-/jobs/${CI_JOB_ID}/artifacts/file/out/${TGZ_NAME}" '{name:$n,url:$u}')
@@ -293,8 +281,6 @@ release:
         ZIP_JSON=$(jq -n --arg n "Package (zip)" --arg u "${CI_PROJECT_URL}/-/jobs/${CI_JOB_ID}/artifacts/file/out/${ZIP_NAME}" '{name:$n,url:$u}')
         RELEASE_ASSET_FLAGS="$RELEASE_ASSET_FLAGS --assets-link '$ZIP_JSON'"
       fi
-
-      # Create GitLab Release for this exact tag
       eval release-cli create \
         --name "\"${CI_COMMIT_TAG}\"" \
         --tag-name "\"${CI_COMMIT_TAG}\"" \
