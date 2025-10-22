@@ -26,7 +26,8 @@ default:
     - apt-get update -qq
     - apt-get install -y cmake make g++ git doxygen graphviz
   cache:
-    key: "${CI_COMMIT_REF_SLUG}"
+    # FIX: eristä cache per repo + branch, ettei toisen polun CMakeCache vuoda tänne
+    key: "${CI_PROJECT_PATH_SLUG}-${CI_COMMIT_REF_SLUG}"
     paths:
       - build/
 
@@ -38,6 +39,14 @@ build:
   extends: .build_env
   script:
     - |
+      # FIX: tyhjennä build jos CMakeCache on luotu eri lähdehakemistosta
+      if [ -f "$BUILD_DIR/CMakeCache.txt" ]; then
+        SRC_DIR=$(awk -F= '/^CMAKE_HOME_DIRECTORY:INTERNAL=/{print $2}' "$BUILD_DIR/CMakeCache.txt" || true)
+        if [ -n "$SRC_DIR" ] && [ "$SRC_DIR" != "$CI_PROJECT_DIR" ]; then
+          echo "Source dir changed ($SRC_DIR -> $CI_PROJECT_DIR); wiping $BUILD_DIR"
+          rm -rf "$BUILD_DIR"
+        fi
+      fi
       # Keep the generator consistent across cached runs
       if [ -f "$BUILD_DIR/CMakeCache.txt" ] && ! grep -q "CMAKE_GENERATOR:INTERNAL=${CMAKE_GENERATOR}" "$BUILD_DIR/CMakeCache.txt"; then
         echo "Generator changed; wiping cache dir."
@@ -151,7 +160,6 @@ pages:
 # ================================================================
 # DEPLOYMENTS for JIRA integration
 # ================================================================
-# Minimal "sim" environment deployment to emit GitLab Deployment events
 deploy_sim:
   stage: deploy
   image: alpine:3.20
@@ -163,12 +171,10 @@ deploy_sim:
     name: sim
     url: https://sim.infinity.local
   rules:
-    # Run for branches that include a JIRA issue key (CORE-/ENG-/WIFI-), for tags, and for MRs
     - if: '$CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH =~ /^(CORE|ENG|WIFI)-[0-9]+/'
     - if: '$CI_COMMIT_TAG'
     - if: '$CI_MERGE_REQUEST_IID'
 
-# Per-MR review environment (optional but useful)
 deploy_review:
   stage: deploy
   image: alpine:3.20
@@ -244,8 +250,8 @@ package:
       - RELEASE_NOTES.txt
     expire_in: 2 weeks
   rules:
-    - if: '$CI_COMMIT_TAG'                # package on tag pipelines
-    - if: '$CI_COMMIT_BRANCH == "main"'   # or manually run on main branch
+    - if: '$CI_COMMIT_TAG'
+    - if: '$CI_COMMIT_BRANCH == "main"'
 
 # ================================================================
 # RELEASE (GitLab Release via release-cli, artifact links to this job)
@@ -289,7 +295,6 @@ release:
       fi
 
       # Create GitLab Release for this exact tag
-      # NOTE: Using eval so the composed flags with quotes are passed correctly
       eval release-cli create \
         --name "\"${CI_COMMIT_TAG}\"" \
         --tag-name "\"${CI_COMMIT_TAG}\"" \
