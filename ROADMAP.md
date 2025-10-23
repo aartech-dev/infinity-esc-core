@@ -1,7 +1,7 @@
 # Infinity-ESC Core — Technical & Strategic Roadmap (JIRA-managed)
 
 **Live roadmap has moved to JIRA and is the single source of truth.**
-- CORE: `https://slotracing.atlassian.net/browse/CORE`
+- CORE: `https://slotracing.atlassian.net/browse/ESCCORE`
 
 This file remains as a static summary only. For current milestones, dates, and status, use the JIRA Roadmap view.
 
