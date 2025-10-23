@@ -10,7 +10,7 @@ This repository contains **no code, binaries, or derived artifacts** from ESCape
 and algorithmic concepts (e.g., FOC, safety, telemetry) serve as references.
 
 **Infinity-ESC Core** is designed for STM32 microcontrollers and compatible open hardware. It serves as both:
-- a **standalone firmware** for hobbyist and research use (open hardware ESCs, slot cars, robotics, etc.), and
+- **standalone firmware** for hobbyist and research use (open hardware ESCs, slot cars, robotics, etc.), and
 - the **foundation layer** for the proprietary Infinity-ESC firmware used in professional racing and industrial ESC controllers.
 
 Developed by **Infinity R&D / SlotRacingClub**, the project aims to unify open community-driven ESC development while ensuring full compatibility with the commercial Infinity-ESC ecosystem.
@@ -22,9 +22,9 @@ Developed by **Infinity R&D / SlotRacingClub**, the project aims to unify open c
 All issues, features, bugs, and roadmap items are **tracked in JIRA** (live, source of truth).  
 Use the following projects:
 
-- **CORE** – Infinity-ESC Core (open): `https://slotracing.atlassian.net/browse/CORE`
+- **ESCCORE** – Infinity-ESC Core (open): `https://slotracing.atlassian.net/browse/ESCCORE`
 
-> Pull requests / commits should reference a JIRA key in the branch or commit message (e.g., `CORE-123: fix PWM timing`).
+> Pull requests / commits should reference a JIRA key in the branch or commit message (e.g., `ESCCORE-123: fix PWM timing`).
 
 The historical high-level roadmap that used to live in Markdown is preserved below for context, but **all ongoing planning has moved to JIRA**.
 
@@ -145,7 +145,7 @@ doxygen Doxyfile
 - [**Remora (AT32F421)**](docs/remora/README.md)
 - [**STM32G4 (G431)**](docs/stm32g4/README.md)
 - [**Telemetry Streaming / AI**](docs/streaming/README.md)
-- **JIRA**: `https://slotracing.atlassian.net/browse/CORE/browse/CORE`
+- **JIRA**: `https://slotracing.atlassian.net/browse/ESCCORE`
 - **API Reference (Doxygen)**: `docs/html/index.html` (published via Pages)
 
 ---
@@ -163,7 +163,7 @@ doxygen Doxyfile
 ## Documentation Deployment
 
 Documentation is generated under `docs/html/`.  
-GitLab Pages publishes from the `public/` directory. If Doxygen output is missing, deployment step skips gracefully.
+GitLab Pages publishes from the `public/` directory. If Doxygen output is missing, a deployment step skips gracefully.
 
 ---
 
