@@ -1,5 +1,6 @@
 #include <cassert>
 #include <cmath>
+#include <algorithm>   // std::max
 #include <infinity_esc_core/transform.hpp>
 #include <infinity_esc_core/svpwm.hpp>
 

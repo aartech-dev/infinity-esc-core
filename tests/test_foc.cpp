@@ -1,5 +1,6 @@
 #include <cassert>
 #include <cmath>
+#include <algorithm>   // std::max
 #include <infinity_esc_core/angle_source.hpp>
 
 // Relative comparison helper (unused now but kept for clarity)
