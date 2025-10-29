@@ -2,21 +2,18 @@
 
 /*
  * Minimal Cortex-M4 startup for AT32F421 (Remora).
- * - Vector table
+ * - Vector table in .isr_vector
  * - Reset_Handler: init .data/.bss, call SystemInit(), then main()
  * - Weak default IRQ handlers
  *
- * Notes for static analyzers:
- *   The linker script provides symbols named with leading underscores
- *   (_estack, _sidata, _sdata, _edata, _sbss, _ebss). These names are
- *   conventional for bare-metal GCC/CMSIS projects. We keep them and
- *   explicitly suppress "reserved identifier" warnings here.
+ * Linker symbols (_estack, _sidata, _sdata, _edata, _sbss, _ebss) are
+ * provided by at32f421_flash.ld.
  */
 
 extern int  main(void);
 extern void SystemInit(void);
 
-/* Linker script symbols (addresses) */
+/* Linker script symbols */
 // NOLINTBEGIN(bugprone-reserved-identifier)
 extern uint32_t _estack;
 extern uint32_t _sidata, _sdata, _edata, _sbss, _ebss;
@@ -35,9 +32,7 @@ void DebugMon_Handler(void)   __attribute__((weak, alias("Default_Handler")));
 void PendSV_Handler(void)     __attribute__((weak, alias("Default_Handler")));
 void SysTick_Handler(void)    __attribute__((weak, alias("Default_Handler")));
 
-/* Vector table
- * Mark as used so the linker does not drop it, and place into .isr_vector.
- */
+/* Vector table (place into .isr_vector and mark as used) */
 __attribute__((used, section(".isr_vector")))
 void (* const g_pfnVectors[])(void) = {
   (void (*)(void))(&_estack), /* Initial MSP value */
@@ -53,12 +48,13 @@ void (* const g_pfnVectors[])(void) = {
   0,
   PendSV_Handler,
   SysTick_Handler,
-  /* External IRQs (fill in as needed) */
+  /* External IRQs (fill as needed) */
   [16 ... 63] = Default_Handler
 };
 
-void Reset_Handler(void) {
-  /* Copy .data from flash (_sidata) to RAM (_sdata.._edata) */
+void Reset_Handler(void)
+{
+  /* Copy .data from flash to RAM */
   // NOLINTNEXTLINE(bugprone-reserved-identifier)
   uint32_t *src = &_sidata;
   // NOLINTNEXTLINE(bugprone-reserved-identifier)
@@ -66,14 +62,11 @@ void Reset_Handler(void) {
   // NOLINTNEXTLINE(bugprone-reserved-identifier)
   while (dst < &_edata) { *dst++ = *src++; }
 
-  /* Zero .bss (_sbss.._ebss) */
+  /* Zero .bss */
   // NOLINTNEXTLINE(bugprone-reserved-identifier)
-  for (uint32_t *b = &_sbss;
-       // NOLINTNEXTLINE(bugprone-reserved-identifier)
-       b < &_ebss;
-       ++b) { *b = 0; }
+  for (uint32_t *b = &_sbss; b < &_ebss; ++b) { *b = 0; }
 
-  /* System clocks/peripherals (weak; can be overridden) */
+  /* Basic system setup (weak; vendor HAL may override) */
   SystemInit();
 
   (void)main();
@@ -82,6 +75,7 @@ void Reset_Handler(void) {
   while (1) { __asm volatile ("wfi"); }
 }
 
-void Default_Handler(void) {
+void Default_Handler(void)
+{
   while (1) { __asm volatile ("wfi"); }
 }
