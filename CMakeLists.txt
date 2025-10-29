@@ -1,5 +1,5 @@
-cmake_minimum_required(VERSION 3.16)
-project(infinity_esc_core VERSION 1.0.0 LANGUAGES C CXX)
+cmake_minimum_required(VERSION 3.20)
+project(infinity_esc_core VERSION 1.1.0 LANGUAGES C CXX)
 
 # ==========================================================
 # Language & standard
@@ -8,14 +8,18 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # ==========================================================
+# Configuration options
+# ==========================================================
+set(ESC_MCU   "at32f421" CACHE STRING "MCU family (at32f421|stm32g4|stm32f4|stm32h7)")
+set(ESC_BOARD "remora_v1" CACHE STRING "Board model (remora_v1|remora_v2|...)")
+
+# ==========================================================
 # Core library
 # ==========================================================
 add_library(infinity_esc_core
-        # Control (existing)
+        # Control
         src/control/foc_core.cpp
         src/control/estimator.cpp
-
-        # Control (new: #13–#20 + observer)
         src/control/svpwm.cpp
         src/control/pi.cpp
         src/control/limiters.cpp
@@ -40,101 +44,69 @@ add_library(infinity_esc_core
         src/utils/config.cpp
         src/utils/config_store.cpp
 
-        # HAL (stub / reference)
+        # HAL (reference stubs)
         src/hw/hal_stm32.cpp
         src/hw/drivers.cpp
         src/hw/current_sense.cpp
-        # NOTE: Remora HAL C++ backend (src/hw/hal_at32f421.cpp) lisätään vain,
-        # jos sellainen on repoissa ja halutaan kääntää sitä vastaan.
 )
 
 # ==========================================================
-# Board selection (header-only; paths exposed to target)
+# Compile definitions
 # ==========================================================
-set(BOARD "stm32g431x" CACHE STRING "Target board (e.g. stm32g431x, stm32f405x, stm32h7_m4_dual; remora_at32f421)")
-message(STATUS "Building for board: ${BOARD}")
-
-if(BOARD MATCHES "stm32g4")
-  set(BOARD_FAMILY "stm32g4")
-  target_compile_definitions(infinity_esc_core PUBLIC ESC_TARGET_STM32G4)
-elseif(BOARD MATCHES "stm32f4")
-  set(BOARD_FAMILY "stm32f4")
-  target_compile_definitions(infinity_esc_core PUBLIC ESC_TARGET_STM32F4)
-elseif(BOARD MATCHES "stm32h7")
-  set(BOARD_FAMILY "stm32h7")
-  target_compile_definitions(infinity_esc_core PUBLIC ESC_TARGET_STM32H7)
-elseif(BOARD MATCHES "remora")
-  set(BOARD_FAMILY "remora")
-  target_compile_definitions(infinity_esc_core PUBLIC ESC_TARGET_REMORA_AT32F421)
+if(ESC_MCU STREQUAL "at32f421")
+  target_compile_definitions(infinity_esc_core PUBLIC ESC_MCU_AT32F421)
+elseif(ESC_MCU STREQUAL "stm32g4")
+  target_compile_definitions(infinity_esc_core PUBLIC ESC_MCU_STM32G4)
+elseif(ESC_MCU STREQUAL "stm32f4")
+  target_compile_definitions(infinity_esc_core PUBLIC ESC_MCU_STM32F4)
+elseif(ESC_MCU STREQUAL "stm32h7")
+  target_compile_definitions(infinity_esc_core PUBLIC ESC_MCU_STM32H7)
 else()
-  message(FATAL_ERROR "Unsupported board: ${BOARD}")
+  message(FATAL_ERROR "Unsupported MCU: ${ESC_MCU}")
 endif()
 
-target_compile_definitions(infinity_esc_core PUBLIC "TARGET_BOARD_${BOARD}")
+if(ESC_BOARD STREQUAL "remora_v1")
+  target_compile_definitions(infinity_esc_core PUBLIC ESC_BOARD_REMORA_V1)
+elseif(ESC_BOARD STREQUAL "remora_v2")
+  target_compile_definitions(infinity_esc_core PUBLIC ESC_BOARD_REMORA_V2)
+endif()
 
-# Public headers + board header paths
+# ==========================================================
+# Include directories
+# ==========================================================
 include(GNUInstallDirs)
 target_include_directories(infinity_esc_core
         PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
-
-        # Board headers – safe for build, excluded from install
+        PRIVATE
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/boards>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/boards/${BOARD_FAMILY}>
 )
 
-# ----------------------------------------------------------
-# List board headers visibly in IDE (guard with EXISTS)
-# ----------------------------------------------------------
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/board_common.hpp")
-  target_sources(infinity_esc_core PRIVATE boards/board_common.hpp)
-endif()
+# ==========================================================
+# Ensure IDE indexes board headers
+# (mark as header-only; no effect on linking/build)
+# ==========================================================
+target_sources(infinity_esc_core PRIVATE
+        boards/mcu/at32f421/include/board_at32f421_common.hpp
+        boards/remora/v1/board_remora_v1.hpp
+        boards/remora/v2/board_remora_v2.hpp
+        boards/board_common.hpp
+        boards/remora/common/board_current_sense_defaults.hpp
+)
+set_source_files_properties(
+        boards/mcu/at32f421/include/board_at32f421_common.hpp
+        boards/remora/v1/board_remora_v1.hpp
+        boards/remora/v2/board_remora_v2.hpp
+        boards/board_common.hpp
+        PROPERTIES HEADER_FILE_ONLY TRUE
+)
 
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/stm32g4/board_stm32g431x.hpp")
-  target_sources(infinity_esc_core PRIVATE boards/stm32g4/board_stm32g431x.hpp)
-endif()
-
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/stm32f4/board_stm32f405x.hpp")
-  target_sources(infinity_esc_core PRIVATE boards/stm32f4/board_stm32f405x.hpp)
-endif()
-
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/stm32h7/board_stm32h7_m4_dual.hpp")
-  target_sources(infinity_esc_core PRIVATE boards/stm32h7/board_stm32h7_m4_dual.hpp)
-endif()
-
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/remora/board_remora_at32f421.hpp")
-  target_sources(infinity_esc_core PRIVATE boards/remora/board_remora_at32f421.hpp)
-endif()
-
-# ----------------------------------------------------------
-# Family-specific sources (compiled only when selected)
-# ----------------------------------------------------------
-if(BOARD_FAMILY STREQUAL "stm32g4")
-  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/stm32g4/board_uart_stm32g4.cpp")
-    target_sources(infinity_esc_core PRIVATE boards/stm32g4/board_uart_stm32g4.cpp)
-  endif()
-
-elseif(BOARD_FAMILY STREQUAL "remora")
-  # Optional C++ HAL backend for Remora (if implemented in your tree)
-  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/hw/hal_at32f421.cpp")
-    target_sources(infinity_esc_core PRIVATE src/hw/hal_at32f421.cpp)
-  endif()
-
-  # Optional Remora UART board adapter (host/CI safe)
-  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/remora/board_uart_remora.cpp")
-    target_sources(infinity_esc_core PRIVATE boards/remora/board_uart_remora.cpp)
-  endif()
-
-  # NOTE:
-  # Startup .c ja Linker .ld belongs to firmware target (examples/stm32_firmware),
-endif()
-
-# Link C math lib on UNIX; harmless on Linux CI. On Windows the linker ignores it.
+# ==========================================================
+# Linking
+# ==========================================================
 target_link_libraries(infinity_esc_core PUBLIC m)
-
-# Some Linux toolchains need explicit atomic when std::atomic<T> holds aggregates.
-if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
   target_link_libraries(infinity_esc_core PUBLIC atomic)
 endif()
 
@@ -142,62 +114,21 @@ endif()
 # Unit Tests
 # ==========================================================
 enable_testing()
-
-add_executable(test_math tests/test_math.cpp)
-target_link_libraries(test_math PRIVATE infinity_esc_core)
-add_test(NAME MathTests COMMAND test_math)
-
-add_executable(test_foc tests/test_foc.cpp)
-target_link_libraries(test_foc PRIVATE infinity_esc_core)
-add_test(NAME FocTests COMMAND test_foc)
-
-add_executable(test_limiters tests/test_limiters.cpp)
-target_link_libraries(test_limiters PRIVATE infinity_esc_core)
-add_test(NAME LimitersTests COMMAND test_limiters)
-
-add_executable(test_command_bus tests/test_command_bus.cpp)
-target_link_libraries(test_command_bus PRIVATE infinity_esc_core)
-add_test(NAME CommandBusTests COMMAND test_command_bus)
-
-add_executable(test_telemetry_crc tests/test_telemetry_crc.cpp)
-target_link_libraries(test_telemetry_crc PRIVATE infinity_esc_core)
-add_test(NAME TelemetryCrcTests COMMAND test_telemetry_crc)
-
-add_executable(test_telemetry_frames tests/test_telemetry_frames.cpp)
-target_link_libraries(test_telemetry_frames PRIVATE infinity_esc_core)
-add_test(NAME TelemetryFramesTests COMMAND test_telemetry_frames)
-
-add_executable(test_pi tests/test_pi.cpp)
-target_link_libraries(test_pi PRIVATE infinity_esc_core)
-add_test(NAME PiTests COMMAND test_pi)
-
-add_executable(test_safety tests/test_safety.cpp)
-target_link_libraries(test_safety PRIVATE infinity_esc_core)
-add_test(NAME SafetyTests COMMAND test_safety)
-
-add_executable(test_adc_watchdog tests/test_adc_watchdog.cpp)
-target_link_libraries(test_adc_watchdog PRIVATE infinity_esc_core)
-add_test(NAME AdcWatchdogTests COMMAND test_adc_watchdog)
-
-add_executable(test_current_sense tests/test_current_sense.cpp)
-target_link_libraries(test_current_sense PRIVATE infinity_esc_core)
-add_test(NAME CurrentSenseTests COMMAND test_current_sense)
-
-add_executable(test_observer tests/test_observer.cpp)
-target_link_libraries(test_observer PRIVATE infinity_esc_core)
-add_test(NAME ObserverTests COMMAND test_observer)
-
-add_executable(test_config_store tests/test_config_store.cpp)
-target_link_libraries(test_config_store PRIVATE infinity_esc_core)
-add_test(NAME ConfigStoreTests COMMAND test_config_store)
+file(GLOB TEST_SOURCES "tests/*.cpp")
+foreach(test_src ${TEST_SOURCES})
+  get_filename_component(test_name ${test_src} NAME_WE)
+  add_executable(${test_name} ${test_src})
+  target_link_libraries(${test_name} PRIVATE infinity_esc_core)
+  add_test(NAME ${test_name} COMMAND ${test_name})
+endforeach()
 
 # ==========================================================
-# Example firmware (STM32 reference)
+# Example firmware
 # ==========================================================
 add_subdirectory(examples/stm32_firmware)
 
 # ==========================================================
-# Export and install as a CMake package
+# Export & Packaging
 # ==========================================================
 set(INSTALL_CONFIGDIR ${CMAKE_INSTALL_LIBDIR}/cmake/InfinityEscCore)
 
@@ -235,28 +166,29 @@ install(FILES
         DESTINATION ${INSTALL_CONFIGDIR}
 )
 
-# ==========================================================
-# Packaging (CPack)
-# ==========================================================
 include(CPack)
-
 set(CPACK_PACKAGE_NAME "Infinity-ESC-Core")
 set(CPACK_PACKAGE_VENDOR "Infinity R&D / SlotRacingClub")
 set(CPACK_PACKAGE_CONTACT "support@slotracingclub.com")
-set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Infinity-ESC Core library for STM32 and embedded ESC control.")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Infinity-ESC Core library for STM32 and AT32F421 MCU families.")
 set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
 set(CPACK_PACKAGE_HOMEPAGE_URL "https://gitlab.com/slotracing/infinity-racing/infinity-esc-core")
-
 set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_SOURCE_DIR}/LICENSE")
 set(CPACK_RESOURCE_FILE_README "${CMAKE_SOURCE_DIR}/README.md")
-
 set(CPACK_GENERATOR "TGZ;ZIP")
-
-set(CPACK_SOURCE_IGNORE_FILES
-        "/build/"
-        "/\\.git/"
-        "/legacy/"
-)
-
+set(CPACK_SOURCE_IGNORE_FILES "/build/;/\\.git/;/legacy/")
 set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-${PROJECT_VERSION}")
 set(CPACK_SOURCE_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-${PROJECT_VERSION}-src")
+
+# ------------------------------------------------------------
+# IDE helper: attach MCU startup sources so CLion indexes them
+# ------------------------------------------------------------
+add_library(ide_firmware_sources OBJECT EXCLUDE_FROM_ALL
+        boards/mcu/at32f421/firmware/startup/startup_at32f421.c
+        boards/mcu/at32f421/firmware/startup/system_at32f421.c
+)
+target_include_directories(ide_firmware_sources PRIVATE
+        ${CMAKE_SOURCE_DIR}/include
+        ${CMAKE_SOURCE_DIR}/boards
+)
+set_target_properties(ide_firmware_sources PROPERTIES LINKER_LANGUAGE C)
