@@ -1,6 +1,7 @@
 #include <cstdio>
 #include <cstring>
 #include <algorithm>
+#include <cstdarg>
 #include "infinity_esc_core/telemetry_frames.hpp"
 
 // Pull board defaults when snapshot doesn't specify explicit metadata.
@@ -29,7 +30,7 @@ int TelemetryFrames::write_line(const TlmSnapshot& s, const WriteSink& sink) {
   const char* bn = s.board_name ? s.board_name : infinity::esc::board::board_name();
   const char* mf = s.mcu_family ? s.mcu_family : infinity::esc::board::mcu_family();
 
-  // Compose line into a local buffer.
+  // Compose a line into a local buffer.
   // Typical lines are < 256 bytes; we reserve headroom for future keys.
   char buf[512];
   size_t len = 0;
