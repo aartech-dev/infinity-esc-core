@@ -5,12 +5,13 @@
 #include <infinity_esc_core/telemetry_v2.hpp>
 #include <infinity_esc_core/safety.hpp>
 
-// Non-capturing C-style sinks that work with both std::function and raw function pointers.
+// ---------------------------------------------------------------------
+// Non-capturing sinks: compatible with both std::function and raw fn ptrs
+// ---------------------------------------------------------------------
 static int g_bytes_v1 = 0;
 static int g_bytes_v2 = 0;
 
 static int sink_v1(const char* data, size_t n) {
-  // Only count bytes to avoid dependency on any specific string format.
   (void)data;
   g_bytes_v1 += static_cast<int>(n);
   return static_cast<int>(n);
@@ -22,10 +23,14 @@ static int sink_v2(const char* data, size_t n) {
   return static_cast<int>(n);
 }
 
+// ---------------------------------------------------------------------
+// Basic smoke test for Telemetry v1 and v2 frame generation.
+// Verifies encoding completes and returns positive byte counts.
+// ---------------------------------------------------------------------
 int main() {
   using namespace infinity_esc_core;
 
-  // ---- v1 line ----
+  // -------------------- Telemetry v1 --------------------
   TlmSnapshot s1{};
   s1.safety_ok      = true;
   s1.safety_latched = 0x0001;
@@ -45,7 +50,7 @@ int main() {
   assert(n1 > 0);
   assert(g_bytes_v1 >= n1); // at least n1 bytes counted
 
-  // ---- v2 line ----
+  // -------------------- Telemetry v2 --------------------
   Tlm2Snapshot s2{};
   s2.safety_ok   = true;
   s2.latched     = 0x0001;
