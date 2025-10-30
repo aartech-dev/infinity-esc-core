@@ -87,16 +87,17 @@ if(INFINITY_BUILD_MCU)
   endif()
 
   # --- Slot-aware linker script and libc specs ---
-  # Use the app-image linker (two slots). Adjust addresses in one place below.
-  set(_APP_LD "${CMAKE_SOURCE_DIR}/cmake/linker/at32f421_app.ld")
+  # MCU-specific app-slot script lives under boards/mcu/...
+  set(_APP_LD "${CMAKE_SOURCE_DIR}/boards/mcu/at32f421/firmware/linker/at32f421_app.ld")
   if(NOT EXISTS "${_APP_LD}")
     message(FATAL_ERROR "Missing linker script: ${_APP_LD}")
   endif()
 
-  # Example layout:
-  #   Bootloader  : 0x08000000 .. 0x08003FFF (16 KB)
-  #   AppA (slot) : 0x08004000 .. 0x0800FFFF (~52 KB)
-  #   AppB (slot) : 0x08012000 .. 0x0801BFFF (~52 KB)
+
+  # Layout:
+  #   Bootloader : 0x08000000..0x08003FFF (16KB)
+  #   AppA       : 0x08004000..0x0800FFFF (~52KB)
+  #   AppB       : 0x08012000..0x0801BFFF (~52KB)
   if(ESC_APP_SLOT STREQUAL "A")
     set(_APP_BASE  0x08004000)
     set(_APP_BYTES 53248)
@@ -112,12 +113,8 @@ if(INFINITY_BUILD_MCU)
           --specs=nano.specs --specs=nosys.specs
   )
 
-  # Output name & dirs (alias-aware)
-  set(_FW_NAME "firmware_stm32_${_ESC_BOARD_ALIAS}_${ESC_APP_SLOT}")
-  if(DEFINED BOARD)
-    string(REPLACE " " "_" _BOARD_SAFE2 "${BOARD}")
-    set(_FW_NAME "firmware_stm32_${_BOARD_SAFE2}_${_ESC_BOARD_ALIAS}_${ESC_APP_SLOT}")
-  endif()
+  # Output name includes both BOARD and alias to avoid confusion
+  set(_FW_NAME "firmware_stm32_${BOARD}_${_ESC_BOARD_ALIAS}_${ESC_APP_SLOT}")
   set_target_properties(firmware_stm32 PROPERTIES
           OUTPUT_NAME "${_FW_NAME}"
           RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/examples"
