@@ -8,7 +8,21 @@
 
 if(NOT BOARD)
   # Reasonable default for local host builds
-  set(BOARD "stm32g431x" CACHE STRING "Target board (e.g. stm32g431x, remora_v1, remora_v2)" FORCE)
+  set(BOARD "stm32g431x" CACHE STRING "Target board (e.g. stm32g431x, remora_v1, remora_v2, remora_v10, remora_v12)" FORCE)
+endif()
+
+# -------------------------
+# Legacy/alias handling (map v10/v12 and legacy tags to canonical values)
+# -------------------------
+if(BOARD STREQUAL "remora_v10")
+  message(WARNING "[Boards.cmake] BOARD='remora_v10' maps to canonical 'remora_v1'")
+  set(BOARD "remora_v1" CACHE STRING "Mapped from remora_v10" FORCE)
+elseif(BOARD STREQUAL "remora_v12")
+  message(WARNING "[Boards.cmake] BOARD='remora_v12' maps to canonical 'remora_v2'")
+  set(BOARD "remora_v2" CACHE STRING "Mapped from remora_v12" FORCE)
+elseif(BOARD STREQUAL "remora_at32f421")
+  message(WARNING "[Boards.cmake] BOARD='remora_at32f421' is deprecated; mapping to 'remora_v1'")
+  set(BOARD "remora_v1" CACHE STRING "Mapped from legacy remora_at32f421" FORCE)
 endif()
 
 # -------------------------
@@ -23,7 +37,8 @@ elseif(BOARD MATCHES "^stm32h7")
 elseif(BOARD STREQUAL "remora_v1" OR BOARD STREQUAL "remora_v2")
   set(BOARD_FAMILY "at32f421")
 else()
-  message(FATAL_ERROR "Unknown BOARD='${BOARD}'. Supported: stm32g431x, stm32f405x, stm32h7_m4_dual, remora_v1, remora_v2")
+  message(FATAL_ERROR
+          "Unknown BOARD='${BOARD}'. Supported: stm32g431x, stm32f405x, stm32h7_m4_dual, remora_v1, remora_v2, remora_v10 (alias), remora_v12 (alias)")
 endif()
 
 # Reset outputs
