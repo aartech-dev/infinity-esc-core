@@ -9,20 +9,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # ==========================================================
 # Configuration options
-# - ESC_MCU:    at32f421 | stm32g4 | stm32f4 | stm32h7
-# - ESC_BOARD:  remora_v10 | remora_v12 | remora_v1 | remora_v2
-#   (v10==v1, v12==v2 for backward compatibility)
 # ==========================================================
 set(ESC_MCU   "at32f421" CACHE STRING "MCU family (at32f421|stm32g4|stm32f4|stm32h7)")
-set(ESC_BOARD "remora_v10" CACHE STRING "Board alias (remora_v10|remora_v12|remora_v1|remora_v2)")
-
-# Normalize board alias -> canonical defines
-set(_ESC_BOARD_ALIAS "${ESC_BOARD}")
-if(ESC_BOARD STREQUAL "remora_v1")
-  set(_ESC_BOARD_ALIAS "remora_v10")
-elseif(ESC_BOARD STREQUAL "remora_v2")
-  set(_ESC_BOARD_ALIAS "remora_v12")
-endif()
+set(ESC_BOARD "remora_v1" CACHE STRING "Board model (remora_v1|remora_v2|...)")
 
 # ==========================================================
 # Core library
@@ -62,7 +51,7 @@ add_library(infinity_esc_core
 )
 
 # ==========================================================
-# Compile definitions (MCU)
+# Compile definitions
 # ==========================================================
 if(ESC_MCU STREQUAL "at32f421")
   target_compile_definitions(infinity_esc_core PUBLIC ESC_MCU_AT32F421)
@@ -76,32 +65,28 @@ else()
   message(FATAL_ERROR "Unsupported MCU: ${ESC_MCU}")
 endif()
 
-# ==========================================================
-# Compile definitions (Board alias -> canonical define)
-# ==========================================================
-# remora_v10 -> ESC_BOARD_REMORA_V1 ; remora_v12 -> ESC_BOARD_REMORA_V2
-if(_ESC_BOARD_ALIAS STREQUAL "remora_v10")
+if(ESC_BOARD STREQUAL "remora_v1")
   target_compile_definitions(infinity_esc_core PUBLIC ESC_BOARD_REMORA_V1)
-elseif(_ESC_BOARD_ALIAS STREQUAL "remora_v12")
+elseif(ESC_BOARD STREQUAL "remora_v2")
   target_compile_definitions(infinity_esc_core PUBLIC ESC_BOARD_REMORA_V2)
-else()
-  message(FATAL_ERROR "Unsupported ESC_BOARD alias: ${ESC_BOARD}")
 endif()
 
 # ==========================================================
-# Include directories
+# Include directories (FIX: add project root & make boards PUBLIC)
+#  - Root dir needed because sources include "boards/board_common.hpp"
+#  - Boards path PUBLIC so downstream targets inherit it in CI
 # ==========================================================
 include(GNUInstallDirs)
 target_include_directories(infinity_esc_core
         PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>          # <-- project root (CI fix)
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/boards>   # <-- boards visible to dependents
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
-        PRIVATE
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/boards>
 )
 
 # ==========================================================
-# Ensure IDE indexes board headers (header-only marking)
+# Ensure IDE indexes board headers (header-only flag)
 # ==========================================================
 target_sources(infinity_esc_core PRIVATE
         boards/mcu/at32f421/include/board_at32f421_common.hpp
@@ -115,6 +100,7 @@ set_source_files_properties(
         boards/remora/v10/board_remora_v10.hpp
         boards/remora/v12/board_remora_v12.hpp
         boards/board_common.hpp
+        boards/remora/common/board_current_sense_defaults.hpp
         PROPERTIES HEADER_FILE_ONLY TRUE
 )
 
@@ -154,9 +140,7 @@ install(TARGETS infinity_esc_core
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
         INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
 )
-
 install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-
 install(EXPORT InfinityEscCoreTargets
         FILE InfinityEscCoreTargets.cmake
         NAMESPACE Infinity::
@@ -169,22 +153,17 @@ write_basic_package_version_file(
         VERSION ${PROJECT_VERSION}
         COMPATIBILITY SameMajorVersion
 )
-
 configure_package_config_file(
         cmake/InfinityEscCoreConfig.cmake
         "${CMAKE_CURRENT_BINARY_DIR}/InfinityEscCoreConfig.cmake"
         INSTALL_DESTINATION ${INSTALL_CONFIGDIR}
 )
-
 install(FILES
         "${CMAKE_CURRENT_BINARY_DIR}/InfinityEscCoreConfig.cmake"
         "${CMAKE_CURRENT_BINARY_DIR}/InfinityEscCoreConfigVersion.cmake"
         DESTINATION ${INSTALL_CONFIGDIR}
 )
 
-# ==========================================================
-# CPack
-# ==========================================================
 include(CPack)
 set(CPACK_PACKAGE_NAME "Infinity-ESC-Core")
 set(CPACK_PACKAGE_VENDOR "Infinity R&D / SlotRacingClub")
@@ -211,12 +190,3 @@ target_include_directories(ide_firmware_sources PRIVATE
         ${CMAKE_SOURCE_DIR}/boards
 )
 set_target_properties(ide_firmware_sources PROPERTIES LINKER_LANGUAGE C)
-
-# ------------------------------------------------------------
-# Human-readable config summary (alias-aware)
-# ------------------------------------------------------------
-message(STATUS "")
-message(STATUS "[Infinity-ESC] Config")
-message(STATUS "  ESC_MCU   : ${ESC_MCU}")
-message(STATUS "  ESC_BOARD : ${_ESC_BOARD_ALIAS} (input: ${ESC_BOARD})")
-message(STATUS "")
