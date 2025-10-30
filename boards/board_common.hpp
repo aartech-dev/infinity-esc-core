@@ -14,7 +14,7 @@
  */
 
 #include <cstdint>
-#include <infinity_esc_core/hal_stm32.hpp>  // HAL fallbacks (host-safe)
+#include <infinity_esc_core/hal_stm32.hpp>  // HAL fallbacks + init() for tests
 
 // ----------------------------- MCU select ------------------------------
 
@@ -32,11 +32,10 @@
 #endif
 
 // ---------------------------- Board select -----------------------------
-// Support both new v10/v12 names and legacy v1/v2 aliases.
 
-#if defined(ESC_BOARD_REMORA_V10) || defined(ESC_BOARD_REMORA_V1)
+#if defined(ESC_BOARD_REMORA_V1)
   #include "remora/v10/board_remora_v10.hpp"
-#elif defined(ESC_BOARD_REMORA_V12) || defined(ESC_BOARD_REMORA_V2)
+#elif defined(ESC_BOARD_REMORA_V2)
   #include "remora/v12/board_remora_v12.hpp"
 #endif
 
@@ -46,9 +45,9 @@ namespace infinity::esc::board {
 
 /** @brief Return a human-readable board name. */
 inline const char* board_name() {
-#if defined(ESC_BOARD_REMORA_V10) || defined(ESC_BOARD_REMORA_V1)
+#if defined(ESC_BOARD_REMORA_V1)
   return "Remora v1.0";
-#elif defined(ESC_BOARD_REMORA_V12) || defined(ESC_BOARD_REMORA_V2)
+#elif defined(ESC_BOARD_REMORA_V2)
   return "Remora v1.2";
 #else
   return "Generic Board";
@@ -61,17 +60,17 @@ inline const char* mcu_family() {
 }
 
 /**
- * @brief Safe bring-up: call MCU-level init if available, otherwise HAL.
- * If the MCU layer exposes init_mcu() and the macro flag is defined,
- * prefer that; else keep host-safe HAL fallback.
+ * @brief Safe bring-up: perform MCU-level init if available, then ALWAYS HAL init.
+ * This ensures tests can detect initialization via hal::g_init_called.
  */
 inline void board_init() {
 #if defined(ESC_MCU_AT32F421) && defined(INFINITY_ESC_HAS_AT32F421_INIT)
   infinity::esc::mcu::at32f421::init_mcu();
 #else
-  // Host/unknown MCU fallback keeps examples runnable.
-  infinity::esc::hal::init();
+  // Other/unknown MCU ─ nothing special here.
 #endif
+  // Always perform HAL init as the final step so host/CI can observe it.
+  infinity::esc::hal::init();
 }
 
 /** @brief Read system voltage (Vbus). HAL fallback if not provided. */
