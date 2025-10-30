@@ -1,7 +1,13 @@
 /* AT32F421 generic linker script.
  * Safe defaults: works with C/C++ (newlib-nano), startup_at32f421.c,
  * and your current HAL stubs. Adjust LENGTHs if your exact part differs.
+ *
+ * Refs:
+ * - Places .isr_vector at FLASH origin
+ * - Provides _sidata/_sdata/_edata/_sbss/_ebss/_estack for startup code
+ * - Adds optional .ramfunc and .noinit
  */
+
 MEMORY
 {
   FLASH (rx)  : ORIGIN = 0x08000000, LENGTH = 128K
@@ -31,8 +37,8 @@ SECTIONS
   .text :
   {
     . = ALIGN(4);
-    *(.text*)                 /* code */
-    *(.rodata*)               /* const */
+    *(.text*)
+    *(.rodata*)
     *(.glue_7t) *(.glue_7)
     *(.gnu.linkonce.t*) *(.gnu.linkonce.r*)
     . = ALIGN(4);
@@ -111,6 +117,6 @@ SECTIONS
   /* LMA pointer for .data copy (used by startup) */
   _sidata = LOADADDR(.data);
 
-  /* Optionally reserve end-of-RAM for heap/stack accounting tools */
+  /* Heap/stack accounting marker */
   PROVIDE(end = .);
 }
