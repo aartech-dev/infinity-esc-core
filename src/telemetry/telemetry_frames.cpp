@@ -1,45 +1,84 @@
-#include "infinity_esc_core/telemetry_frames.hpp"
 #include <cstdio>
 #include <cstring>
+#include <algorithm>
+#include "infinity_esc_core/telemetry_frames.hpp"
+
+// Pull board defaults when snapshot doesn't specify explicit metadata.
+#include "boards/board_common.hpp"
 
 namespace infinity_esc_core {
 
-  static int safe_sink(const WriteSink& sink, const char* buf, size_t n) {
-    if (!sink) return -1;
-    return sink(buf, n);
+namespace {
+  // Small helper to append formatted text into a buffer safely.
+  inline int append_snprintf(char* dst, size_t cap, size_t& len, const char* fmt, ...) {
+    if (len >= cap) return 0;
+    va_list args;
+    va_start(args, fmt);
+    int w = std::vsnprintf(dst + len, cap - len, fmt, args);
+    va_end(args);
+    if (w < 0) return 0;
+    size_t write = static_cast<size_t>(w);
+    if (len + write > cap) write = cap - len; // clamp
+    len += write;
+    return static_cast<int>(write);
   }
+}
 
-  int TelemetryFrames::write_line(const TlmSnapshot& s, const WriteSink& sink) {
-    // Example line (no spaces):
-    // tlm;ok=1;lat=0x0000;inst=0x0000;v=12.10;t=35.2;iqmax=25.0;idmax=5.0;sT=0.98;sV=1.00;iq=0.0;id=0.0;vq=0.02;vd=0.00\n
-    char line[256];
-    const int n = std::snprintf(
-        line, sizeof(line),
-        "tlm;ok=%u;lat=0x%04X;inst=0x%04X;v=%.2f;t=%.1f;iqmax=%.2f;idmax=%.2f;sT=%.2f;sV=%.2f;iq=%.3f;id=%.3f;vq=%.3f;vd=%.3f\n",
-        static_cast<unsigned>(s.safety_ok),
-        static_cast<unsigned>(s.safety_latched),
-        static_cast<unsigned>(s.safety_instant),
-        s.vbus_V, s.temp_C,
-        s.iq_max_A, s.id_max_A, s.scale_T, s.scale_V,
-        s.iq_ref_A, s.id_ref_A, s.vq_cmd, s.vd_cmd
-    );
-    if (n <= 0) return -1;
-    const auto len = static_cast<size_t>(n);
-    return safe_sink(sink, line, len);
-  }
+int TelemetryFrames::write_line(const TlmSnapshot& s, const WriteSink& sink) {
+  // Resolve metadata defaults if fields are not provided by the producer.
+  const char* bn = s.board_name ? s.board_name : infinity::esc::board::board_name();
+  const char* mf = s.mcu_family ? s.mcu_family : infinity::esc::board::mcu_family();
 
-  // Polynomial 0xA001, init 0xFFFF (IBM)
-  uint16_t TelemetryFrames::crc16_ibm(const uint8_t* data, size_t n) {
-    uint16_t crc = 0xFFFF;
-    for (size_t i = 0; i < n; ++i) {
-      crc ^= data[i];
-      for (int b = 0; b < 8; ++b) {
-        const bool lsb = (crc & 1) != 0;
-        crc >>= 1;
-        if (lsb) crc ^= 0xA001;
+  // Compose line into a local buffer.
+  // Typical lines are < 256 bytes; we reserve headroom for future keys.
+  char buf[512];
+  size_t len = 0;
+
+  // Metadata first (safe for legacy parsers: unknown keys can be ignored).
+  append_snprintf(buf, sizeof(buf), len, "bn=%s;", bn ? bn : "unknown");
+  append_snprintf(buf, sizeof(buf), len, "mf=%s;", mf ? mf : "unknown");
+
+  // Safety
+  append_snprintf(buf, sizeof(buf), len, "ok=%d;",   s.safety_ok ? 1 : 0);
+  append_snprintf(buf, sizeof(buf), len, "sl=%u;",   static_cast<unsigned>(s.safety_latched));
+  append_snprintf(buf, sizeof(buf), len, "si=%u;",   static_cast<unsigned>(s.safety_instant));
+
+  // Board / ADC
+  append_snprintf(buf, sizeof(buf), len, "v=%.3f;",  static_cast<double>(s.vbus_V));
+  append_snprintf(buf, sizeof(buf), len, "t=%.3f;",  static_cast<double>(s.temp_C));
+
+  // Limits & scales
+  append_snprintf(buf, sizeof(buf), len, "iqm=%.3f;", static_cast<double>(s.iq_max_A));
+  append_snprintf(buf, sizeof(buf), len, "idm=%.3f;", static_cast<double>(s.id_max_A));
+  append_snprintf(buf, sizeof(buf), len, "sT=%.3f;",  static_cast<double>(s.scale_T));
+  append_snprintf(buf, sizeof(buf), len, "sV=%.3f;",  static_cast<double>(s.scale_V));
+
+  // Controller refs/outputs
+  append_snprintf(buf, sizeof(buf), len, "iqr=%.3f;", static_cast<double>(s.iq_ref_A));
+  append_snprintf(buf, sizeof(buf), len, "idr=%.3f;", static_cast<double>(s.id_ref_A));
+  append_snprintf(buf, sizeof(buf), len, "vq=%.3f;",  static_cast<double>(s.vq_cmd));
+  append_snprintf(buf, sizeof(buf), len, "vd=%.3f;",  static_cast<double>(s.vd_cmd));
+
+  // Newline terminator required by line-oriented readers.
+  append_snprintf(buf, sizeof(buf), len, "\n");
+
+  // Write out via sink
+  return sink(buf, len);
+}
+
+uint16_t TelemetryFrames::crc16_ibm(const uint8_t* data, size_t n) {
+  uint16_t crc = 0xFFFFu;
+  for (size_t i = 0; i < n; ++i) {
+    crc ^= static_cast<uint16_t>(data[i]);
+    for (int b = 0; b < 8; ++b) {
+      if (crc & 0x0001u) {
+        crc = (crc >> 1) ^ 0xA001u;
+      } else {
+        crc = (crc >> 1);
       }
     }
-    return crc;
   }
+  return crc;
+}
 
 } // namespace infinity_esc_core
