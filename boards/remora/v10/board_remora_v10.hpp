@@ -1,7 +1,7 @@
 #pragma once
 /**
- * @file board_remora_v1.hpp
- * @brief Remora v1 ESC board mapping (AT32F421 family).
+ * @file board_remora_v10.hpp
+ * @brief Remora v1.0 ESC board mapping (AT32F421 family).
  *
  * Contains pin mappings, ADC channels, and peripheral configuration
  * used by firmware and simulation layers. Values are placeholders and
@@ -12,14 +12,20 @@
 
 // Keep this relative include so IDEs resolve it even without configured search paths.
 #include "../../mcu/at32f421/include/board_at32f421_common.hpp"
-// Common current-sense defaults shared across Remora variants.
-#include "../common/board_current_sense_defaults.hpp"
+
+// Optionally, pull shared current-sense defaults if present.
+#if __has_include("../common/board_current_sense_defaults.hpp")
+  #include "../common/board_current_sense_defaults.hpp"
+  #define INFINITY_ESC_HAS_REMORA_CS_DEFAULTS 1
+#else
+  #define INFINITY_ESC_HAS_REMORA_CS_DEFAULTS 0
+#endif
 
 namespace infinity::esc::board {
 
 /** @brief Board identification metadata. */
 struct BoardInfo {
-  const char* name        = "Remora v1";
+  const char* name        = "Remora v1.0";
   const char* family      = "AT32F421";
   uint32_t    pwm_freq_hz = 20000;  // placeholder
   uint16_t    deadtime_ns = 300;    // placeholder
@@ -63,9 +69,11 @@ inline void init_board() {
   // Keep empty for now; the MCU-common layer provides weak SystemInit().
 }
 
-/** @brief Board-level default current-sense configuration. */
+#if INFINITY_ESC_HAS_REMORA_CS_DEFAULTS
+/** @brief Board-level default current-sense configuration (if available). */
 inline auto current_sense_defaults() {
   return infinity::esc::board::remora::default_current_sense();
 }
+#endif
 
 } // namespace infinity::esc::board
