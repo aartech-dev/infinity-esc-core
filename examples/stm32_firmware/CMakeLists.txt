@@ -17,6 +17,22 @@ function(_forward_core_defs tgt)
   endif()
 endfunction()
 
+# Resolve a friendly alias from core ESC_BOARD input for summary names
+set(_ESC_BOARD_ALIAS "${ESC_BOARD}")
+if(ESC_BOARD STREQUAL "remora_v1")
+  set(_ESC_BOARD_ALIAS "remora_v10")
+elseif(ESC_BOARD STREQUAL "remora_v2")
+  set(_ESC_BOARD_ALIAS "remora_v12")
+endif()
+
+# Compute a short variant label for banner (v10/v12/unknown)
+set(_REMORA_VARIANT "unknown")
+if(_ESC_BOARD_ALIAS STREQUAL "remora_v10")
+  set(_REMORA_VARIANT "v10")
+elseif(_ESC_BOARD_ALIAS STREQUAL "remora_v12")
+  set(_REMORA_VARIANT "v12")
+endif()
+
 # ----------------------------- Host example -----------------------------
 add_executable(example_stm32
         main.cpp
@@ -30,12 +46,8 @@ target_link_libraries(example_stm32 PRIVATE infinity_esc_core)
 set_target_properties(example_stm32 PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED YES)
 _forward_core_defs(example_stm32)
 
-# Nice output name and folder
-set(_EXE_NAME "example_stm32")
-if(DEFINED BOARD)
-  string(REPLACE " " "_" _BOARD_SAFE "${BOARD}")
-  set(_EXE_NAME "example_stm32_${_BOARD_SAFE}")
-endif()
+# Nice output name and folder (use the friendly alias, not BOARD)
+set(_EXE_NAME "example_stm32_${_ESC_BOARD_ALIAS}")
 set_target_properties(example_stm32 PROPERTIES
         OUTPUT_NAME "${_EXE_NAME}"
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/examples"
@@ -68,18 +80,14 @@ if(INFINITY_BUILD_MCU)
 
   # Linker script and libc specs
   if(NOT BOARD_LINKER_SCRIPT)
-    message(FATAL_ERROR "No BOARD_LINKER_SCRIPT for BOARD='${BOARD}'")
+    message(FATAL_ERROR "No BOARD_LINKER_SCRIPT for firmware build (set -DBOARD=remora_at32f421)")
   endif()
   target_link_options(firmware_stm32 PRIVATE
           "-T${BOARD_LINKER_SCRIPT}" --specs=nano.specs --specs=nosys.specs
   )
 
-  # Output name & dirs
-  set(_FW_NAME "firmware_stm32")
-  if(DEFINED BOARD)
-    string(REPLACE " " "_" _BOARD_SAFE2 "${BOARD}")
-    set(_FW_NAME "firmware_stm32_${_BOARD_SAFE2}")
-  endif()
+  # Output name & dirs (alias-aware)
+  set(_FW_NAME "firmware_stm32_${BOARD}_${_ESC_BOARD_ALIAS}")
   set_target_properties(firmware_stm32 PROPERTIES
           OUTPUT_NAME "${_FW_NAME}"
           RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/examples"
@@ -112,3 +120,18 @@ if(INFINITY_BUILD_MCU)
     )
   endif()
 endif()
+
+# ----------------------------- Summary banner -----------------------------
+message(STATUS "------------------------------------------------------------")
+message(STATUS "Infinity ESC Example Build Summary")
+message(STATUS "  MCU (core)              : ${ESC_MCU}")
+message(STATUS "  Board alias (core)      : ${_ESC_BOARD_ALIAS}")
+message(STATUS "  Remora variant (alias)  : ${_REMORA_VARIANT}")
+if(INFINITY_BUILD_MCU)
+  message(STATUS "  Embedded BOARD (firm)   : ${BOARD}")
+  message(STATUS "  Linker script (firm)    : ${BOARD_LINKER_SCRIPT}")
+else()
+  message(STATUS "  Embedded firmware       : OFF (enable with -DINFINITY_BUILD_MCU=ON)")
+endif()
+message(STATUS "  Host example output     : ${CMAKE_BINARY_DIR}/examples/${_EXE_NAME}${CMAKE_EXECUTABLE_SUFFIX}")
+message(STATUS "------------------------------------------------------------")
