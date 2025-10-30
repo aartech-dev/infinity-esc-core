@@ -8,6 +8,7 @@
 namespace infinity::esc::hal {
 
 // Internal storage (host)
+bool g_init_called = false;              // <-- definition for the test hook
 static std::atomic<bool> g_inited{false};
 // NOTE: keep AdcSample non-atomic on host to avoid 16-byte atomic lib dependency
 static AdcSample g_last{};
@@ -85,7 +86,7 @@ bool gate_fault_active() {
 // ---------------------------- ADC ---------------------------
 
 void adc_init_sync() {
-  // Stub: configure ADC and trigger source
+  // Stub: configure ADC and trigger a source
 }
 
 void adc_calibrate_offsets(uint16_t /*samples*/, uint32_t /*inter_sample_delay_us*/) {
@@ -118,6 +119,7 @@ float read_adc(uint8_t /*channel*/) {
 
 void init() {
   g_inited.store(true, std::memory_order_release);
+  g_init_called = true;               // <-- signal for the unit test
 }
 
 } // namespace infinity::esc::hal
