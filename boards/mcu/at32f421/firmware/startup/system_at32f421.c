@@ -39,32 +39,32 @@ WEAK uint32_t SystemCoreClock = 8000000UL;
 
 WEAK void SystemInit(void)
 {
-  /* Relocate the vector table if a bootloader changed VTOR.
-     On bare-metal Infinity ESC builds, VTOR is typically 0x08000000. */
-  extern uint32_t _isr_vector;
+    /* Relocate the vector table if a bootloader changed VTOR.
+       On bare-metal Infinity ESC builds, VTOR is typically 0x08000000. */
+    extern const void* _isr_vector;
 #if HAVE_CMSIS
-  SCB->VTOR = (uint32_t)&_isr_vector;
+    SCB->VTOR = (uint32_t)_isr_vector;
 #else
-  (*(volatile uint32_t*)SCB_VTOR_ADDR) = (uint32_t)&_isr_vector;
+    (*(volatile uint32_t*)SCB_VTOR_ADDR) = (uint32_t)_isr_vector;
 #endif
 
-  /* Optionally enable FPU (if present and used) */
+    /* Optionally enable FPU (if present and used) */
 #if HAVE_FPU
 # if HAVE_CMSIS
-  SCB->CPACR |= (0xFUL << 20);
+    SCB->CPACR |= (0xFUL << 20);
 # else
-  volatile uint32_t *CPACR = (uint32_t*)SCB_CPACR_ADDR;
-  *CPACR |= (0xFUL << 20);
+    volatile uint32_t *CPACR = (uint32_t*)SCB_CPACR_ADDR;
+    *CPACR |= (0xFUL << 20);
 # endif
-  __asm volatile ("dsb");
-  __asm volatile ("isb");
+    __asm volatile ("dsb");
+    __asm volatile ("isb");
 #endif
 
-  /* Keep reset defaults (HSI ~ 8 MHz, PLL off). */
-  SystemCoreClock = 8000000UL;
+    /* Keep reset defaults (HSI ~ 8 MHz, PLL off). */
+    SystemCoreClock = 8000000UL;
 }
 
 WEAK void SystemCoreClockUpdate(void)
 {
-  /* No dynamic clock tree here; stays at default 8 MHz unless vendor HAL overrides. */
+    /* No dynamic clock tree here; stays at default 8 MHz unless vendor HAL overrides. */
 }

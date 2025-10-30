@@ -52,6 +52,11 @@ void (* const g_pfnVectors[])(void) = {
   [16 ... 63] = Default_Handler
 };
 
+/* Provide a stable symbol for VTOR programming.
+ * We expose the start address of the table as _isr_vector. */
+__attribute__((used))
+const void* _isr_vector = (const void*)g_pfnVectors;
+
 void Reset_Handler(void)
 {
   /* Copy .data from flash to RAM */
