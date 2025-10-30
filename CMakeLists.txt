@@ -77,7 +77,7 @@ elseif(ESC_BOARD STREQUAL "remora_v2")
   target_compile_definitions(infinity_esc_core PUBLIC ESC_BOARD_REMORA_V2)
 endif()
 
-# Expose project version numbers to code (for version sync)
+# Projektiversio näkyviin myös koodille (esim. version sync)
 target_compile_definitions(infinity_esc_core PUBLIC
         INFINITY_ESC_VERSION_MAJOR=$<IF:$<BOOL:${PROJECT_VERSION_MAJOR}>,${PROJECT_VERSION_MAJOR},1>
         INFINITY_ESC_VERSION_MINOR=$<IF:$<BOOL:${PROJECT_VERSION_MINOR}>,${PROJECT_VERSION_MINOR},1>
@@ -99,7 +99,7 @@ target_include_directories(infinity_esc_core
 )
 
 # ==========================================================
-# Ensure IDE indexes headers (header-only flag)
+# Ensure IDE indexes board headers (header-only flag)
 # ==========================================================
 target_sources(infinity_esc_core PRIVATE
         boards/mcu/at32f421/include/board_at32f421_common.hpp
@@ -107,7 +107,6 @@ target_sources(infinity_esc_core PRIVATE
         boards/remora/v12/board_remora_v12.hpp
         boards/board_common.hpp
         boards/remora/common/board_current_sense_defaults.hpp
-        include/infinity_esc_core/version.hpp
 )
 set_source_files_properties(
         boards/mcu/at32f421/include/board_at32f421_common.hpp
@@ -115,7 +114,6 @@ set_source_files_properties(
         boards/remora/v12/board_remora_v12.hpp
         boards/board_common.hpp
         boards/remora/common/board_current_sense_defaults.hpp
-        include/infinity_esc_core/version.hpp
         PROPERTIES HEADER_FILE_ONLY TRUE
 )
 
@@ -156,10 +154,11 @@ install(TARGETS infinity_esc_core
         INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
 )
 
-# Install public headers (include/)
+# Asenna public-headerit (include/) kuten ennen
 install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 
-# Optional: install board headers too
+# (Valinnaista) Jos haluat asentaa myös board-headerit järjestelmäincludeihin,
+# avaa tämä:
 # install(DIRECTORY boards/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/boards)
 
 install(EXPORT InfinityEscCoreTargets
