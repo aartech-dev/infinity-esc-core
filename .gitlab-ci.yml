@@ -73,11 +73,11 @@ build_firmware_slots:
   script:
     # Slot A
     - cmake -B build_slotA -S . -G "${CMAKE_GENERATOR}" -DCMAKE_BUILD_TYPE=Release
-      -DINFINITY_BUILD_MCU=ON -DESC_APP_SLOT=A -DESC_MCU=at32f421 -DESC_BOARD=remora_v1 -DBOARD=remora_at32f421
+      -DINFINITY_BUILD_MCU=ON -DESC_APP_SLOT=A -DESC_MCU=at32f421 -DESC_BOARD=remora_v1 -DBOARD=remora_v1
     - cmake --build build_slotA --config Release --target firmware_stm32
     # Slot B
     - cmake -B build_slotB -S . -G "${CMAKE_GENERATOR}" -DCMAKE_BUILD_TYPE=Release
-      -DINFINITY_BUILD_MCU=ON -DESC_APP_SLOT=B -DESC_MCU=at32f421 -DESC_BOARD=remora_v1 -DBOARD=remora_at32f421
+      -DINFINITY_BUILD_MCU=ON -DESC_APP_SLOT=B -DESC_MCU=at32f421 -DESC_BOARD=remora_v1 -DBOARD=remora_v1
     - cmake --build build_slotB --config Release --target firmware_stm32
     - |
       echo "Built firmware binaries:"
