@@ -1,0 +1,77 @@
+#pragma once
+/**
+ * @file board_remora_v12.hpp
+ * @brief Remora v1.2 ESC board mapping (AT32F421 family).
+ *
+ * Placeholder configuration for v1.2; tweak values when the v1.2 schematic
+ * and pinout are finalized.
+ */
+
+#include <cstdint>
+
+// Keep this relative include so IDEs resolve it even without configured search paths.
+#include "../../mcu/at32f421/include/board_at32f421_common.hpp"
+
+// Optionally, pull shared current-sense defaults if present.
+#if __has_include("../common/board_current_sense_defaults.hpp")
+  #include "../common/board_current_sense_defaults.hpp"
+  #define INFINITY_ESC_HAS_REMORA_CS_DEFAULTS 1
+#else
+  #define INFINITY_ESC_HAS_REMORA_CS_DEFAULTS 0
+#endif
+
+namespace infinity::esc::board {
+
+struct BoardInfo {
+  const char* name        = "Remora v1.2";
+  const char* family      = "AT32F421";
+  uint32_t    pwm_freq_hz = 20000;  // placeholder
+  uint16_t    deadtime_ns = 280;    // example tweak from v1.0
+};
+inline constexpr BoardInfo info{};
+
+/** @brief PWM channel/timer mapping (same base as v1.0 unless changed). */
+struct PwmMap {
+  int  tim_pwm       = 1;  // TIM1
+  int  ch_u          = 1;
+  int  ch_v          = 2;
+  int  ch_w          = 3;
+  bool complementary = true;
+};
+inline constexpr PwmMap pwm_map{};
+
+/** @brief ADC raw channel indices. */
+struct AdcMap {
+  uint8_t ia   = 0;
+  uint8_t ib   = 1;
+  uint8_t vbus = 2;
+  uint8_t temp = 3;
+};
+inline constexpr AdcMap adc_map{};
+
+/** @brief UART configuration for telemetry/eCom. */
+struct UartMap {
+  int      uart_index = 2;       // USART2 (placeholder)
+  uint32_t baud       = 115200;  // placeholder
+};
+inline constexpr UartMap uart_map{};
+
+/** @brief Fault/BKIN presence. */
+struct FaultPins {
+  bool bkin_available = true;
+};
+inline constexpr FaultPins fault_pins{};
+
+/** @brief Optional board-specific bring-up hook. */
+inline void init_board() {
+  // Keep empty; rely on MCU-common weak SystemInit().
+}
+
+#if INFINITY_ESC_HAS_REMORA_CS_DEFAULTS
+/** @brief Board-level default current-sense configuration (if available). */
+inline auto current_sense_defaults() {
+  return infinity::esc::board::remora::default_current_sense();
+}
+#endif
+
+} // namespace infinity::esc::board
