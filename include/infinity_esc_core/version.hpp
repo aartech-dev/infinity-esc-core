@@ -1,10 +1,13 @@
 #pragma once
 /**
  * @file version.hpp
- * @brief Version helpers and encoding for boot/app sync.
+ * @brief Project version constants exported to code.
+ *
+ * Values come from target compile definitions:
+ *  - INFINITY_ESC_VERSION_MAJOR
+ *  - INFINITY_ESC_VERSION_MINOR
+ *  - INFINITY_ESC_VERSION_PATCH
  */
-
-#include <cstdint>
 
 #ifndef INFINITY_ESC_VERSION_MAJOR
 #define INFINITY_ESC_VERSION_MAJOR 1
@@ -16,17 +19,19 @@
 #define INFINITY_ESC_VERSION_PATCH 0
 #endif
 
-namespace infinity_esc_core::version {
+#define INFINITY_ESC_XSTR(x) #x
+#define INFINITY_ESC_STR(x) INFINITY_ESC_XSTR(x)
 
-    /** Pack x.y.z into 0x00XXYYZZ */
-    constexpr uint32_t encode(uint8_t major, uint8_t minor, uint8_t patch) {
-        return (uint32_t(major) << 16) | (uint32_t(minor) << 8) | uint32_t(patch);
-    }
+#define INFINITY_ESC_VERSION_STRING \
+INFINITY_ESC_STR(INFINITY_ESC_VERSION_MAJOR) "." \
+INFINITY_ESC_STR(INFINITY_ESC_VERSION_MINOR) "." \
+INFINITY_ESC_STR(INFINITY_ESC_VERSION_PATCH)
 
-    constexpr uint32_t current() {
-        return encode(INFINITY_ESC_VERSION_MAJOR,
-                      INFINITY_ESC_VERSION_MINOR,
-                      INFINITY_ESC_VERSION_PATCH);
-    }
+namespace infinity_esc_core {
+    // Use these in code/tests/telemetry headers if needed
+    inline constexpr int VERSION_MAJOR = INFINITY_ESC_VERSION_MAJOR;
+    inline constexpr int VERSION_MINOR = INFINITY_ESC_VERSION_MINOR;
+    inline constexpr int VERSION_PATCH = INFINITY_ESC_VERSION_PATCH;
 
-} // namespace infinity_esc_core::version
+    inline constexpr const char* VERSION_STR = INFINITY_ESC_VERSION_STRING;
+} // namespace infinity_esc_core
