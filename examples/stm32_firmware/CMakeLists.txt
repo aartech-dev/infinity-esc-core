@@ -56,9 +56,15 @@ install(TARGETS example_stm32 RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
 # ----------------------------- Embedded firmware (optional) -----------------------------
 option(INFINITY_BUILD_MCU "Build embedded STM32/AT32 firmware target" OFF)
-# Slot-aware app linking (A/B images under a shared bootloader)
+# Slot-aware app linking (A|B images under a shared bootloader)
 set(ESC_APP_SLOT "A" CACHE STRING "Application slot to link (A|B)")
 set_property(CACHE ESC_APP_SLOT PROPERTY STRINGS A B)
+
+# --- Legacy BOARD alias handling (tolerate old CI args) ---
+if(DEFINED BOARD AND BOARD STREQUAL "remora_at32f421")
+  message(WARNING "[example_stm32] BOARD='remora_at32f421' is deprecated; mapping to BOARD='remora_v1'")
+  set(BOARD "remora_v1" CACHE STRING "Mapped from legacy remora_at32f421" FORCE)
+endif()
 
 if(INFINITY_BUILD_MCU)
   include(${CMAKE_SOURCE_DIR}/cmake/Boards.cmake)
