@@ -13,6 +13,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(ESC_MCU   "at32f421" CACHE STRING "MCU family (at32f421|stm32g4|stm32f4|stm32h7)")
 set(ESC_BOARD "remora_v1" CACHE STRING "Board model (remora_v1|remora_v2|...)")
 
+message(STATUS "[Infinity-ESC] Config: ESC_MCU='${ESC_MCU}', ESC_BOARD='${ESC_BOARD}'")
+
 # ==========================================================
 # Core library
 # ==========================================================
@@ -48,6 +50,10 @@ add_library(infinity_esc_core
         src/hw/hal_stm32.cpp
         src/hw/drivers.cpp
         src/hw/current_sense.cpp
+
+        # Bootloader / Updater stubs (NEW)
+        src/bootloader/uart_transport.cpp
+        src/update/update_package.cpp
 )
 
 # ==========================================================
@@ -71,8 +77,15 @@ elseif(ESC_BOARD STREQUAL "remora_v2")
   target_compile_definitions(infinity_esc_core PUBLIC ESC_BOARD_REMORA_V2)
 endif()
 
+# Expose project version numbers to code (for version sync)
+target_compile_definitions(infinity_esc_core PUBLIC
+        INFINITY_ESC_VERSION_MAJOR=$<IF:$<BOOL:${PROJECT_VERSION_MAJOR}>,${PROJECT_VERSION_MAJOR},1>
+        INFINITY_ESC_VERSION_MINOR=$<IF:$<BOOL:${PROJECT_VERSION_MINOR}>,${PROJECT_VERSION_MINOR},1>
+        INFINITY_ESC_VERSION_PATCH=$<IF:$<BOOL:${PROJECT_VERSION_PATCH}>,${PROJECT_VERSION_PATCH},0>
+)
+
 # ==========================================================
-# Include directories (FIX: add project root & make boards PUBLIC)
+# Include directories (CI fix: add project root & make boards PUBLIC)
 #  - Root dir needed because sources include "boards/board_common.hpp"
 #  - Boards path PUBLIC so downstream targets inherit it in CI
 # ==========================================================
@@ -80,13 +93,13 @@ include(GNUInstallDirs)
 target_include_directories(infinity_esc_core
         PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>          # <-- project root (CI fix)
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/boards>   # <-- boards visible to dependents
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>          # project root (for "boards/...")
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/boards>   # boards visible to dependents
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 
 # ==========================================================
-# Ensure IDE indexes board headers (header-only flag)
+# Ensure IDE indexes headers (header-only flag)
 # ==========================================================
 target_sources(infinity_esc_core PRIVATE
         boards/mcu/at32f421/include/board_at32f421_common.hpp
@@ -94,6 +107,7 @@ target_sources(infinity_esc_core PRIVATE
         boards/remora/v12/board_remora_v12.hpp
         boards/board_common.hpp
         boards/remora/common/board_current_sense_defaults.hpp
+        include/infinity_esc_core/version.hpp
 )
 set_source_files_properties(
         boards/mcu/at32f421/include/board_at32f421_common.hpp
@@ -101,6 +115,7 @@ set_source_files_properties(
         boards/remora/v12/board_remora_v12.hpp
         boards/board_common.hpp
         boards/remora/common/board_current_sense_defaults.hpp
+        include/infinity_esc_core/version.hpp
         PROPERTIES HEADER_FILE_ONLY TRUE
 )
 
@@ -140,7 +155,13 @@ install(TARGETS infinity_esc_core
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
         INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
 )
+
+# Install public headers (include/)
 install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+
+# Optional: install board headers too
+# install(DIRECTORY boards/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/boards)
+
 install(EXPORT InfinityEscCoreTargets
         FILE InfinityEscCoreTargets.cmake
         NAMESPACE Infinity::
