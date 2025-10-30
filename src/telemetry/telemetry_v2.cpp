@@ -3,12 +3,8 @@
 
 namespace infinity_esc_core {
 
-    /**
-     * @brief Serialize a Tlm2Snapshot into a compact ASCII line with "tlm2;" prefix.
-     * The sink receives the fully composed line (including trailing newline).
-     * Returns bytes written via sink, or -1 on failure.
-     */
-    int TelemetryV2::write_line(const Tlm2Snapshot& s, const WriteSink& sink) {
+    int TelemetryV2::write_line(const Tlm2Snapshot& s,
+                                const ::infinity_esc_core::WriteSink& sink) {
         if (!sink) return -1;
 
         char line[320];

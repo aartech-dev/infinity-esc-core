@@ -9,9 +9,9 @@ namespace infinity_esc_core {
   struct Tlm2Snapshot {
     // Safety
     bool     safety_ok = true;
-    uint16_t latched = 0;
-    uint16_t instant = 0;
-    bool     armed = false;
+    uint16_t latched   = 0;
+    uint16_t instant   = 0;
+    bool     armed     = false;
 
     // Board
     float vbus_V = 0.0f;
@@ -35,10 +35,14 @@ namespace infinity_esc_core {
     float iq_max_A = 0.0f, id_max_A = 0.0f;
   };
 
+  // Namespace-level sink type (original)
   using WriteSink = std::function<int(const char*, size_t)>;
 
   struct TelemetryV2 {
-    static int write_line(const Tlm2Snapshot& s, const WriteSink& sink);
+    // Backward/forward compatibility alias so both names work:
+    using WriteSink = ::infinity_esc_core::WriteSink;
+
+    static int write_line(const Tlm2Snapshot& s, const ::infinity_esc_core::WriteSink& sink);
   };
 
 } // namespace infinity_esc_core
