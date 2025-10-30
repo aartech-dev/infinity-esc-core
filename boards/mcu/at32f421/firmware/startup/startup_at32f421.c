@@ -8,6 +8,8 @@
  *
  * Linker symbols (_estack, _sidata, _sdata, _edata, _sbss, _ebss) are
  * provided by at32f421_flash.ld.
+ *
+ * Change: avoid endless idle loops -> fall back to system reset.
  */
 
 extern int  main(void);
@@ -18,6 +20,14 @@ extern void SystemInit(void);
 extern uint32_t _estack;
 extern uint32_t _sidata, _sdata, _edata, _sbss, _ebss;
 // NOLINTEND(bugprone-reserved-identifier)
+
+/* Quick helper to trigger a system reset without CMSIS */
+static inline void __system_reset(void) {
+  volatile uint32_t *AIRCR = (uint32_t*)0xE000ED0CUL; /* SCB->AIRCR */
+  const uint32_t VECTKEY = 0x5FAUL << 16;
+  *AIRCR = VECTKEY | (1UL << 2); /* SYSRESETREQ */
+  for(;;) { __asm volatile ("wfi"); } /* wait for reset */
+}
 
 /* Weak IRQ prototypes */
 void Reset_Handler(void);
@@ -52,8 +62,7 @@ void (* const g_pfnVectors[])(void) = {
   [16 ... 63] = Default_Handler
 };
 
-/* Provide a stable symbol for VTOR programming.
- * We expose the start address of the table as _isr_vector. */
+/* Stable symbol for VTOR programming (used by SystemInit) */
 __attribute__((used))
 const void* _isr_vector = (const void*)g_pfnVectors;
 
@@ -64,11 +73,9 @@ void Reset_Handler(void)
   uint32_t *src = &_sidata;
   // NOLINTNEXTLINE(bugprone-reserved-identifier)
   uint32_t *dst = &_sdata;
-  // NOLINTNEXTLINE(bugprone-reserved-identifier)
   while (dst < &_edata) { *dst++ = *src++; }
 
   /* Zero .bss */
-  // NOLINTNEXTLINE(bugprone-reserved-identifier)
   for (uint32_t *b = &_sbss; b < &_ebss; ++b) { *b = 0; }
 
   /* Basic system setup (weak; vendor HAL may override) */
@@ -76,11 +83,12 @@ void Reset_Handler(void)
 
   (void)main();
 
-  /* If main returns, idle forever */
-  while (1) { __asm volatile ("wfi"); }
+  /* If main returns, perform a clean system reset */
+  __system_reset();
 }
 
 void Default_Handler(void)
 {
-  while (1) { __asm volatile ("wfi"); }
+  /* Fall back to a clean reset instead of an endless spin */
+  __system_reset();
 }
