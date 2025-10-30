@@ -1,4 +1,4 @@
-# LATEST: 2025-10-30 remove global slot-aware link options (moved to examples firmware target)
+# LATEST: 2025-10-30 ensure log_adapter test isn't double-registered; gate by ESC_ENABLE_ESCAPE32_LOG
 cmake_minimum_required(VERSION 3.20)
 project(infinity_esc_core VERSION 1.1.0 LANGUAGES C CXX)
 
@@ -15,6 +15,10 @@ set(ESC_MCU   "at32f421" CACHE STRING "MCU family (at32f421|stm32g4|stm32f4|stm3
 set(ESC_BOARD "remora_v1" CACHE STRING "Board model (remora_v1|remora_v2|...)")
 
 message(STATUS "[Infinity-ESC] Config: ESC_MCU='${ESC_MCU}', ESC_BOARD='${ESC_BOARD}'")
+
+# Optional ESCape32 JSON log adapter
+option(ESC_ENABLE_ESCAPE32_LOG "Build ESCape32 JSON logging adapter" ON)
+message(STATUS "[Infinity-ESC] ESC_ENABLE_ESCAPE32_LOG=${ESC_ENABLE_ESCAPE32_LOG}")
 
 # ==========================================================
 # Core library
@@ -41,6 +45,7 @@ add_library(infinity_esc_core
         src/telemetry/telemetry_frames.cpp
         src/telemetry/command_bus.cpp
         src/telemetry/telemetry_v2.cpp
+        src/telemetry/telemetry_v2_smoke.cpp
 
         # Utils
         src/utils/math.cpp
@@ -51,6 +56,8 @@ add_library(infinity_esc_core
         src/hw/hal_stm32.cpp
         src/hw/drivers.cpp
         src/hw/current_sense.cpp
+        src/hw/board_info.cpp
+        src/hw/current_sense_defaults.cpp
 
         # Bootloader / Updater stubs
         src/bootloader/uart_transport.cpp
@@ -59,6 +66,20 @@ add_library(infinity_esc_core
         # Boot-control
         src/bootloader/boot_control.cpp
 )
+
+# ---- ESCape32 log adapter source added explicitly (with existence check) ----
+if(ESC_ENABLE_ESCAPE32_LOG)
+  set(_LOG_ADAPTER_SRC "${CMAKE_CURRENT_SOURCE_DIR}/src/telemetry/log_adapter.cpp")
+  if(EXISTS "${_LOG_ADAPTER_SRC}")
+    target_sources(infinity_esc_core PRIVATE "${_LOG_ADAPTER_SRC}")
+    target_compile_definitions(infinity_esc_core PUBLIC ESC_HAVE_ESCAPE32_LOG=1)
+    message(STATUS "[Infinity-ESC] log_adapter.cpp added -> ${_LOG_ADAPTER_SRC}")
+  else()
+    message(FATAL_ERROR "ESC_ENABLE_ESCAPE32_LOG=ON but missing: ${_LOG_ADAPTER_SRC}")
+  endif()
+else()
+  target_compile_definitions(infinity_esc_core PUBLIC ESC_HAVE_ESCAPE32_LOG=0)
+endif()
 
 # ==========================================================
 # Compile definitions
@@ -81,7 +102,7 @@ elseif(ESC_BOARD STREQUAL "remora_v2")
   target_compile_definitions(infinity_esc_core PUBLIC ESC_BOARD_REMORA_V2)
 endif()
 
-# Projektiversio näkyviin myös koodille (esim. version sync)
+# Project version for code (e.g. version sync)
 target_compile_definitions(infinity_esc_core PUBLIC
         INFINITY_ESC_VERSION_MAJOR=$<IF:$<BOOL:${PROJECT_VERSION_MAJOR}>,${PROJECT_VERSION_MAJOR},1>
         INFINITY_ESC_VERSION_MINOR=$<IF:$<BOOL:${PROJECT_VERSION_MINOR}>,${PROJECT_VERSION_MINOR},1>
@@ -111,6 +132,10 @@ target_sources(infinity_esc_core PRIVATE
         boards/remora/common/board_current_sense_defaults.hpp
         include/infinity_esc_core/bootloader/boot_control.hpp
         include/infinity_esc_core/bootloader/flash_layout.hpp
+        include/infinity_esc_core/board_info.hpp
+        include/infinity_esc_core/current_sense_defaults.hpp
+        include/infinity_esc_core/telemetry_v2_smoke.hpp
+        include/infinity_esc_core/telemetry/log_adapter.hpp
 )
 set_source_files_properties(
         boards/mcu/at32f421/include/board_at32f421_common.hpp
@@ -120,6 +145,10 @@ set_source_files_properties(
         boards/remora/common/board_current_sense_defaults.hpp
         include/infinity_esc_core/bootloader/boot_control.hpp
         include/infinity_esc_core/bootloader/flash_layout.hpp
+        include/infinity_esc_core/board_info.hpp
+        include/infinity_esc_core/current_sense_defaults.hpp
+        include/infinity_esc_core/telemetry_v2_smoke.hpp
+        include/infinity_esc_core/telemetry/log_adapter.hpp
         PROPERTIES HEADER_FILE_ONLY TRUE
 )
 
@@ -135,13 +164,28 @@ endif()
 # Unit Tests
 # ==========================================================
 enable_testing()
+
+# Gather all tests, then REMOVE the ESCape32 test so we can gate it below
 file(GLOB TEST_SOURCES "tests/*.cpp")
+list(REMOVE_ITEM TEST_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_escape32_log_adapter.cpp")
+
 foreach(test_src ${TEST_SOURCES})
   get_filename_component(test_name ${test_src} NAME_WE)
   add_executable(${test_name} ${test_src})
   target_link_libraries(${test_name} PRIVATE infinity_esc_core)
   add_test(NAME ${test_name} COMMAND ${test_name})
 endforeach()
+
+# Add the ESCape32 log adapter test only when the feature is enabled
+set(_LOG_TEST "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_escape32_log_adapter.cpp")
+if(ESC_ENABLE_ESCAPE32_LOG AND EXISTS "${_LOG_TEST}")
+  if(NOT TARGET test_escape32_log_adapter)
+    add_executable(test_escape32_log_adapter "${_LOG_TEST}")
+    target_link_libraries(test_escape32_log_adapter PRIVATE infinity_esc_core)
+    add_test(NAME test_escape32_log_adapter COMMAND test_escape32_log_adapter)
+    message(STATUS "[Infinity-ESC] test registered -> ${_LOG_TEST}")
+  endif()
+endif()
 
 # ==========================================================
 # Example firmware
