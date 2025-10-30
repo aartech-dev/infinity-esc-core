@@ -1,3 +1,4 @@
+# LATEST: 2025-10-30 remove global slot-aware link options (moved to examples firmware target)
 cmake_minimum_required(VERSION 3.20)
 project(infinity_esc_core VERSION 1.1.0 LANGUAGES C CXX)
 
@@ -51,9 +52,12 @@ add_library(infinity_esc_core
         src/hw/drivers.cpp
         src/hw/current_sense.cpp
 
-        # Bootloader / Updater stubs (NEW)
+        # Bootloader / Updater stubs
         src/bootloader/uart_transport.cpp
         src/update/update_package.cpp
+
+        # Boot-control
+        src/bootloader/boot_control.cpp
 )
 
 # ==========================================================
@@ -85,21 +89,19 @@ target_compile_definitions(infinity_esc_core PUBLIC
 )
 
 # ==========================================================
-# Include directories (CI fix: add project root & make boards PUBLIC)
-#  - Root dir needed because sources include "boards/board_common.hpp"
-#  - Boards path PUBLIC so downstream targets inherit it in CI
+# Include directories (project root & boards PUBLIC)
 # ==========================================================
 include(GNUInstallDirs)
 target_include_directories(infinity_esc_core
         PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>          # project root (for "boards/...")
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/boards>   # boards visible to dependents
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/boards>
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 
 # ==========================================================
-# Ensure IDE indexes board headers (header-only flag)
+# Ensure IDE indexes board & boot headers (header-only flag)
 # ==========================================================
 target_sources(infinity_esc_core PRIVATE
         boards/mcu/at32f421/include/board_at32f421_common.hpp
@@ -107,6 +109,8 @@ target_sources(infinity_esc_core PRIVATE
         boards/remora/v12/board_remora_v12.hpp
         boards/board_common.hpp
         boards/remora/common/board_current_sense_defaults.hpp
+        include/infinity_esc_core/bootloader/boot_control.hpp
+        include/infinity_esc_core/bootloader/flash_layout.hpp
 )
 set_source_files_properties(
         boards/mcu/at32f421/include/board_at32f421_common.hpp
@@ -114,6 +118,8 @@ set_source_files_properties(
         boards/remora/v12/board_remora_v12.hpp
         boards/board_common.hpp
         boards/remora/common/board_current_sense_defaults.hpp
+        include/infinity_esc_core/bootloader/boot_control.hpp
+        include/infinity_esc_core/bootloader/flash_layout.hpp
         PROPERTIES HEADER_FILE_ONLY TRUE
 )
 
@@ -153,13 +159,7 @@ install(TARGETS infinity_esc_core
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
         INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
 )
-
-# Asenna public-headerit (include/) kuten ennen
 install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-
-# (Valinnaista) Jos haluat asentaa myös board-headerit järjestelmäincludeihin,
-# avaa tämä:
-# install(DIRECTORY boards/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/boards)
 
 install(EXPORT InfinityEscCoreTargets
         FILE InfinityEscCoreTargets.cmake
