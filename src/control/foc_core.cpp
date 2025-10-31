@@ -1,5 +1,6 @@
 #include "infinity_esc_core/foc_core.hpp"
 #include "infinity_esc_core/hal_stm32.hpp"
+#include "infinity_esc_core/drivers.hpp"
 
 namespace infinity_esc_core {
 
@@ -46,7 +47,7 @@ namespace infinity_esc_core {
     _v_dq_cmd.x = _kp * err.x + _integrator.x;
     _v_dq_cmd.y = _kp * err.y + _integrator.y;
 
-    // 4. Inverse Park + Clarke to obtain phase voltages
+    // 4. Inverse Park + Clarke to get phase voltages
     Vec2 v_ab = inv_park(_v_dq_cmd, 0.0f);
     Vec3 v_abc = inv_clarke(v_ab);
 
@@ -57,4 +58,4 @@ namespace infinity_esc_core {
     pwm_c.write(clampf(v_abc.c, 0.0f, 1.0f));
   }
 
-}  // namespace infinity::esc
+}  // namespace infinity_esc_core
