@@ -7,11 +7,13 @@
 #if __has_include(<numbers>) && defined(__cpp_lib_math_constants)
   #include <numbers>
   namespace infinity_esc_core::_consts {
+    // Mathematical constants (float precision)
     inline constexpr float PI     = std::numbers::pi_v<float>;
     inline constexpr float TWO_PI = std::numbers::pi_v<float> * 2.0f;
   }
 #else
   namespace infinity_esc_core::_consts {
+    // Mathematical constants (float precision, portable fallback)
     inline constexpr float PI     = 3.14159265358979323846f;
     inline constexpr float TWO_PI = 6.28318530717958647692f;
   }
@@ -100,8 +102,7 @@ public:
     const float didt_alpha = (ai > 0.0f ? (i_alpha - st_.i_alpha_f) / std::max(dt_s, 1e-8f) : 0.0f);
     const float didt_beta  = (ai > 0.0f ? (i_beta  - st_.i_beta_f)  / std::max(dt_s, 1e-8f) : 0.0f);
 
-    // Predict back-EMF from inverter voltage and stator drop
-    // e = v - Rs*i - L*di/dt
+    // Predict back-EMF from inverter voltage and stator drop: e = v - Rs*i - L*di/dt
     const float e_alpha_raw = v_alpha - cfg_.Rs * i_alpha - cfg_.Lq * didt_alpha;
     const float e_beta_raw  = v_beta  - cfg_.Rs * i_beta  - cfg_.Lq * didt_beta;
 
@@ -110,19 +111,19 @@ public:
     st_.emf_alpha += ae * (e_alpha_raw - st_.emf_alpha);
     st_.emf_beta  += ae * (e_beta_raw  - st_.emf_beta);
 
-    // Phase detector: a reference EMF direction should lead an electrical angle by ~90°
+    // Phase detector: reference EMF should align with q-axis
     const float sin_th = std::sin(st_.theta_e);
     const float cos_th = std::cos(st_.theta_e);
 
     // Project EMF to dq with current theta
     const float e_d =  cos_th * st_.emf_alpha + sin_th * st_.emf_beta;
     const float e_q = -sin_th * st_.emf_alpha + cos_th * st_.emf_beta;
-    (void)e_q; // not used directly; kept for clarity
+    (void)e_q; // kept for clarity
 
-    // PLL error: want e_d -> 0 (EMF on q-axis)
+    // PLL error: drive e_d -> 0
     const float err = e_d;
 
-    // PLL PI
+    // PLL PI -> electrical angular speed
     st_.pll_int += cfg_.pll_ki * err * dt_s;
     const float omega_e = cfg_.pll_kp * err + st_.pll_int; // [rad/s]
     st_.fe_hz = std::clamp(omega_e / (2.0f * PI), cfg_.fe_min_hz, cfg_.fe_max_hz);
@@ -136,6 +137,7 @@ public:
 
 private:
   static inline float wrap_(float th) {
+    // Fast wrap to [0, 2π)
     if (th >= _consts::TWO_PI || th < 0.0f) {
       th = std::fmod(th, _consts::TWO_PI);
       if (th < 0.0f) th += _consts::TWO_PI;
