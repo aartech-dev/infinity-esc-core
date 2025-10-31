@@ -6,7 +6,6 @@
 // Verifies that current_sense init + conversion from ADC runs and returns finite values.
 int main() {
   using namespace infinity_esc_core;
-  namespace hal = infinity::esc::hal;
 
   auto cfg = board_current_sense_defaults();
   current_sense_init(cfg, /*run_auto_calib=*/true);
