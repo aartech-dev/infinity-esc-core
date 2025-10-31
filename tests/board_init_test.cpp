@@ -9,7 +9,7 @@
 #include <infinity_esc_core/hal_stm32.hpp>       // hal::g_init_called
 
 int main() {
-    using namespace infinity::esc;
+    using namespace infinity_esc_core;
 
     // Pre-conditions
     hal::g_init_called = false;
