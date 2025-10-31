@@ -19,7 +19,7 @@ int main() {
   // Basic check on a couple of fields existence after load/defaults
   EscConfig tmp{};
   bool ok2 = cfg_load(tmp);
-  (void)ok2; // if host has no persistence, this can be false; test is smoke-level
+  (void)ok2; // if the host has no persistence, this can be false; test is smoke-level
 
   return 0;
 }
