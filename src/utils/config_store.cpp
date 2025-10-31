@@ -1,7 +1,22 @@
+// config_store.cpp
 #include "infinity_esc_core/config_store.hpp"
 #include <cstdint>
 #include <cstring>
 #include <algorithm>
+
+/* NOTE: All comments in English by project policy. */
+
+#if defined(__has_cpp_attribute)
+  #if __has_cpp_attribute(gnu::weak)
+    #define WEAK [[gnu::weak]]
+  #else
+    #define WEAK
+  #endif
+#elif defined(__GNUC__)
+  #define WEAK __attribute__((weak))
+#else
+  #define WEAK
+#endif
 
 namespace infinity_esc_core {
 
@@ -27,18 +42,18 @@ struct Stored {
 
 // Weak hooks for platform persistence (Flash/NVRAM). Provide overrides
 // in the board layer if needed. Default: RAM-backed singleton (non-persistent).
-extern "C" __attribute__((weak))
+extern "C" WEAK
 bool platform_cfg_read(Stored& out) {
-  static bool have = false;
+  static bool   have   = false;
   static Stored shadow{};
   if (!have) return false;
   out = shadow;
   return true;
 }
 
-extern "C" __attribute__((weak))
+extern "C" WEAK
 bool platform_cfg_write(const Stored& in) {
-  static bool have = false;
+  static bool   have   = false;
   static Stored shadow{};
   shadow = in;
   have = true;
