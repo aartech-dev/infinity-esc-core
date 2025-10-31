@@ -83,7 +83,7 @@ public:
                float i_alpha, float i_beta,
                float vbus, float dt_s)
   {
-    using namespace _consts; // PI, TWO_PI
+    using namespace infinity_esc_core::_consts;
 
     if (dt_s <= 0.0f || vbus < cfg_.vbus_min_enable) {
       // Hold phase; keep θ advancing by current fe
@@ -136,10 +136,9 @@ public:
 
 private:
   static inline float wrap_(float th) {
-    using namespace _consts;
-    if (th >= TWO_PI || th < 0.0f) {
-      th = std::fmod(th, TWO_PI);
-      if (th < 0.0f) th += TWO_PI;
+    if (th >= _consts::TWO_PI || th < 0.0f) {
+      th = std::fmod(th, _consts::TWO_PI);
+      if (th < 0.0f) th += _consts::TWO_PI;
     }
     return th;
   }
