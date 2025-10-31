@@ -27,8 +27,8 @@ namespace {
 
 int TelemetryFrames::write_line(const TlmSnapshot& s, const WriteSink& sink) {
   // Resolve metadata defaults if fields are not provided by the producer.
-  const char* bn = s.board_name ? s.board_name : infinity::esc::board::board_name();
-  const char* mf = s.mcu_family ? s.mcu_family : infinity::esc::board::mcu_family();
+  const char* bn = s.board_name ? s.board_name : board::board_name();
+  const char* mf = s.mcu_family ? s.mcu_family : board::mcu_family();
 
   // Compose a line into a local buffer.
   // Typical lines are < 256 bytes; we reserve headroom for future keys.
