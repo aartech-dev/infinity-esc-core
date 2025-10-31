@@ -3,6 +3,20 @@
 #include <cmath>
 #include <algorithm>
 
+// Prefer standard math constants if available; otherwise use portable fallbacks.
+#if __has_include(<numbers>) && defined(__cpp_lib_math_constants)
+  #include <numbers>
+  namespace infinity_esc_core::_consts {
+    inline constexpr float PI     = std::numbers::pi_v<float>;
+    inline constexpr float TWO_PI = std::numbers::pi_v<float> * 2.0f;
+  }
+#else
+  namespace infinity_esc_core::_consts {
+    inline constexpr float PI     = 3.14159265358979323846f;
+    inline constexpr float TWO_PI = 6.28318530717958647692f;
+  }
+#endif
+
 namespace infinity_esc_core {
 
 /**
@@ -55,6 +69,7 @@ public:
   explicit VoltageModelPLL(const ObserverConfig& cfg) : cfg_(cfg) {}
 
   void configure(const ObserverConfig& cfg) { cfg_ = cfg; }
+
   void reset(float theta0 = 0.0f, float fe0_hz = 0.0f) {
     st_ = {};
     st_.theta_e = wrap_(theta0);
@@ -68,9 +83,11 @@ public:
                float i_alpha, float i_beta,
                float vbus, float dt_s)
   {
+    using namespace _consts; // PI, TWO_PI
+
     if (dt_s <= 0.0f || vbus < cfg_.vbus_min_enable) {
       // Hold phase; keep θ advancing by current fe
-      st_.theta_e = wrap_(st_.theta_e + 2.0f * M_PI * st_.fe_hz * std::max(0.0f, dt_s));
+      st_.theta_e = wrap_(st_.theta_e + 2.0f * PI * st_.fe_hz * std::max(0.0f, dt_s));
       return st_.theta_e;
     }
 
@@ -81,7 +98,7 @@ public:
 
     // Approximate di/dt via first difference on filtered current
     const float didt_alpha = (ai > 0.0f ? (i_alpha - st_.i_alpha_f) / std::max(dt_s, 1e-8f) : 0.0f);
-    const float didt_beta  = (ai > 0.0f ? (i_beta  - st_.i_beta_f) / std::max(dt_s, 1e-8f) : 0.0f);
+    const float didt_beta  = (ai > 0.0f ? (i_beta  - st_.i_beta_f)  / std::max(dt_s, 1e-8f) : 0.0f);
 
     // Predict back-EMF from inverter voltage and stator drop
     // e = v - Rs*i - L*di/dt
@@ -93,12 +110,14 @@ public:
     st_.emf_alpha += ae * (e_alpha_raw - st_.emf_alpha);
     st_.emf_beta  += ae * (e_beta_raw  - st_.emf_beta);
 
-    // Phase detector: reference EMF direction should lead electrical angle by ~90°
+    // Phase detector: a reference EMF direction should lead an electrical angle by ~90°
     const float sin_th = std::sin(st_.theta_e);
     const float cos_th = std::cos(st_.theta_e);
+
     // Project EMF to dq with current theta
     const float e_d =  cos_th * st_.emf_alpha + sin_th * st_.emf_beta;
     const float e_q = -sin_th * st_.emf_alpha + cos_th * st_.emf_beta;
+    (void)e_q; // not used directly; kept for clarity
 
     // PLL error: want e_d -> 0 (EMF on q-axis)
     const float err = e_d;
@@ -106,10 +125,10 @@ public:
     // PLL PI
     st_.pll_int += cfg_.pll_ki * err * dt_s;
     const float omega_e = cfg_.pll_kp * err + st_.pll_int; // [rad/s]
-    st_.fe_hz = std::clamp(omega_e / (2.0f * (float)M_PI), cfg_.fe_min_hz, cfg_.fe_max_hz);
+    st_.fe_hz = std::clamp(omega_e / (2.0f * PI), cfg_.fe_min_hz, cfg_.fe_max_hz);
 
     // Integrate theta
-    st_.theta_e = wrap_(st_.theta_e + 2.0f * (float)M_PI * st_.fe_hz * dt_s);
+    st_.theta_e = wrap_(st_.theta_e + 2.0f * PI * st_.fe_hz * dt_s);
     return st_.theta_e;
   }
 
@@ -117,7 +136,7 @@ public:
 
 private:
   static inline float wrap_(float th) {
-    const float TWO_PI = 6.283185307179586f;
+    using namespace _consts;
     if (th >= TWO_PI || th < 0.0f) {
       th = std::fmod(th, TWO_PI);
       if (th < 0.0f) th += TWO_PI;
