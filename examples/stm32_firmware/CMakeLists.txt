@@ -1,4 +1,4 @@
-# LATEST: 2025-10-30 slot-aware app linking (ESC_APP_SLOT A|B) with at32f421_app.ld
+# LATEST: 2025-10-31 slot-aware app linking (ESC_APP_SLOT A|B) with at32f421_app.ld
 cmake_minimum_required(VERSION 3.20)
 project(example_stm32 LANGUAGES C CXX)
 
@@ -96,7 +96,6 @@ if(INFINITY_BUILD_MCU)
     message(FATAL_ERROR "Missing linker script: ${_APP_LD}")
   endif()
 
-
   # Layout:
   #   Bootloader : 0x08000000..0x08003FFF (16KB)
   #   AppA       : 0x08004000..0x0800FFFF (~52KB)
@@ -109,10 +108,11 @@ if(INFINITY_BUILD_MCU)
     set(_APP_BYTES 53248)
   endif()
 
+  # ESCCORE-87: use ld --defsym instead of -D to define symbols for APP_BASE/APP_BYTES
   target_link_options(firmware_stm32 PRIVATE
           -Wl,-T${_APP_LD}
-          -Wl,-DAPP_BASE=${_APP_BASE}
-          -Wl,-DAPP_BYTES=${_APP_BYTES}
+          -Wl,--defsym,APP_BASE=${_APP_BASE}
+          -Wl,--defsym,APP_BYTES=${_APP_BYTES}
           --specs=nano.specs --specs=nosys.specs
   )
 
