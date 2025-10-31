@@ -1,25 +1,13 @@
 #pragma once
 /**
- * @file board_common.hpp
- * @brief Unified board facade: selects MCU/board headers and exposes a
- *        minimal, stable API for examples and tools.
- *
- * Exposed API (namespace infinity::esc::board):
- *  - const char* board_name();
- *  - const char* mcu_family();
- *  - void        board_init();
- *  - float       board_read_voltage();    // V
- *  - float       board_read_current();    // A (0.0f if not available)
- *  - float       board_read_temperature();// °C (fallback via HAL)
+ * Header-only board facade with zero HAL includes to avoid include recursion.
+ * Exposes a minimal, stable API under infinity_esc_core::board.
  */
 
 #include <cstdint>
-#include <infinity_esc_core/hal_stm32.hpp>  // HAL fallbacks + init() for tests
 
-// ----------------------------- MCU select ------------------------------
-
+// MCU family selection via compile flags
 #if defined(ESC_MCU_AT32F421)
-  #include "mcu/at32f421/include/board_at32f421_common.hpp"
   #define INFINITY_ESC_BOARD_MCU_FAMILY "AT32F421"
 #elif defined(ESC_MCU_STM32G4)
   #define INFINITY_ESC_BOARD_MCU_FAMILY "STM32G4"
@@ -31,65 +19,76 @@
   #define INFINITY_ESC_BOARD_MCU_FAMILY "Unknown"
 #endif
 
-// ---------------------------- Board select -----------------------------
-
-#if defined(ESC_BOARD_REMORA_V1)
-  #include "remora/v10/board_remora_v10.hpp"
-#elif defined(ESC_BOARD_REMORA_V2)
-  #include "remora/v12/board_remora_v12.hpp"
-#endif
-
-// --------------------------- Board facade ------------------------------
-
-namespace infinity::esc::board {
-
-/** @brief Return a human-readable board name. */
-inline const char* board_name() {
-#if defined(ESC_BOARD_REMORA_V1)
-  return "Remora v1.0";
-#elif defined(ESC_BOARD_REMORA_V2)
-  return "Remora v1.2";
+// Weak attribute helper (keeps toolchains happy)
+#if defined(__has_cpp_attribute) && __has_cpp_attribute(gnu::weak)
+  #define INF_WEAK [[gnu::weak]]
+#elif defined(__GNUC__)
+  #define INF_WEAK __attribute__((weak))
 #else
-  return "Generic Board";
+  #define INF_WEAK
 #endif
-}
 
-/** @brief Return MCU family string for diagnostics. */
-inline const char* mcu_family() {
-  return INFINITY_ESC_BOARD_MCU_FAMILY;
-}
+// -----------------------------------------------------------------------------
+// Backward compatibility for old macros (temporary support)
+// -----------------------------------------------------------------------------
+#if defined(ESC_BOARD_REMORA_V1)
+  #warning "Deprecated macro ESC_BOARD_REMORA_V1 detected! Use ESC_BOARD_REMORA_V10 instead."
+  #define ESC_BOARD_REMORA_V10
+#elif defined(ESC_BOARD_REMORA_V2)
+  #warning "Deprecated macro ESC_BOARD_REMORA_V2 detected! Use ESC_BOARD_REMORA_V12 instead."
+  #define ESC_BOARD_REMORA_V12
+#endif
 
-/**
- * @brief Safe bring-up: perform MCU-level init if available, then ALWAYS HAL init.
- * This ensures tests can detect initialization via hal::g_init_called.
- */
-inline void board_init() {
-#if defined(ESC_MCU_AT32F421) && defined(INFINITY_ESC_HAS_AT32F421_INIT)
-  infinity::esc::mcu::at32f421::init_mcu();
+// -----------------------------------------------------------------------------
+// Unified board API
+// -----------------------------------------------------------------------------
+namespace infinity_esc_core::board {
+
+  struct BoardStaticInfo {
+    float     pwm_freq_hz;
+    uint32_t  deadtime_ns;
+  };
+
+  // Compile-time board name
+  inline const char* board_name() {
+#if defined(ESC_BOARD_REMORA_V10)
+    return "Remora v1.0";
+#elif defined(ESC_BOARD_REMORA_V12)
+    return "Remora v1.2";
+#elif defined(ESC_BOARD_REMORA_V20)
+    return "Remora v2.0";
 #else
-  // Other/unknown MCU ─ nothing special here.
+    #warning "No known ESC_BOARD_REMORA_* macro defined — defaulting to 'Generic Board'."
+    return "Generic Board";
 #endif
-  // Always perform HAL init as the final step so host/CI can observe it.
-  infinity::esc::hal::init();
-}
+  }
 
-/** @brief Read system voltage (Vbus). HAL fallback if not provided. */
-inline float board_read_voltage() {
-  infinity::esc::hal::AdcSample s{};
-  infinity::esc::hal::adc_read_latest(s);
-  return s.v_bus;
-}
+  // MCU family string
+  inline const char* mcu_family() {
+    return INFINITY_ESC_BOARD_MCU_FAMILY;
+  }
 
-/** @brief Read system current (A). Default 0.0f if not provided. */
-inline float board_read_current() {
-  return 0.0f;
-}
+  // Optional HW init hook (maybe implemented by MCU-specific code)
+  extern "C" INF_WEAK void board_hw_init();
 
-/** @brief Read temperature (°C). HAL fallback via ADC sample. */
-inline float board_read_temperature() {
-  infinity::esc::hal::AdcSample s{};
-  infinity::esc::hal::adc_read_latest(s);
-  return s.temp_c;
-}
+  // Safe board bring-up
+  inline void board_init() {
+    if (board_hw_init) {
+      board_hw_init();
+    }
+  }
 
-} // namespace infinity::esc::board
+  // ---------------------------------------------------------------------------
+  // Static metadata (PWM frequency / deadtime)
+  // ---------------------------------------------------------------------------
+#if defined(ESC_BOARD_REMORA_V10)
+  inline constexpr BoardStaticInfo info{ 20000.0f, 500U };
+#elif defined(ESC_BOARD_REMORA_V12)
+  inline constexpr BoardStaticInfo info{ 20000.0f, 450U };
+#elif defined(ESC_BOARD_REMORA_V20)
+  inline constexpr BoardStaticInfo info{ 25000.0f, 400U };
+#else
+  inline constexpr BoardStaticInfo info{ 16000.0f, 400U };
+#endif
+
+} // namespace infinity_esc_core::board
