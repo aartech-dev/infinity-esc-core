@@ -70,7 +70,7 @@ inline void init_board() {
 #if INFINITY_ESC_HAS_REMORA_CS_DEFAULTS
 /** @brief Board-level default current-sense configuration (if available). */
 inline auto current_sense_defaults() {
-  return infinity::esc::board::remora::default_current_sense();
+  return remora::default_current_sense();
 }
 #endif
 
