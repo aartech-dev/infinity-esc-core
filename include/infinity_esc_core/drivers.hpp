@@ -41,4 +41,4 @@ namespace infinity_esc_core::drv {
     uint8_t _ch;
   };
 
-} // namespace infinity::esc::drv
+} // namespace infinity_esc_core::drv
