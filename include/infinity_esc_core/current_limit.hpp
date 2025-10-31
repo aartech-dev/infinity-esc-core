@@ -23,7 +23,7 @@ struct ThermalDerate {
   float T_warn_up    = 70.0f;  ///< [°C] start derating rising
   float T_crit_up    = 90.0f;  ///< [°C] critical rising
   float T_warn_dn    = 65.0f;  ///< [°C] end derating falling (hysteresis)
-  float T_crit_dn    = 85.0f;  ///< [°C] exit critical falling (hysteresis)
+  float T_crit_dn    = 85.0f;  ///< [°C] exit-critical falling (hysteresis)
   float min_scale_at_crit = 0.10f; ///< Minimum scale at critical (if not cutoff)
   bool  cutoff_at_crit    = false; ///< If true, scale=0 at/above T_crit_up
 };
