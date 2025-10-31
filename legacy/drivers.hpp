@@ -58,3 +58,5 @@ namespace infinity_esc_core::drv {
   };
 
 } // namespace infinity::esc::drv
+
+#error "legacy/drivers.hpp is deprecated. Use <infinity_esc_core/drivers.hpp> instead."
