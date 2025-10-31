@@ -24,8 +24,8 @@ namespace infinity_esc_core {
   AdcWdState adcwd_update() {
     if (!g_inited) adcwd_init(AdcWdConfig{});
 
-    infinity::esc::hal::AdcSample s{};
-    infinity::esc::hal::adc_read_latest(s);
+    hal::AdcSample s{};
+    infinity_esc_core::hal::adc_read_latest(s);
 
     AdcWdFault inst = AdcWdFault::None;
 
