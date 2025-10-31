@@ -68,30 +68,17 @@ build_firmware_slots:
   extends: .build_env
   before_script:
     # Cross toolchain for ARM (Debian 12)
+    - export DEBIAN_FRONTEND=noninteractive
     - apt-get update -qq
-    - apt-get install -y cmake make g++ git doxygen graphviz gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi
+    - apt-get install -y --no-install-recommends cmake make ninja-build g++ git doxygen graphviz
+    - apt-get install -y --no-install-recommends gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi
+    - arm-none-eabi-gcc --version && arm-none-eabi-objcopy --version
   script:
     # Slot A
-    - >
-      cmake -B build_slotA -S . -G "${CMAKE_GENERATOR}"
-      -DCMAKE_BUILD_TYPE=Release
-      -DCMAKE_TOOLCHAIN_FILE="${MCU_TOOLCHAIN_FILE}"
-      -DINFINITY_BUILD_MCU=ON
-      -DESC_APP_SLOT=A
-      -DESC_MCU=at32f421
-      -DESC_BOARD=remora_v1
-      -DBOARD=remora_v1
+    - cmake -B build_slotA -S . -G "${CMAKE_GENERATOR}" -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="${MCU_TOOLCHAIN_FILE}" -DINFINITY_BUILD_MCU=ON -DESC_APP_SLOT=A -DESC_MCU=at32f421 -DESC_BOARD=remora_v1 -DBOARD=remora_v1
     - cmake --build build_slotA --config Release --target firmware_stm32
     # Slot B
-    - >
-      cmake -B build_slotB -S . -G "${CMAKE_GENERATOR}"
-      -DCMAKE_BUILD_TYPE=Release
-      -DCMAKE_TOOLCHAIN_FILE="${MCU_TOOLCHAIN_FILE}"
-      -DINFINITY_BUILD_MCU=ON
-      -DESC_APP_SLOT=B
-      -DESC_MCU=at32f421
-      -DESC_BOARD=remora_v1
-      -DBOARD=remora_v1
+    - cmake -B build_slotB -S . -G "${CMAKE_GENERATOR}" -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="${MCU_TOOLCHAIN_FILE}" -DINFINITY_BUILD_MCU=ON -DESC_APP_SLOT=B -DESC_MCU=at32f421 -DESC_BOARD=remora_v1 -DBOARD=remora_v1
     - cmake --build build_slotB --config Release --target firmware_stm32
     - |
       echo "Built firmware binaries:"
