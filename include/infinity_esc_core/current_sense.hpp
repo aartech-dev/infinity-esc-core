@@ -26,7 +26,7 @@ namespace infinity_esc_core {
 
   void current_sense_init(const CurrentSenseConfig& cfg, bool run_auto_calib);
   void current_sense_calibrate(uint16_t samples, uint32_t delay_us);
-  CurrentSample current_sense_from_adc(const infinity::esc::hal::AdcSample& s);
+  CurrentSample current_sense_from_adc(const hal::AdcSample& s);
   CurrentSenseConfig current_sense_config();
 
 } // namespace infinity_esc_core
