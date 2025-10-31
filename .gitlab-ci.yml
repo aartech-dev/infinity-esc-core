@@ -67,10 +67,10 @@ build_firmware_slots:
   stage: build
   extends: .build_env
   before_script:
+    # Cross toolchain for ARM (Debian 12)
     - apt-get update -qq
-    - |
-      # Cross toolchain for ARM (Debian 12)
-      apt-get install -y gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi
+    - apt-get install -y cmake make g++ git doxygen graphviz \
+      gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi
   script:
     # Slot A
     - >
