@@ -41,11 +41,11 @@ void current_sense_calibrate(uint16_t samples, uint32_t delay_us) {
   const auto cfg = g_cfg.load(std::memory_order_acquire);
   int64_t acc_ia = 0, acc_ib = 0;
   for (uint16_t i = 0; i < samples; ++i) {
-    infinity::esc::hal::AdcSample s{};
-    infinity::esc::hal::adc_read_latest(s);
+    hal::AdcSample s{};
+    infinity_esc_core::hal::adc_read_latest(s);
     acc_ia += static_cast<int32_t>(s.raw_i_a);
     acc_ib += static_cast<int32_t>(s.raw_i_b);
-    infinity::esc::hal::delay_us(delay_us);
+    hal::delay_us(delay_us);
   }
   const auto avg_ia = static_cast<int32_t>(acc_ia / samples);
   const auto avg_ib = static_cast<int32_t>(acc_ib / samples);
@@ -55,7 +55,7 @@ void current_sense_calibrate(uint16_t samples, uint32_t delay_us) {
   g_off_ib.store(off_ib, std::memory_order_release);
 }
 
-CurrentSample current_sense_from_adc(const infinity::esc::hal::AdcSample& s) {
+CurrentSample current_sense_from_adc(const hal::AdcSample& s) {
   const auto cfg = g_cfg.load(std::memory_order_acquire);
   const int32_t off_ia = g_off_ia.load(std::memory_order_acquire);
   const int32_t off_ib = g_off_ib.load(std::memory_order_acquire);
