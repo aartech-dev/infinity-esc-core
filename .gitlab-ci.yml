@@ -74,6 +74,8 @@ build_firmware_slots:
     - apt-get install -y --no-install-recommends gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
     - arm-none-eabi-gcc --version && arm-none-eabi-objcopy --version
   script:
+    # Cleanup
+    - rm -rf build_slotA build_slotB
     # Slot A
     - cmake -B build_slotA -S . -G "${CMAKE_GENERATOR}" -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="${MCU_TOOLCHAIN_FILE}" -DINFINITY_BUILD_MCU=ON -DESC_APP_SLOT=A -DESC_MCU=at32f421 -DESC_BOARD=remora_v1 -DBOARD=remora_v1
     - cmake --build build_slotA --config Release --target firmware_stm32
