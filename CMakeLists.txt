@@ -1,4 +1,4 @@
-# LATEST: 2025-10-30 ensure log_adapter test isn't double-registered; gate by ESC_ENABLE_ESCAPE32_LOG
+# LATEST: 2025-10-31 ensure board macros match new schema (V10/V12/V20); alias old V1/V2
 cmake_minimum_required(VERSION 3.20)
 project(infinity_esc_core VERSION 1.1.0 LANGUAGES C CXX)
 
@@ -12,7 +12,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # Configuration options
 # ==========================================================
 set(ESC_MCU   "at32f421" CACHE STRING "MCU family (at32f421|stm32g4|stm32f4|stm32h7)")
-set(ESC_BOARD "remora_v1" CACHE STRING "Board model (remora_v1|remora_v2|...)")
+set(ESC_BOARD "remora_v10" CACHE STRING "Board model (remora_v10|remora_v12|remora_v20)")
 
 message(STATUS "[Infinity-ESC] Config: ESC_MCU='${ESC_MCU}', ESC_BOARD='${ESC_BOARD}'")
 
@@ -82,8 +82,9 @@ else()
 endif()
 
 # ==========================================================
-# Compile definitions
+# Compile definitions (MCU + Board)
 # ==========================================================
+# MCU selection
 if(ESC_MCU STREQUAL "at32f421")
   target_compile_definitions(infinity_esc_core PUBLIC ESC_MCU_AT32F421)
 elseif(ESC_MCU STREQUAL "stm32g4")
@@ -96,21 +97,33 @@ else()
   message(FATAL_ERROR "Unsupported MCU: ${ESC_MCU}")
 endif()
 
-if(ESC_BOARD STREQUAL "remora_v1")
-  target_compile_definitions(infinity_esc_core PUBLIC ESC_BOARD_REMORA_V1)
+# Board selection (new standardized macros)
+if(ESC_BOARD STREQUAL "remora_v10")
+  target_compile_definitions(infinity_esc_core PUBLIC ESC_BOARD_REMORA_V10)
+elseif(ESC_BOARD STREQUAL "remora_v12")
+  target_compile_definitions(infinity_esc_core PUBLIC ESC_BOARD_REMORA_V12)
+elseif(ESC_BOARD STREQUAL "remora_v20")
+  target_compile_definitions(infinity_esc_core PUBLIC ESC_BOARD_REMORA_V20)
+  # --- Backward compatibility aliases ---
+elseif(ESC_BOARD STREQUAL "remora_v1")
+  message(WARNING "Deprecated board ID 'remora_v1' detected; mapping to ESC_BOARD_REMORA_V10.")
+  target_compile_definitions(infinity_esc_core PUBLIC ESC_BOARD_REMORA_V10)
 elseif(ESC_BOARD STREQUAL "remora_v2")
-  target_compile_definitions(infinity_esc_core PUBLIC ESC_BOARD_REMORA_V2)
+  message(WARNING "Deprecated board ID 'remora_v2' detected; mapping to ESC_BOARD_REMORA_V12.")
+  target_compile_definitions(infinity_esc_core PUBLIC ESC_BOARD_REMORA_V12)
+else()
+  message(WARNING "Unknown board type '${ESC_BOARD}', defaulting to Generic Board.")
 endif()
 
-# Project version for code (e.g. version sync)
+# Version sync
 target_compile_definitions(infinity_esc_core PUBLIC
-        INFINITY_ESC_VERSION_MAJOR=$<IF:$<BOOL:${PROJECT_VERSION_MAJOR}>,${PROJECT_VERSION_MAJOR},1>
-        INFINITY_ESC_VERSION_MINOR=$<IF:$<BOOL:${PROJECT_VERSION_MINOR}>,${PROJECT_VERSION_MINOR},1>
-        INFINITY_ESC_VERSION_PATCH=$<IF:$<BOOL:${PROJECT_VERSION_PATCH}>,${PROJECT_VERSION_PATCH},0>
+        INFINITY_ESC_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
+        INFINITY_ESC_VERSION_MINOR=${PROJECT_VERSION_MINOR}
+        INFINITY_ESC_VERSION_PATCH=${PROJECT_VERSION_PATCH}
 )
 
 # ==========================================================
-# Include directories (project root & boards PUBLIC)
+# Include directories (root + boards)
 # ==========================================================
 include(GNUInstallDirs)
 target_include_directories(infinity_esc_core
@@ -122,12 +135,13 @@ target_include_directories(infinity_esc_core
 )
 
 # ==========================================================
-# Ensure IDE indexes board & boot headers (header-only flag)
+# Ensure IDE indexes board & boot headers (header-only)
 # ==========================================================
 target_sources(infinity_esc_core PRIVATE
         boards/mcu/at32f421/include/board_at32f421_common.hpp
         boards/remora/v10/board_remora_v10.hpp
         boards/remora/v12/board_remora_v12.hpp
+        boards/remora/v20/board_remora_v20.hpp
         boards/board_common.hpp
         boards/remora/common/board_current_sense_defaults.hpp
         include/infinity_esc_core/bootloader/boot_control.hpp
@@ -141,6 +155,7 @@ set_source_files_properties(
         boards/mcu/at32f421/include/board_at32f421_common.hpp
         boards/remora/v10/board_remora_v10.hpp
         boards/remora/v12/board_remora_v12.hpp
+        boards/remora/v20/board_remora_v20.hpp
         boards/board_common.hpp
         boards/remora/common/board_current_sense_defaults.hpp
         include/infinity_esc_core/bootloader/boot_control.hpp
@@ -165,7 +180,6 @@ endif()
 # ==========================================================
 enable_testing()
 
-# Gather all tests, then REMOVE the ESCape32 test so we can gate it below
 file(GLOB TEST_SOURCES "tests/*.cpp")
 list(REMOVE_ITEM TEST_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_escape32_log_adapter.cpp")
 
@@ -176,7 +190,6 @@ foreach(test_src ${TEST_SOURCES})
   add_test(NAME ${test_name} COMMAND ${test_name})
 endforeach()
 
-# Add the ESCape32 log adapter test only when the feature is enabled
 set(_LOG_TEST "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_escape32_log_adapter.cpp")
 if(ESC_ENABLE_ESCAPE32_LOG AND EXISTS "${_LOG_TEST}")
   if(NOT TARGET test_escape32_log_adapter)
@@ -218,7 +231,7 @@ write_basic_package_version_file(
         COMPATIBILITY SameMajorVersion
 )
 configure_package_config_file(
-        cmake/InfinityEscCoreConfig.cmake
+        cmake/InfinityEscCoreConfig.cmake.in
         "${CMAKE_CURRENT_BINARY_DIR}/InfinityEscCoreConfig.cmake"
         INSTALL_DESTINATION ${INSTALL_CONFIGDIR}
 )
