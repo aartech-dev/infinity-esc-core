@@ -76,6 +76,9 @@ if(INFINITY_BUILD_MCU)
           uart_adapter.hpp
           ${BOARD_STARTUP_SOURCES}
   )
+  # ESCCORE-142: CPU flags for at32f421 firmware
+  target_compile_options(firmware_stm32 PRIVATE -mcpu=cortex-m4 -mthumb -ffunction-sections -fdata-sections)
+  target_link_options(   firmware_stm32 PRIVATE -mcpu=cortex-m4 -mthumb -Wl,--gc-sections)
   target_include_directories(firmware_stm32 PRIVATE ${_EX_INC})
   target_link_libraries(firmware_stm32 PRIVATE infinity_esc_core)
   set_target_properties(firmware_stm32 PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED YES)
