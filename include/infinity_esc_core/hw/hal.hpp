@@ -12,7 +12,7 @@
  */
 
 #include <cstdint>
-#include "infinity_esc_core/hw/drivers.hpp"
+#include "../../../legacy/drivers.hpp"
 
 namespace infinity_esc_core::hal {
 
