@@ -3,7 +3,7 @@
  * @file board_info.hpp
  * @brief Thin facade to expose board/mcu metadata to core & telemetry.
  *
- * Prefer using this header from application code. Internally we wrap the
+ * Prefer using this header from application code. Internally, we wrap the
  * board-local metadata provided under boards/* (board_common.hpp).
  */
 
