@@ -85,11 +85,9 @@ public:
                float i_alpha, float i_beta,
                float vbus, float dt_s)
   {
-    using namespace infinity_esc_core::_consts;
-
+    // Guard: if disabled, integrate with current fe and exit
     if (dt_s <= 0.0f || vbus < cfg_.vbus_min_enable) {
-      // Hold phase; keep θ advancing by current fe
-      st_.theta_e = wrap_(st_.theta_e + 2.0f * PI * st_.fe_hz * std::max(0.0f, dt_s));
+      st_.theta_e = wrap_(st_.theta_e + 2.0f * _consts::PI * st_.fe_hz * std::max(0.0f, dt_s));
       return st_.theta_e;
     }
 
@@ -126,10 +124,10 @@ public:
     // PLL PI -> electrical angular speed
     st_.pll_int += cfg_.pll_ki * err * dt_s;
     const float omega_e = cfg_.pll_kp * err + st_.pll_int; // [rad/s]
-    st_.fe_hz = std::clamp(omega_e / (2.0f * PI), cfg_.fe_min_hz, cfg_.fe_max_hz);
+    st_.fe_hz = std::clamp(omega_e / (2.0f * _consts::PI), cfg_.fe_min_hz, cfg_.fe_max_hz);
 
     // Integrate theta
-    st_.theta_e = wrap_(st_.theta_e + 2.0f * PI * st_.fe_hz * dt_s);
+    st_.theta_e = wrap_(st_.theta_e + 2.0f * _consts::PI * st_.fe_hz * dt_s);
     return st_.theta_e;
   }
 
