@@ -170,10 +170,13 @@ set_source_files_properties(
 # ==========================================================
 # Linking
 # ==========================================================
+# --- Linking ---
 target_link_libraries(infinity_esc_core PUBLIC m)
-if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-  target_link_libraries(infinity_esc_core PUBLIC atomic)
-endif()
+
+# Link libatomic only for native (host) GNU builds; skip for bare-metal/cross
+target_link_libraries(infinity_esc_core PUBLIC
+        $<$<AND:$<STREQUAL:${CMAKE_CXX_COMPILER_ID},GNU>,$<NOT:$<BOOL:${CMAKE_CROSSCOMPILING}>>>:atomic>
+)
 
 # ==========================================================
 # Unit Tests
