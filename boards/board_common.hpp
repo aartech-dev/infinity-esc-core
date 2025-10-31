@@ -29,12 +29,14 @@
 #endif
 
 // -----------------------------------------------------------------------------
-// Backward compatibility for old macros (temporary support)
+// Backward compatibility for old macros (temporary support). Map only if the
+// new alias is NOT already provided on the command line to avoid redefinition.
 // -----------------------------------------------------------------------------
-#if defined(ESC_BOARD_REMORA_V1)
+#if defined(ESC_BOARD_REMORA_V1) && !defined(ESC_BOARD_REMORA_V10)
   #warning "Deprecated macro ESC_BOARD_REMORA_V1 detected! Use ESC_BOARD_REMORA_V10 instead."
   #define ESC_BOARD_REMORA_V10
-#elif defined(ESC_BOARD_REMORA_V2)
+#endif
+#if defined(ESC_BOARD_REMORA_V2) && !defined(ESC_BOARD_REMORA_V12)
   #warning "Deprecated macro ESC_BOARD_REMORA_V2 detected! Use ESC_BOARD_REMORA_V12 instead."
   #define ESC_BOARD_REMORA_V12
 #endif
@@ -78,9 +80,7 @@ namespace infinity_esc_core::board {
     }
   }
 
-  // ---------------------------------------------------------------------------
   // Static metadata (PWM frequency / deadtime)
-  // ---------------------------------------------------------------------------
 #if defined(ESC_BOARD_REMORA_V10)
   inline constexpr BoardStaticInfo info{ 20000.0f, 500U };
 #elif defined(ESC_BOARD_REMORA_V12)
