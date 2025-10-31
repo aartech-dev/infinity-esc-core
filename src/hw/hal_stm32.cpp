@@ -4,7 +4,7 @@
 #include <chrono>
 #include <thread>
 
-namespace infinity::esc::hal {
+namespace infinity_esc_core::hal {
 
   // --------------------------- Time ---------------------------
 

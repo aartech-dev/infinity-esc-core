@@ -10,7 +10,7 @@
 
 #include "infinity_esc_core/math.hpp"
 
-namespace infinity::esc {
+namespace infinity_esc_core {
 
   /**
    * @class Estimator

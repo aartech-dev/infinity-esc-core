@@ -1,7 +1,7 @@
 #include "infinity_esc_core/foc_core.hpp"
 #include "infinity_esc_core/hal_stm32.hpp"
 
-namespace infinity::esc {
+namespace infinity_esc_core {
 
   // Static member definitions
   Vec3  FocCore::_i_abc{};

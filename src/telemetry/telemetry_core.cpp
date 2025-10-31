@@ -2,7 +2,7 @@
 #include <cstring>
 #include <cstdio>
 
-namespace infinity::esc {
+namespace infinity_esc_core {
 
 TelemetryCore::TelemetryCore() = default;
 

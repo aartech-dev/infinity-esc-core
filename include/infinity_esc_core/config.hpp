@@ -6,7 +6,7 @@
 
 #include <cstdint>
 
-namespace infinity::esc {
+namespace infinity_esc_core {
 
   /** Basic motor parameters (electrical domain). */
   struct MotorConfig {

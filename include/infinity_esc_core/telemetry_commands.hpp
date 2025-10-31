@@ -6,7 +6,7 @@
 
 #include <cstdint>
 
-namespace infinity::esc {
+namespace infinity_esc_core {
 
   /** Command opcodes used for communication */
   enum class TelemetryCommandID : uint8_t {

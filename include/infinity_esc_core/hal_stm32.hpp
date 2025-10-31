@@ -9,7 +9,7 @@
 
 #include <cstdint>
 
-namespace infinity::esc::hal {
+namespace infinity_esc_core::hal {
 
 // --------------------------- Time ---------------------------
 
@@ -27,7 +27,7 @@ void pwm_init(uint32_t pwm_freq_hz = 20000, uint16_t deadtime_ns = 300);
 /** Configure brake/kill input (BKIN) behavior if available. */
 void pwm_config_bkin(bool enable, bool active_high);
 
-/** Optional: board gate enable pin (no-op if not present). */
+/** Optional: a board gate enables pin (no-op if not present). */
 void gate_init();
 
 /** Arm or disarm the power stage outputs (gate driver enable + MOE). */
@@ -53,7 +53,7 @@ void write_pwm(uint8_t channel, float duty);
 
 // ---------------------------- ADC ---------------------------
 
-/** Packed latest raw ADC sample + derived scalars. */
+/** Packed the latest raw ADC sample + derived scalars. */
 struct AdcSample {
   uint16_t raw_i_a = 0;
   uint16_t raw_i_b = 0;
@@ -78,6 +78,3 @@ void init();
 inline bool g_init_called = false;
 
 } // namespace infinity::esc::hal
-
-// Compatibility alias
-namespace infinity_esc_core { namespace hal = ::infinity::esc::hal; }

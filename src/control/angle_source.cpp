@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace core_hal = ::infinity::esc::hal;
+namespace core_hal = ::infinity_esc_core::hal;
 
 namespace infinity_esc_core {
 

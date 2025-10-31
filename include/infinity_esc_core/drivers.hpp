@@ -13,7 +13,7 @@
 #include <cstdint>
 #include "infinity_esc_core/hal_stm32.hpp" // for hal::write_pwm forward
 
-namespace infinity::esc::drv {
+namespace infinity_esc_core::drv {
 
   /** Minimal UART facade. Implementation is in src/hw/drivers.cpp. */
   class UartDriver {

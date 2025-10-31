@@ -14,7 +14,7 @@
 #include <cstdint>
 #include "infinity_esc_core/hw/drivers.hpp"
 
-namespace infinity::esc::hal {
+namespace infinity_esc_core::hal {
 
   /** Initialize low-level HAL (clock, GPIO, drivers). Return true on success. */
   bool init();

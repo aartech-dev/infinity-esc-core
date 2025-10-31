@@ -10,7 +10,7 @@
 #include <cstdint>
 #include <cstddef>
 
-namespace infinity::esc::drv {
+namespace infinity_esc_core::drv {
 
   /** UART driver abstraction. */
   class UartDriver {

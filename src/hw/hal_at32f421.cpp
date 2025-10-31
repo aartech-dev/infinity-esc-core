@@ -4,7 +4,7 @@
 #include <thread>
 #include <chrono>
 
-namespace infinity::esc::hal {
+namespace infinity_esc_core::hal {
 
 #if __has_include("at32f421.h")
   #define INFINITY_HAS_AT32_HAL 1

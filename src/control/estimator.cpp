@@ -1,7 +1,7 @@
 #include "infinity_esc_core/estimator.hpp"
 #include <cmath>
 
-namespace infinity::esc {
+namespace infinity_esc_core {
 
   void Estimator::reset() {
     _theta = 0.0f;

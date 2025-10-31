@@ -19,7 +19,7 @@ namespace infinity_esc_core {
   enum class SafetyState : std::uint8_t;
 }
 
-namespace infinity::esc {
+namespace infinity_esc_core {
 
 // Conservative payload sizes; tune as needed.
 constexpr std::size_t TELEMETRY_FRAME_MAX_PAYLOAD     = 64;

@@ -7,7 +7,7 @@
 
 // Minimal tx-only smoke helper. UartDriver's methods are non-virtual, so we
 // don't rely on overriding here; the goal is just to exercise code paths.
-namespace infinity::esc::drv {
+namespace infinity_esc_core::drv {
   struct UartDriverMock : UartDriver {
     uint8_t last = 0;           // simple side effect accumulator
     void tx(uint8_t b) { last ^= b; }   // shadowing (not override)

@@ -8,7 +8,7 @@
 
 #include <cmath>
 
-namespace infinity::esc {
+namespace infinity_esc_core {
 
 /** 2D vector (alpha/beta or d/q) */
 struct Vec2 {

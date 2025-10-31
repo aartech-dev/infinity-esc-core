@@ -1,6 +1,6 @@
 #include "infinity_esc_core/config.hpp"
 
-namespace infinity::esc {
+namespace infinity_esc_core {
 
   // Static default instance
   static ESCConfig default_cfg{};
