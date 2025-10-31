@@ -23,12 +23,12 @@ void safety_init(const SafetyLimits& lims) {
 }
 
 static Fault eval_instantaneous_() {
-  using namespace infinity::esc::hal;
+  using namespace infinity_esc_core::hal;
 
   Fault inst = Fault::None;
 
-  // Read latest analogs
-  infinity::esc::hal::AdcSample s{};
+  // Read the latest analogs
+  AdcSample s{};
   adc_read_latest(s);
 
   // ADC sanity
@@ -50,12 +50,12 @@ static Fault eval_instantaneous_() {
   if (g_cnt_ot >= g_lims.n_debounce) inst |= Fault::OverTemp;
 
   // BKIN latch
-  if (infinity::esc::hal::pwm_fault_latched()) {
+  if (pwm_fault_latched()) {
     inst |= Fault::BkinTrip;
   }
 
   // Gate driver's nFAULT pin (active-low by default via HAL polarity)
-  if (infinity::esc::hal::gate_fault_active()) {
+  if (gate_fault_active()) {
     inst |= Fault::GateFaultPin;
   }
 
@@ -81,7 +81,7 @@ SafetyStatus safety_update(float /*dt_s*/) {
 
   // If any fault is latched, disarm outputs immediately (idempotent)
   if (!st.ok) {
-    infinity::esc::hal::pwm_arm_outputs(false);
+    hal::pwm_arm_outputs(false);
   }
 
   g_status.store(st, std::memory_order_release);
@@ -94,7 +94,7 @@ void safety_clear_latched() {
   st.ok = !any(st.latched);
 
   // Also clear BKIN inside HAL, but keep outputs disarmed until caller arms.
-  infinity::esc::hal::pwm_fault_clear();
+  hal::pwm_fault_clear();
 
   g_status.store(st, std::memory_order_release);
 }
