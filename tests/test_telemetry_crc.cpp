@@ -16,7 +16,7 @@ namespace infinity_esc_core::drv {
 } // namespace infinity::esc::drv
 
 int main() {
-  using namespace infinity::esc;
+  using namespace infinity_esc_core;
 
   TelemetryCore tlm;
   drv::UartDriverMock mock;
