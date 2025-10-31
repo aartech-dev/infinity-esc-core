@@ -71,7 +71,7 @@ build_firmware_slots:
     - export DEBIAN_FRONTEND=noninteractive
     - apt-get update -qq
     - apt-get install -y --no-install-recommends cmake make ninja-build g++ git doxygen graphviz
-    - apt-get install -y --no-install-recommends gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi
+    - apt-get install -y --no-install-recommends gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
     - arm-none-eabi-gcc --version && arm-none-eabi-objcopy --version
   script:
     # Slot A
