@@ -5,10 +5,18 @@ This software (Infinity ESC Core) is dual-licensed.
 Outside Finland:
 - The software is licensed under the MIT License (see LICENSE).
 
-Within Finland:
-- The software may not be used, copied, distributed, or modified
-  by any person who is permanently residing in Finland,
+Restriction for Finnish Residents:
+- This software may not be used, copied, distributed, or modified
+  by any natural or legal person who is permanently residing in Finland,
+  even when such use occurs outside the territory of Finland,
   unless the author has provided explicit written permission.
+
+Exception:
+- Foreign individuals or teams who are not permanent residents
+  of Finland, and who participate in slot-racing events, training,
+  or demonstrations held in Finland, may use this software under
+  the MIT License terms, provided that such use is strictly limited
+  to those events.
 
 Manufacturing and Distribution Clause:
 - Any commercial manufacture, sale, or distribution of hardware
@@ -17,17 +25,13 @@ Manufacturing and Distribution Clause:
   agreement with the author, regardless of country of origin
   or point of sale.
 
-Exception:
-- Foreign individuals or teams who are not permanent residents
-  of Finland, and who are participating in slot racing events,
-  training, or demonstrations in Finland, may use this software
-  under the MIT License terms, provided that the use is strictly
-  limited to such events.
-
 Definition:
-- “Permanently residing” refers to individuals whose legal domicile
-  or habitual residence is in Finland.
+- “Permanently residing in Finland” refers to any individual or entity
+  whose legal domicile, habitual residence, or primary business address
+  is located in Finland. The restriction applies irrespective of
+  where the use, distribution, or modification physically occurs.
 
-All other use within Finland requires prior written consent.
+All other use by Finnish residents, whether inside or outside Finland,
+requires prior written consent from the author.
 
 © Infinity R&D / SlotRacingClub — All rights reserved under Finnish jurisdiction.
