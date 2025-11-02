@@ -13,9 +13,10 @@ automation**, and **Docker Swarm-based continuous builds**.
 |------------|----------|
 | `Dockerfile` | Minimal Debian-based image (gcc-arm-none-eabi + cmake + ninja) |
 | `entrypoint.sh` | Non-root, network-disabled builder for reproducible firmware |
-| `build.sh` | Local convenience script for branch-parameterized builds |
+| `preflight.sh` | Lightweight pre-checks for environment and filesystem health |
 | `docker-compose.yml` | Development-level local testing with full isolation |
 | `stack.yml` | Secure Swarm deployment for automated continuous builds |
+| `Jenkinsfile` | Optional Jenkins integration for CI/CD pipelines |
 
 All containers are **non-root**, **read-only**, and **network-isolated** by
 default. Each build runs in a disposable environment and exports artifacts only
@@ -25,24 +26,51 @@ through an explicitly mounted `/output` directory.
 
 ## Usage
 
-### Local Build
+### 1. Build Docker Image
 ```bash
-# Build the Docker image
-docker build -t infinity-esc-core-builder:debian .
+# Build with latest Debian 13.1 base
+docker build -t slotracingclub/infinity:builder-esc-latest -f docker/Dockerfile .
 
-# Run firmware build (replace branch / boards if needed)
-docker run --rm   -e REPO_URL="https://gitlab.com/slotracing/infinity-racing/infinity-esc/infinity-esc-core.git"   -e BRANCH="v1.1.0-dev"   -e BOARDS="boards/remora/v12"   -e BUILD_TYPE="Release"   -v "$(pwd)/artifacts:/output"   infinity-esc-core-builder:debian
+# Optionally tag versioned build
+docker tag slotracingclub/infinity:builder-esc-latest slotracingclub/infinity:builder-esc-2025-11-02
 ```
 
-### Docker Compose
+### 2. Run Firmware Build
+
+#### a) Build from the development branch (e.g. v1.1.0-dev)
+```bash
+docker run --rm -it   -e SOURCE_MODE=clone   -e GIT_FETCH_MODE=archive   -e GIT_REF_TYPE=branch   -e GIT_REF=v1.1.0-dev   -e BUILD_MODES=standard,performance   -v "$(pwd)/artifacts:/output"   slotracingclub/infinity:builder-esc-latest
+```
+
+#### b) Build from the latest tagged release (e.g. v1.0.4)
+```bash
+docker run --rm -it   -e SOURCE_MODE=clone   -e GIT_FETCH_MODE=archive   -e GIT_REF_TYPE=tag   -e GIT_REF=latest   -e BUILD_MODES=standard,performance   -v "$(pwd)/artifacts:/output"   slotracingclub/infinity:builder-esc-latest
+```
+
+#### c) Build from the main branch
+```bash
+docker run --rm -it   -e SOURCE_MODE=clone   -e GIT_FETCH_MODE=archive   -e GIT_REF_TYPE=branch   -e GIT_REF=main   -v "$(pwd)/artifacts:/output"   slotracingclub/infinity:builder-esc-latest
+```
+
+---
+
+## Docker Compose
+
+Use Compose for multiple concurrent builds with shared caching.
+
 ```bash
 cd docker
 docker compose up --build
 ```
 
-### Docker Swarm
+---
+
+## Docker Swarm
+
+Deploy in a Swarm cluster for continuous automated builds:
+
 ```bash
-docker build -t infinity-esc-core-builder:debian .
+docker build -t slotracingclub/infinity:builder-esc-latest -f docker/Dockerfile .
 docker stack deploy -c docker/stack.yml escbuilder
 docker service logs -f escbuilder_esc-builder
 ```
@@ -68,16 +96,16 @@ environment variables. Builds are deterministic, isolated, and ephemeral.
 
 Artifacts are placed in `/output/<board_path>/` and include:
 - `.elf`, `.bin`, `.hex`, `.map` files
-- Metadata derived from Git branch and commit SHA (planned)
+- Metadata derived from the Git branch, commit SHA, and build mode
 
 Example:
 ```
 artifacts/
 └── boards/
     └── remora/v12/
-        ├── firmware.elf
-        ├── firmware.bin
-        └── firmware.map
+        ├── firmware_remora_v12_standard_tag-latest_<sha>.bin
+        ├── firmware_remora_v12_standard_tag-latest_<sha>.map
+        └── firmware_remora_v12_performance_tag-latest_<sha>.elf
 ```
 
 ---
@@ -88,7 +116,7 @@ For continuous integration, a corresponding **Jenkinsfile** is available in
 the repository root. It automates:
 
 1. Building the Docker image (if missing)
-2. Running parameterized builds
+2. Running parameterized builds (`branch` / `tag` / `sha`)
 3. Archiving firmware artifacts
 4. Optional SFTP deployment via secure credentials
 
@@ -99,6 +127,7 @@ the repository root. It automates:
 - Do **not** expose this container to external networks.
 - Intended for **internal Infinity ESC Core builds** only.
 - Always use branch-specific isolation: one build per branch.
+- All builds reproducible with deterministic compiler flags.
 
 ---
 
