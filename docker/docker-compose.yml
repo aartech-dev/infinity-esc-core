@@ -1,0 +1,45 @@
+version: "3.9"
+
+services:
+  esc-builder:
+    image: infinity-esc-core-builder:debian
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    container_name: infinity-esc-builder
+    restart: "no"
+
+    # Environment variables passed into entrypoint.sh
+    environment:
+      REPO_URL: ${REPO_URL:-https://gitlab.com/slotracing/infinity-racing/infinity-esc/infinity-esc-core.git}
+      BRANCH: ${BRANCH:-v1.1.0-dev}
+      BOARDS: ${BOARDS:-boards/remora/v12}
+      BUILD_TYPE: ${BUILD_TYPE:-Release}
+      CMAKE_GENERATOR: ${CMAKE_GENERATOR:-Ninja}
+      OUTPUT_DIR: /output
+
+    # Output directory is mounted locally for artifacts
+    volumes:
+      - type: bind
+        source: ./artifacts
+        target: /output
+        read_only: false
+
+    # Strict security: no privileged mode, no host networking
+    network_mode: none
+    user: "1000:1000"      # non-root user (match host UID/GID)
+    read_only: true         # filesystem except /output
+    tmpfs:
+      - /tmp:size=64M,noexec,nosuid
+      - /work:size=256M,noexec,nosuid
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+    # Limit CPU and memory usage to prevent abuse
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 1G
