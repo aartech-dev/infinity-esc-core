@@ -9,8 +9,7 @@
 pipeline {
 	agent any
 
-	// Daily schedule example (adjust in job if needed)
-	triggers { cron('H 4 * * *') }
+	triggers { cron('H 4 * * *') } // Daily run
 
 	environment {
 		TZ = 'UTC'
@@ -37,26 +36,31 @@ pipeline {
 		ARTIFACT_DIR = "${env.WORKSPACE}/artifacts"
 
 		// Optional publishing
-		PUBLISH_REPO = "${env.PUBLISH_REPO ?: 'slotracingclub/infinity'}" // set by prepare(), else default
-		PUSH_DOCKER  = "${env.PUSH_DOCKER  ?: 'true'}"	// true -> push builder image
+		PUBLISH_REPO = "${env.PUBLISH_REPO ?: 'slotracingclub/infinity'}"
+		PUSH_DOCKER  = "${env.PUSH_DOCKER  ?: 'true'}"
 
-		DEPLOY_SFTP = 'false'       // true -> SFTP deploy artifacts
-		SFTP_HOST   = ''            // set in job or folder
-		SFTP_PATH   = '/uploads/infinity-esc-core'
+		// Optional SFTP deploy
+		DEPLOY_SFTP = "${env.DEPLOY_SFTP ?: 'false'}"
+		SFTP_HOST   = "${env.SFTP_HOST   ?: ''}"
+		SFTP_PATH   = "${env.SFTP_PATH   ?: '/uploads/infinity-esc-core'}"
+	}
+
+	options {
+		timestamps()
+		ansiColor('xterm')
+		disableConcurrentBuilds()
 	}
 
 	stages {
-		stage('Prepare') {
-			steps { script { prepare() } }
-		}
-
 		stage('Sanity: Docker & workspace') {
 			steps {
 				sh '''#!/bin/bash
-				  set -euo pipefail
-				  docker version >/dev/null
-				  rm -rf "$ARTIFACT_DIR"
-				  mkdir -p "$ARTIFACT_DIR"
+					set -euo pipefail
+					docker version >/dev/null
+					rm -rf "$ARTIFACT_DIR"
+					mkdir -p "$ARTIFACT_DIR"
+					echo "[env] PUBLISH_REPO=$PUBLISH_REPO  PUSH_DOCKER=$PUSH_DOCKER  DEPLOY_SFTP=$DEPLOY_SFTP"
+					echo "[env] REF=$GIT_REF_TYPE:$GIT_REF (glob=$GIT_TAG_GLOB depth=$GIT_DEPTH)"
 				'''
 			}
 		}
@@ -64,9 +68,9 @@ pipeline {
 		stage('Build builder image') {
 			steps {
 				sh '''#!/bin/bash
-				  set -euo pipefail
-				  export DOCKER_BUILDKIT=1
-				  docker build -t "$BUILDER_IMAGE" -f "$DOCKERFILE" .
+					set -euo pipefail
+					export DOCKER_BUILDKIT=1
+					docker build -t "$BUILDER_IMAGE" -f "$DOCKERFILE" .
 				'''
 			}
 		}
@@ -74,31 +78,31 @@ pipeline {
 		stage('Firmware matrix build (clone-mode)') {
 			steps {
 				sh '''#!/bin/bash
-				  set -euo pipefail
-				  export DOCKER_BUILDKIT=1
+					set -euo pipefail
+					export DOCKER_BUILDKIT=1
 
-				  docker run --rm \
-					--network=bridge \
-					--read-only \
-					--tmpfs /tmp:rw,noexec,nosuid,size=64m \
-					--cap-drop ALL \
-					--security-opt no-new-privileges:true \
-					--pids-limit 512 \
-					--memory 2g --cpus 2.0 \
-					-v "$ARTIFACT_DIR:/output" \
-					-e SOURCE_MODE=clone \
-					-e REPO_URL="$REPO_URL" \
-					-e GIT_REF_TYPE="$GIT_REF_TYPE" \
-					-e GIT_REF="$GIT_REF" \
-					-e GIT_TAG_GLOB="$GIT_TAG_GLOB" \
-					-e GIT_DEPTH="$GIT_DEPTH" \
-					-e BOARDS="$BOARDS" \
-					-e BUILD_MODES="$BUILD_MODES" \
-					-e BUILD_TYPE="$BUILD_TYPE" \
-					-e CMAKE_GENERATOR="$CMAKE_GENERATOR" \
-					-e CMAKE_BUILD_PROFILE_VAR="$CMAKE_BUILD_PROFILE_VAR" \
-					-e OUTPUT_DIR="/output" \
-					"$BUILDER_IMAGE"
+					docker run --rm \
+						--network=bridge \
+						--read-only \
+						--tmpfs /tmp:rw,noexec,nosuid,size=64m \
+						--cap-drop ALL \
+						--security-opt no-new-privileges:true \
+						--pids-limit 512 \
+						--memory 2g --cpus 2.0 \
+						-v "$ARTIFACT_DIR:/output" \
+						-e SOURCE_MODE=clone \
+						-e REPO_URL="$REPO_URL" \
+						-e GIT_REF_TYPE="$GIT_REF_TYPE" \
+						-e GIT_REF="$GIT_REF" \
+						-e GIT_TAG_GLOB="$GIT_TAG_GLOB" \
+						-e GIT_DEPTH="$GIT_DEPTH" \
+						-e BOARDS="$BOARDS" \
+						-e BUILD_MODES="$BUILD_MODES" \
+						-e BUILD_TYPE="$BUILD_TYPE" \
+						-e CMAKE_GENERATOR="$CMAKE_GENERATOR" \
+						-e CMAKE_BUILD_PROFILE_VAR="$CMAKE_BUILD_PROFILE_VAR" \
+						-e OUTPUT_DIR="/output" \
+						"$BUILDER_IMAGE"
 				'''
 			}
 		}
@@ -136,10 +140,10 @@ pipeline {
 						test -n "$SFTP_HOST" || { echo "[error] SFTP_HOST not set"; exit 64; }
 						command -v lftp >/dev/null || { echo "[error] lftp not installed on agent"; exit 65; }
 						lftp -u "$SFTP_USER","$SFTP_PASS" sftp://"$SFTP_HOST" -e "
-						set sftp:connect-program 'ssh -o StrictHostKeyChecking=no';
-						mkdir -p $SFTP_PATH;
-						mirror -R $ARTIFACT_DIR $SFTP_PATH;
-						bye
+							set sftp:connect-program 'ssh -o StrictHostKeyChecking=no';
+							mkdir -p $SFTP_PATH;
+							mirror -R $ARTIFACT_DIR $SFTP_PATH;
+							bye
 						"
 					'''
 				}
@@ -148,8 +152,16 @@ pipeline {
 	}
 
 	post {
-		always  { post() }
-		success { success() }
-		failure { failure() }
+		always {
+			sh '''#!/bin/bash
+				set -euo pipefail
+				echo "[post] disk usage:"
+				df -h || true
+				echo "[post] docker images (top 20):"
+				docker images --format '{{.Repository}}:{{.Tag}}  {{.Size}}' | head -n 20 || true
+			'''
+		}
+		success { echo '[post] build SUCCESS' }
+		failure { echo '[post] build FAILURE' }
 	}
 }
