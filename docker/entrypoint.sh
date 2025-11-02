@@ -43,7 +43,7 @@ ensure_pkg() {
   # Install a Debian package only if the associated CLI is missing
   # Usage: ensure_pkg <binary> <pkg-name>
   local bin="$1" pkg="$2"
-  if ! command -v "$bin" >/dev/null 2>&1; then
+  if ! command -v "$bin" >/devnull 2>&1; then
     log "[deps] installing $pkg (for $bin)"
     apt-get update -y >/dev/null
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$pkg" ca-certificates >/dev/null
@@ -213,12 +213,11 @@ else
         git -C /work/src fetch --depth 1 origin "${REF}"
         git -C /work/src checkout -f "${REF}" ;;
     esac
-    # Do not purge yet — we still need git to compute metadata.
+    # Don't purge yet – we still need metadata.
   fi
 fi
 
 # ----- Derive git metadata BEFORE any purge ------------------------------------
-# These are used in filenames and reproducible builds.
 if command -v git >/dev/null 2>&1; then
   SHORT_SHA="$(git -C /work/src rev-parse --short HEAD 2>/dev/null || echo unknown)"
   REF_DESC="$(git -C /work/src describe --tags --always --dirty=+ 2>/dev/null || echo unknown)"
@@ -240,7 +239,6 @@ BRANCH_SANITIZED="$( (git -C /work/src rev-parse --abbrev-ref HEAD 2>/dev/null) 
 export LC_ALL=C TZ=UTC
 export SOURCE_DATE_EPOCH="${GIT_EPOCH}"
 
-# Global compiler/linker reproducibility flags (applied via CMake cache lines)
 REPRO_FLAGS="-ffile-prefix-map=/work/src=. -fmacro-prefix-map=/work/src=. -frandom-seed=${SHORT_SHA} -Wl,--build-id=none"
 
 # ----- Compute parallelism & apply niceness/ionice -----------------------------
