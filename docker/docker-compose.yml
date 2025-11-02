@@ -1,0 +1,39 @@
+version: "3.9"
+services:
+  esc-builder:
+    image: infinity-esc-core-builder:debian
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: infinity-esc-builder
+    restart: "no"
+
+    environment:
+      SOURCE_MODE: "clone"
+      REPO_URL: "https://gitlab.com/slotracing/infinity-racing/infinity-esc/infinity-esc-core.git"
+      GIT_REF_TYPE: "branch"      # branch|tag|sha
+      GIT_REF: "latest"           # 'latest' or a name (e.g. 'v1.1.0-dev' or 'v1.2.0')
+      GIT_TAG_GLOB: "v*"          # for tag mode
+      GIT_DEPTH: "1"
+
+      BOARDS: "auto"
+      BUILD_MODES: "standard,performance"
+      BUILD_TYPE: "Release"
+      CMAKE_GENERATOR: "Ninja"
+      CMAKE_BUILD_PROFILE_VAR: "CORE_BUILD_PROFILE"
+      OUTPUT_DIR: "/output"
+
+    # clone-mode needs network
+    network_mode: "bridge"
+
+    volumes:
+      - type: bind
+        source: ../artifacts
+        target: /output
+        read_only: false
+
+    # harden FS, but allow network
+    read_only: true
+    tmpfs: [ "/tmp:size=64m,noexec,nosuid" ]
+    cap_drop: [ "ALL" ]
+    security_opt: [ "no-new-privileges:true" ]
