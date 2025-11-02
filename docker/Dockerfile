@@ -25,7 +25,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
         ninja-build \
         pkg-config \
         gcc-arm-none-eabi \
-    	util-linux \
+        util-linux \
         binutils-arm-none-eabi && \
     # Clean apt artifacts but keep mount points
     apt-get clean && \
@@ -41,9 +41,9 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 
 # Optional: enable ccache via --build-arg WITH_CCACHE=1 (kept small by default)
 ARG WITH_CCACHE=0
-RUN if [[ "$WITH_CCACHE" == "1" ]]; then \
-      --mount=type=cache,target=/var/cache/apt,sharing=locked \
-      --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    if [[ "$WITH_CCACHE" == "1" ]]; then \
       apt-get update -y && \
       apt-get install -y --no-install-recommends ccache && \
       apt-get clean && rm -rf /var/lib/apt/lists/* ; \
@@ -69,7 +69,6 @@ ENV REPO_URL="https://gitlab.com/slotracing/infinity-racing/infinity-esc/infinit
     CMAKE_GENERATOR="Ninja" \
     CMAKE_BUILD_PROFILE_VAR="CORE_BUILD_PROFILE" \
     OUTPUT_DIR="/output" \
-    # Nice/ionice defaults; entrypoint will honor these
     NICE_LEVEL="0" \
     IONICE_CLASS="2" \
     IONICE_PRIORITY="0"
@@ -80,7 +79,6 @@ COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/preflight.sh /usr/local/bin/entrypoint.sh
 
 # Ensure line-endings are LF (helpful if built on Windows)
-# (No-op if already LF)
 RUN sed -i 's/\r$//' /usr/local/bin/preflight.sh /usr/local/bin/entrypoint.sh
 
 ENTRYPOINT ["entrypoint.sh"]
