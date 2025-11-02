@@ -1,46 +1,33 @@
-# Docker Swarm stack for secure continuous builds
 version: "3.9"
-
 services:
   esc-builder:
     image: infinity-esc-core-builder:debian
-    deploy:
-      replicas: 1
-      restart_policy:
-        condition: none
-      update_config:
-        parallelism: 1
-        order: stop-first
-      rollback_config:
-        order: stop-first
-      resources:
-        limits:
-          cpus: "2.0"
-          memory: 1G
-
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
     environment:
-      REPO_URL: ${REPO_URL:-https://gitlab.com/slotracing/infinity-racing/infinity-esc/infinity-esc-core.git}
-      BRANCH: ${BRANCH:-v1.1.0-dev}
-      BOARDS: ${BOARDS:-boards/remora/v12}
-      BUILD_TYPE: ${BUILD_TYPE:-Release}
-      OUTPUT_DIR: /output
-
+      SOURCE_MODE: "clone"
+      REPO_URL: "https://gitlab.com/slotracing/infinity-racing/infinity-esc/infinity-esc-core.git"
+      GIT_REF_TYPE: "branch"      # or "tag"
+      GIT_REF: "latest"           # 'latest' => default branch; in tag mode use the latest semver tag
+      GIT_TAG_GLOB: "v*"
+      BOARDS: "auto"
+      BUILD_MODES: "standard,performance"
+      OUTPUT_DIR: "/output"
     volumes:
-      - esc_artifacts:/output
-    tmpfs:
-      - /tmp:size=64M,noexec,nosuid
-      - /work:size=256M,noexec,nosuid
+      - type: bind
+        source: ../artifacts
+        target: /output
+        read_only: false
+    networks:
+      - default
+    deploy:
+      restart_policy: { condition: none }
+      labels:
+        - "swarm.cronjob.enable=true"
+        - "swarm.cronjob.schedule=30 4 * * *"
+        - "swarm.cronjob.skip-running=true"  # no need to run multiple jobs at once
 
-    user: "1000:1000"
-    read_only: true
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    network_mode: none
-
-volumes:
-  esc_artifacts:
-    driver_opts:
-      type: tmpfs
-      device: tmpfs
+networks:
+  default:
+    driver: overlay
