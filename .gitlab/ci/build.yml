@@ -1,0 +1,45 @@
+# ================================================================
+# Stage: BUILD — Compiles Infinity-ESC Core
+# ================================================================
+
+default:
+  image: gcc:13
+
+.build_env: &build_env
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y cmake make g++ git doxygen graphviz
+  cache:
+    key: "${CI_PROJECT_PATH_SLUG}-${CI_COMMIT_REF_SLUG}"
+    paths:
+      - build/
+
+variables:
+  BUILD_DIR: build
+  CMAKE_BUILD_TYPE: Debug
+  GIT_STRATEGY: fetch
+  CMAKE_GENERATOR: "Unix Makefiles"
+  MCU_TOOLCHAIN_FILE: "toolchains/arm-gcc-at32f421.cmake"
+
+build:
+  stage: build
+  extends: .build_env
+  script:
+    - |
+      # Clean cache if project source path changed
+      if [ -f "$BUILD_DIR/CMakeCache.txt" ]; then
+        SRC_DIR=$(awk -F= '/^CMAKE_HOME_DIRECTORY:INTERNAL=/{print $2}' "$BUILD_DIR/CMakeCache.txt" || true)
+        if [ -n "$SRC_DIR" ] && [ "$SRC_DIR" != "$CI_PROJECT_DIR" ]; then
+          echo "Source directory changed ($SRC_DIR -> $CI_PROJECT_DIR); cleaning $BUILD_DIR"
+          rm -rf "$BUILD_DIR"
+        fi
+      fi
+    - cmake -B "$BUILD_DIR" -S . -G "${CMAKE_GENERATOR}" -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE}"
+    - cmake --build "$BUILD_DIR" --config "$CMAKE_BUILD_TYPE"
+  artifacts:
+    paths:
+      - "$BUILD_DIR"
+    expire_in: 1 week
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH == "dev"'
