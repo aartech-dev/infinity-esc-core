@@ -170,7 +170,6 @@ set_source_files_properties(
 # ==========================================================
 # Linking
 # ==========================================================
-# --- Linking ---
 target_link_libraries(infinity_esc_core PUBLIC m)
 
 # Link libatomic only for native (host) GNU builds; skip for bare-metal/cross
