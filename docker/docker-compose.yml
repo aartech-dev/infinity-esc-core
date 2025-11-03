@@ -1,4 +1,5 @@
 version: "3.9"
+
 services:
   esc-builder:
     image: infinity-esc-core-builder:debian
@@ -9,13 +10,17 @@ services:
     restart: "no"
 
     environment:
-      SOURCE_MODE: "clone"
+      # Use local copy mode: copy a host project (bind-mounted read-only) into /work/src
+      SOURCE_MODE: "local"              # local | clone
+
+      # Clone-mode knobs (kept for parity; ignored in local mode)
       REPO_URL: "https://gitlab.com/slotracing/infinity-racing/infinity-esc/infinity-esc-core.git"
-      GIT_REF_TYPE: "branch"      # branch|tag|sha
-      GIT_REF: "latest"           # 'latest' or a name (e.g. 'v1.1.0-dev' or 'v1.2.0')
-      GIT_TAG_GLOB: "v*"          # for tag mode
+      GIT_REF_TYPE: "branch"            # branch|tag|sha
+      GIT_REF: "latest"                 # 'latest' or a name (e.g. 'v1.1.0-dev' or 'v1.2.0')
+      GIT_TAG_GLOB: "v*"
       GIT_DEPTH: "1"
 
+      # Build configuration
       BOARDS: "auto"
       BUILD_MODES: "standard,performance"
       BUILD_TYPE: "Release"
@@ -23,17 +28,26 @@ services:
       CMAKE_BUILD_PROFILE_VAR: "CORE_BUILD_PROFILE"
       OUTPUT_DIR: "/output"
 
-    # clone-mode needs network
+    # Network only required in clone/archive mode; harmless otherwise
     network_mode: "bridge"
 
     volumes:
+      # 1) Read-only bind of your local project root → /mnt/local inside container
+      - type: bind
+        source: ..
+        target: /mnt/local
+        read_only: true
+
+      # 2) Writable artifacts out to host
       - type: bind
         source: ../artifacts
         target: /output
         read_only: false
 
-    # harden FS, but allow network
+    # Read-only root FS, but writable tmpfs for /work and /tmp
     read_only: true
-    tmpfs: [ "/tmp:size=64m,noexec,nosuid" ]
+    tmpfs:
+      - /work:size=1024m,noexec,nosuid,nodev
+      - /tmp:size=64m,noexec,nosuid,nodev
     cap_drop: [ "ALL" ]
     security_opt: [ "no-new-privileges:true" ]

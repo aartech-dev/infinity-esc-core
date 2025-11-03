@@ -1,37 +1,38 @@
 #!/usr/bin/env bash
-# entrypoint.sh — Infinity ESC Core builder (clone or mount), hardened, reproducible
+# entrypoint.sh — Infinity ESC Core builder (clone | local copy | mount), hardened, reproducible
 # All comments are in English.
 
 set -euo pipefail
-
-# ----- Strict defaults & traps --------------------------------------------------
 umask 022
 trap 'echo "[entrypoint] failed at line $LINENO"; exit 99' ERR
 
-# ----- Basic env (may be overridden by docker env) ------------------------------
-: "${SOURCE_MODE:=clone}"               # clone | mount
+# ----- Strict defaults ----------------------------------------------------------
+: "${SOURCE_MODE:=clone}"  # clone | local | mount  (local = copy /mnt/local -> /work/src)
 : "${REPO_URL:=https://gitlab.com/slotracing/infinity-racing/infinity-esc/infinity-esc-core.git}"
 : "${OUTPUT_DIR:=/output}"
 : "${BUILD_TYPE:=Release}"
 : "${CMAKE_GENERATOR:=Ninja}"
 : "${CMAKE_BUILD_PROFILE_VAR:=CORE_BUILD_PROFILE}"
-: "${TARGETS:=all}"                     # CMake target list (space/comma separated), default 'all'
-: "${BOARDS:=auto}"                     # "auto" or CSV like "boards/remora/v10,boards/remora/v12"
+: "${TARGETS:=all}"
+: "${BOARDS:=auto}"
 : "${BUILD_MODES:=standard,performance}"
 
-# Git ref resolution env
-: "${GIT_FETCH_MODE:=archive}"          # archive | git
-: "${GIT_REF_TYPE:=branch}"             # branch | tag | sha
-: "${GIT_REF:=latest}"                  # 'latest' or a concrete name (e.g. v1.1.0-dev, v1.2.0, <sha>)
-: "${GIT_TAG_GLOB:=v*}"                 # used when GIT_REF_TYPE=tag
-: "${GIT_DEPTH:=1}"                     # shallow clone depth
+# Git ref resolution defaults
+: "${GIT_FETCH_MODE:=archive}"   # archive | git
+: "${GIT_REF_TYPE:=branch}"      # branch | tag | sha
+: "${GIT_REF:=latest}"
+: "${GIT_TAG_GLOB:=v*}"
+: "${GIT_DEPTH:=1}"
 
-# Speed & reproducibility knobs
-: "${NICE_LEVEL:=0}"                    # 0..19 (lower is higher priority)
-: "${IONICE_CLASS:=2}"                  # 2 = best-effort, 3 = idle
-: "${IONICE_PRIORITY:=0}"               # 0..7 (only for class 2)
+# Scheduling / niceness
+: "${NICE_LEVEL:=0}"
+: "${IONICE_CLASS:=2}"
+: "${IONICE_PRIORITY:=0}"
 
-# ----- Optional preflight (if present in image) --------------------------------
+# Optional: override to use local FS instead of fetching sources (alias for SOURCE_MODE=mount)
+: "${USE_LOCAL_FILESYSTEM:=0}"
+
+# ----- Optional preflight -------------------------------------------------------
 if command -v preflight.sh >/dev/null 2>&1; then
   preflight.sh
 fi
@@ -40,10 +41,11 @@ fi
 log() { printf '%s\n' "$*" >&2; }
 
 ensure_pkg() {
-  # Install a Debian package only if the associated CLI is missing
-  # Usage: ensure_pkg <binary> <pkg-name>
+  # Install a Debian package only if the associated CLI is missing.
+  # NOTE: This requires writable root FS; in hardened read-only runs this should not be needed
+  # because the image already contains required tools.
   local bin="$1" pkg="$2"
-  if ! command -v "$bin" >/devnull 2>&1; then
+  if ! command -v "$bin" >/dev/null 2>&1; then
     log "[deps] installing $pkg (for $bin)"
     apt-get update -y >/dev/null
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$pkg" ca-certificates >/dev/null
@@ -51,7 +53,6 @@ ensure_pkg() {
   fi
 }
 
-# --- On-demand curl/git install/purge (keeps container runtime layer clean) ----
 ensure_curl() { ensure_pkg curl curl; }
 purge_curl() {
   if dpkg -s curl >/dev/null 2>&1; then
@@ -72,18 +73,18 @@ purge_git() {
   fi
 }
 
+ensure_rsync() { ensure_pkg rsync rsync; }
+
 sanitize_name() {
-  # Replace unsafe characters for filenames
-  # Place '-' at the end so tr does not treat it as a range operator.
+  # Replace unsafe characters for filenames (keep common safe set).
   echo "$1" | tr -c 'A-Za-z0-9._+:-' '_'
 }
 
 detect_jobs() {
-  # Determine parallel job count based on CPU quota (cgroups) or nproc
+  # Determine parallel job count based on CPU quota (cgroups) or nproc.
   local nproc_jobs
   nproc_jobs="$(nproc 2>/dev/null || echo 1)"
 
-  # Try cgroup v2 cpu.max first
   if [[ -f /sys/fs/cgroup/cpu.max ]]; then
     local quota period
     quota="$(cut -d' ' -f1 /sys/fs/cgroup/cpu.max)"
@@ -96,7 +97,6 @@ detect_jobs() {
     fi
   fi
 
-  # Fallback to cgroup v1 cpu.cfs_* if present
   if [[ -f /sys/fs/cgroup/cpu/cpu.cfs_quota_us ]] && [[ -f /sys/fs/cgroup/cpu/cpu.cfs_period_us ]]; then
     local quota period
     quota="$(cat /sys/fs/cgroup/cpu/cpu.cfs_quota_us)"
@@ -113,7 +113,7 @@ detect_jobs() {
 }
 
 resolve_git_ref() {
-  # Resolve which remote ref to use based on GIT_REF_TYPE/GIT_REF/GIT_TAG_GLOB
+  # Resolve remote ref based on GIT_REF_TYPE/GIT_REF/GIT_TAG_GLOB.
   local url="$1"
   case "${GIT_REF_TYPE}" in
     branch)
@@ -164,7 +164,7 @@ copy_artifacts() {
   shopt -u nullglob globstar
 }
 
-# ----- Ensure essential CLIs for chosen fetch mode ------------------------------
+# ----- Fetch prerequisites depending on mode -----------------------------------
 case "${GIT_FETCH_MODE}" in
   archive) ensure_curl ;;
   git)     ensure_git  ;;
@@ -173,21 +173,40 @@ esac
 # 'git' is also needed by resolve_git_ref()
 ensure_git
 
-# ----- Source prepare (clone or mount) -----------------------------------------
+# ----- Local filesystem override ------------------------------------------------
+if [[ "${USE_LOCAL_FILESYSTEM}" == "1" ]]; then
+  log "[entrypoint] Using local filesystem override (USE_LOCAL_FILESYSTEM=1)"
+  SOURCE_MODE="mount"
+fi
+
+# ----- Prepare work directories -------------------------------------------------
+mkdir -p /work/src /work/build "${OUTPUT_DIR}"
+
+# ----- Source preparation (clone | local copy | mount) --------------------------
 if [[ "${SOURCE_MODE}" == "mount" ]]; then
+  # Expect caller to bind-mount the project directly at /work/src (writable tmpfs/volume)
   [[ -d /work/src ]] || { log "[entrypoint] missing mounted /work/src"; exit 97; }
   log "[entrypoint] using mounted /work/src"
+
+elif [[ "${SOURCE_MODE}" == "local" ]]; then
+  # Copy host sources from read-only /mnt/local into writable /work/src
+  [[ -d /mnt/local ]] || { log "[entrypoint] SOURCE_MODE=local but /mnt/local is missing"; exit 96; }
+  ensure_rsync
+  rm -rf /work/src/* >/dev/null 2>&1 || true
+  log "[entrypoint] copying /mnt/local -> /work/src (rsync)"
+  rsync -a --delete --exclude='.git/' --exclude='out/' --exclude='build/' /mnt/local/ /work/src/
+
 else
+  # clone (archive or git)
   rm -rf /work/src && mkdir -p /work/src
   REF="$(resolve_git_ref "${REPO_URL}")"
   [[ -z "${REF}" ]] && { log "[entrypoint] failed to resolve ref"; exit 98; }
 
   FETCHED_WITH="archive"
   if [[ "${GIT_FETCH_MODE}" == "archive" ]]; then
-    # Try provider archive first (no git required)
-    base="${REPO_URL%.git}"
-    repo_name="$(basename "$base")"
-    archive_url="${base}/-/archive/${REF}/${repo_name}-${REF}.tar.gz"
+    local_base="${REPO_URL%.git}"
+    repo_name="$(basename "$local_base")"
+    archive_url="${local_base}/-/archive/${REF}/${repo_name}-${REF}.tar.gz"
     log "[entrypoint] fetching archive: $archive_url"
     tmp="/tmp/src.tar.gz"
     if curl -fSL "$archive_url" -o "$tmp"; then
@@ -204,16 +223,16 @@ else
   fi
 
   if [[ "$FETCHED_WITH" == "git" ]]; then
-    ensure_git
     case "${GIT_REF_TYPE}" in
       branch|tag)
-        git clone --depth "${GIT_DEPTH:-1}" --branch "${REF}" "${REPO_URL}" /work/src ;;
+        git clone --depth "${GIT_DEPTH:-1}" --branch "${REF}" "${REPO_URL}" /work/src
+        ;;
       sha)
         git clone --depth "${GIT_DEPTH:-1}" "${REPO_URL}" /work/src
         git -C /work/src fetch --depth 1 origin "${REF}"
-        git -C /work/src checkout -f "${REF}" ;;
+        git -C /work/src checkout -f "${REF}"
+        ;;
     esac
-    # Don't purge yet – we still need metadata.
   fi
 fi
 
@@ -228,8 +247,8 @@ else
   GIT_EPOCH="0"
 fi
 
-# Now we can safely purge git if it was only installed for fetching.
-if [[ "${SOURCE_MODE}" != "mount" && "${FETCHED_WITH:-}" == "git" ]]; then
+# If git was only needed for fetching, drop it now to keep runtime clean.
+if [[ "${SOURCE_MODE}" == "clone" && "${FETCHED_WITH:-}" == "git" ]]; then
   purge_git
 fi
 
@@ -238,10 +257,9 @@ BRANCH_SANITIZED="$( (git -C /work/src rev-parse --abbrev-ref HEAD 2>/dev/null) 
 # ----- Reproducible build environment ------------------------------------------
 export LC_ALL=C TZ=UTC
 export SOURCE_DATE_EPOCH="${GIT_EPOCH}"
-
 REPRO_FLAGS="-ffile-prefix-map=/work/src=. -fmacro-prefix-map=/work/src=. -frandom-seed=${SHORT_SHA} -Wl,--build-id=none"
 
-# ----- Compute parallelism & apply niceness/ionice -----------------------------
+# ----- Parallelism & niceness ---------------------------------------------------
 BUILD_JOBS="$(detect_jobs)"
 export CMAKE_BUILD_PARALLEL_LEVEL="${BUILD_JOBS}"
 export MAKEFLAGS="-j${BUILD_JOBS}"
@@ -260,6 +278,7 @@ log "[entrypoint] generator=${CMAKE_GENERATOR} type=${BUILD_TYPE} modes=${BUILD_
 IFS=',' read -r -a MODES_ARR  <<< "${BUILD_MODES}"
 if [[ "${BOARDS}" == "auto" ]]; then
   if [[ -d /work/src/boards ]]; then
+    # Default: Remora tree; extend here for other families when needed.
     mapfile -t BOARDS_ARR < <(cd /work/src/boards && find remora -maxdepth 2 -type d -name "v*" -printf "boards/%p\n" | sort)
   else
     log "[entrypoint] boards tree not found; empty matrix"
@@ -269,7 +288,7 @@ else
   IFS=',' read -r -a BOARDS_ARR <<< "${BOARDS}"
 fi
 
-# Prepare output root and ensure it is writable
+# ----- Ensure output is writable ------------------------------------------------
 mkdir -p "${OUTPUT_DIR}"
 if ! touch "${OUTPUT_DIR}/.wtest" 2>/dev/null; then
   log "[entrypoint] OUTPUT_DIR not writable: ${OUTPUT_DIR}"
@@ -282,9 +301,9 @@ TARGETS="$(echo "${TARGETS}" | tr ',' ' ')"
 
 # ----- Build loop ---------------------------------------------------------------
 for BOARD in "${BOARDS_ARR[@]:-}"; do
-  BOARD_TOKEN="$(basename "${BOARD}")"                          # e.g. v12
+  BOARD_TOKEN="$(basename "${BOARD}")"                          # e.g. v10
   BOARD_FAMILY="$(basename "$(dirname "${BOARD}")")"            # e.g. remora
-  BOARD_LAST="${BOARD_FAMILY}_${BOARD_TOKEN}"                   # e.g. remora_v12
+  BOARD_LAST="${BOARD_FAMILY}_${BOARD_TOKEN}"                   # e.g. remora_v10
 
   for MODE in "${MODES_ARR[@]}"; do
     log "[build] board=${BOARD_LAST} mode=${MODE} ref=${GIT_REF_TYPE}:${GIT_REF} sha=${SHORT_SHA}"
@@ -292,12 +311,15 @@ for BOARD in "${BOARDS_ARR[@]:-}"; do
     BUILD_DIR="/work/build/${BOARD_LAST}/${MODE}"
     mkdir -p "${BUILD_DIR}"
 
-    # Configure
+    # Configure (disable host tests/examples for cross toolchain to avoid newlib/syscall link errors)
     "${NICE_PREFIX[@]}" "${IONICE_PREFIX[@]}" \
     cmake -S /work/src -B "${BUILD_DIR}" -G "${CMAKE_GENERATOR}" \
       -DCMAKE_BUILD_TYPE="${BUILD_TYPE}" \
       "-D${CMAKE_BUILD_PROFILE_VAR}=${MODE}" \
       "-DESC_BOARD=${BOARD_TOKEN}" \
+      "-DINFINITY_BUILD_MCU=ON" \
+      "-DINFINITY_ENABLE_TESTS=OFF" \
+      "-DINFINITY_BUILD_EXAMPLES=OFF" \
       "-DCMAKE_C_FLAGS_RELEASE=${REPRO_FLAGS}" \
       "-DCMAKE_CXX_FLAGS_RELEASE=${REPRO_FLAGS}" \
       -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY

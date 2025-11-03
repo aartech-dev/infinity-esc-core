@@ -24,10 +24,13 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
         cmake \
         ninja-build \
         pkg-config \
-        gcc-arm-none-eabi \
         util-linux \
-        binutils-arm-none-eabi && \
-    # Clean apt artifacts but keep mount points
+        gcc-arm-none-eabi \
+        binutils-arm-none-eabi \
+        libnewlib-arm-none-eabi \
+        libstdc++-arm-none-eabi-newlib \
+        python3 \
+        rsync && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/* && \
     # Drop docs/manpages/infos (files only) to shrink layer
@@ -55,7 +58,34 @@ WORKDIR /work
 # Pre-create an external output mount; artifacts will be written here
 VOLUME ["/output"]
 
-# Defaults used by entrypoint (can be overridden at runtime)
+# Write a minimal CMake toolchain file for ARM bare-metal
+# This forces CMake to use the cross-compiler and treat the target as "Generic".
+RUN install -d /usr/local/share/cmake/toolchains && cat > /usr/local/share/cmake/toolchains/arm-none-eabi-gcc.cmake <<'EOF'
+# CMake toolchain for ARM bare-metal using GCC
+set(CMAKE_SYSTEM_NAME Generic)
+set(CMAKE_SYSTEM_PROCESSOR arm)
+
+# Compiler paths
+set(CMAKE_C_COMPILER   arm-none-eabi-gcc)
+set(CMAKE_CXX_COMPILER arm-none-eabi-g++)
+set(CMAKE_ASM_COMPILER arm-none-eabi-gcc)
+set(CMAKE_AR           arm-none-eabi-ar)
+set(CMAKE_RANLIB       arm-none-eabi-ranlib)
+set(CMAKE_OBJCOPY      arm-none-eabi-objcopy)
+set(CMAKE_OBJDUMP      arm-none-eabi-objdump)
+set(CMAKE_SIZE         arm-none-eabi-size)
+
+# We don't have a real OS or default sysroot; use newlib and project-supplied headers.
+set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+
+# Avoid searching host paths
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
+EOF
+
+# Defaults used by preflight/entrypoint (can be overridden at runtime)
 ENV REPO_URL="https://gitlab.com/slotracing/infinity-racing/infinity-esc/infinity-esc-core.git" \
     SOURCE_MODE="clone" \
     GIT_FETCH_MODE="archive" \
@@ -71,7 +101,8 @@ ENV REPO_URL="https://gitlab.com/slotracing/infinity-racing/infinity-esc/infinit
     OUTPUT_DIR="/output" \
     NICE_LEVEL="0" \
     IONICE_CLASS="2" \
-    IONICE_PRIORITY="0"
+    IONICE_PRIORITY="0" \
+    CMAKE_TOOLCHAIN_FILE="/usr/local/share/cmake/toolchains/arm-none-eabi-gcc.cmake"
 
 # Add scripts from repo
 COPY docker/preflight.sh  /usr/local/bin/preflight.sh
