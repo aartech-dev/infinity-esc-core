@@ -77,4 +77,4 @@ void init();
 /** Test hook: set true when init() is called (host/CI). */
 inline bool g_init_called = false;
 
-} // namespace infinity::esc::hal
+} // namespace infinity_esc::hal

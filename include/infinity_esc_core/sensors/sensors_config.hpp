@@ -6,7 +6,7 @@
 
 #include <cstdint>
 
-namespace infinity::esc::sensors {
+namespace infinity_esc::sensors {
 
   struct SensorsConfig {
     // Enable/disable optional sensors at build- or run-time.
@@ -21,4 +21,4 @@ namespace infinity::esc::sensors {
     uint16_t rpm_sample_rate_hz{0};
   };
 
-} // namespace infinity::esc::sensors
+} // namespace infinity_esc::sensors

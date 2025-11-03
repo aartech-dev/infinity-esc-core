@@ -32,4 +32,4 @@ namespace infinity_esc_core::hal {
   void set_adc(drv::AdcDriver* a);
   void set_pwm(drv::PwmDriver* p);
 
-} // namespace infinity::esc::hal
+} // namespace infinity_esc::hal

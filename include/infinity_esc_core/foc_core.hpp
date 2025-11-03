@@ -44,4 +44,4 @@ namespace infinity_esc_core {
     static Vec2  _integrator;
   };
 
-}  // namespace infinity::esc
+}  // namespace infinity_esc

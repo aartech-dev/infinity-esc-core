@@ -21,7 +21,7 @@
   #define INFINITY_ESC_HAS_REMORA_CS_DEFAULTS 0
 #endif
 
-namespace infinity::esc::board {
+namespace infinity_esc::board {
 
 /** @brief Board identification metadata. */
 struct BoardInfo {
@@ -76,4 +76,4 @@ inline auto current_sense_defaults() {
 }
 #endif
 
-} // namespace infinity::esc::board
+} // namespace infinity_esc::board

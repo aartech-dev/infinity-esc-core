@@ -4,7 +4,7 @@
  * @brief Board temperature sensor abstraction.
  */
 
-namespace infinity::esc::sensors {
+namespace infinity_esc::sensors {
 
   /**
    * @interface IBoardTemperature
@@ -31,4 +31,4 @@ namespace infinity::esc::sensors {
     bool read(float& t_c) override { t_c = 30.0f; return false; }
   };
 
-} // namespace infinity::esc::sensors
+} // namespace infinity_esc::sensors

@@ -45,4 +45,4 @@ namespace infinity_esc_core {
   /** Return reference to default configuration instance. */
   const ESCConfig& DefaultConfig();
 
-}  // namespace infinity::esc
+}  // namespace infinity_esc

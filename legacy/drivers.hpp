@@ -57,6 +57,6 @@ namespace infinity_esc_core::drv {
     virtual void setEnabled(bool enabled) = 0;
   };
 
-} // namespace infinity::esc::drv
+} // namespace infinity_esc::drv
 
 #error "legacy/drivers.hpp is deprecated. Use <infinity_esc_core/drivers.hpp> instead."

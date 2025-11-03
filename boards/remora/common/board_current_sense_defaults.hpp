@@ -9,7 +9,7 @@
 
 #include <infinity_esc_core/current_sense.hpp>
 
-namespace infinity::esc::board::remora {
+namespace infinity_esc::board::remora {
 
   /**
    * @brief Default current-sense calibration for Remora boards.
@@ -28,4 +28,4 @@ namespace infinity::esc::board::remora {
     return cfg;
   }
 
-} // namespace infinity::esc::board::remora
+} // namespace infinity_esc::board::remora

@@ -92,4 +92,4 @@ inline Vec2 inv_park(const Vec2& dq, float theta) {
     return {alpha, beta};
 }
 
-} // namespace infinity::esc
+} // namespace infinity_esc

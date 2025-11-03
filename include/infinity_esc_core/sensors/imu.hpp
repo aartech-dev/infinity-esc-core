@@ -6,7 +6,7 @@
 
 #include <cstdint>
 
-namespace infinity::esc::sensors {
+namespace infinity_esc::sensors {
 
   /**
    * @interface IImu
@@ -51,4 +51,4 @@ namespace infinity::esc::sensors {
     }
   };
 
-} // namespace infinity::esc::sensors
+} // namespace infinity_esc::sensors

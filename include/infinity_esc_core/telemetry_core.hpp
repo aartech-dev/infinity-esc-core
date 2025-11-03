@@ -100,4 +100,4 @@ private:
   drv::UartDriver* _uart{nullptr};
 };
 
-} // namespace infinity::esc
+} // namespace infinity_esc

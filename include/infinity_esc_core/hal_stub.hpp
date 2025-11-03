@@ -1,6 +1,6 @@
 #pragma once
 
-namespace infinity::esc::hw {
+namespace infinity_esc::hw {
 
   class HalStub {
   public:
@@ -8,4 +8,4 @@ namespace infinity::esc::hw {
     static void initialize();
   };
 
-} // namespace infinity::esc::hw
+} // namespace infinity_esc::hw

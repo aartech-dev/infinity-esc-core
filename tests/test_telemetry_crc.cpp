@@ -13,7 +13,7 @@ namespace infinity_esc_core::drv {
     void tx(uint8_t b) { last ^= b; }   // shadowing (not override)
     bool rx(uint8_t&) { return false; } // unused here
   };
-} // namespace infinity::esc::drv
+} // namespace infinity_esc::drv
 
 int main() {
   using namespace infinity_esc_core;

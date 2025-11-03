@@ -10,7 +10,7 @@
 
 #include <cstdint>
 
-namespace infinity::esc::mcu::at32f421 {
+namespace infinity_esc::mcu::at32f421 {
 
     /**
      * @brief Lightweight MCU init used by board facade.
@@ -25,7 +25,7 @@ namespace infinity::esc::mcu::at32f421 {
     /** Optional: expose a readable MCU family string. */
     inline const char* family_name() { return "AT32F421"; }
 
-} // namespace infinity::esc::mcu::at32f421
+} // namespace infinity_esc::mcu::at32f421
 
 /* Marker macro for board_common.hpp to know init_mcu() exists. */
 #define INFINITY_ESC_HAS_AT32F421_INIT 1

@@ -6,7 +6,7 @@
 
 #include "board_common.hpp"
 
-namespace infinity::esc::board::stm32g4 {
+namespace infinity_esc::board::stm32g4 {
 
   struct PinConfig {
     // PWM outputs (TIM1)
@@ -35,4 +35,4 @@ namespace infinity::esc::board::stm32g4 {
     static constexpr float OVER_CURRENT = 55.0f;
   };
 
-} // namespace infinity::esc::board::stm32g4
+} // namespace infinity_esc::board::stm32g4

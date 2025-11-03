@@ -6,7 +6,7 @@
 
 #include <cstdint>
 
-namespace infinity::esc::sensors {
+namespace infinity_esc::sensors {
 
   /**
    * @class SensorBase
@@ -26,4 +26,4 @@ namespace infinity::esc::sensors {
     virtual bool valid() const { return true; }
   };
 
-}  // namespace infinity::esc::sensors
+}  // namespace infinity_esc::sensors

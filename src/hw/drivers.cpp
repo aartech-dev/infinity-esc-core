@@ -14,4 +14,4 @@ namespace infinity_esc_core::drv {
     return false;
   }
 
-} // namespace infinity::esc::drv
+} // namespace infinity_esc::drv

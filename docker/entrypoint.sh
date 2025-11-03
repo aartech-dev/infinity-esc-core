@@ -164,20 +164,21 @@ copy_artifacts() {
   shopt -u nullglob globstar
 }
 
-# ----- Fetch prerequisites depending on mode -----------------------------------
-case "${GIT_FETCH_MODE}" in
-  archive) ensure_curl ;;
-  git)     ensure_git  ;;
-  *)       ensure_curl ;;
-esac
-# 'git' is also needed by resolve_git_ref()
-ensure_git
-
 # ----- Local filesystem override ------------------------------------------------
 if [[ "${USE_LOCAL_FILESYSTEM}" == "1" ]]; then
   log "[entrypoint] Using local filesystem override (USE_LOCAL_FILESYSTEM=1)"
   SOURCE_MODE="mount"
+else
+  # Only fetch dependencies if we are actually fetching from network
+  case "${GIT_FETCH_MODE}" in
+    archive) ensure_curl ;;
+    git)     ensure_git  ;;
+    *)       ensure_curl ;;
+  esac
+  # 'git' is also needed by resolve_git_ref()
+  ensure_git
 fi
+
 
 # ----- Prepare work directories -------------------------------------------------
 mkdir -p /work/src /work/build "${OUTPUT_DIR}"

@@ -69,4 +69,4 @@ namespace infinity_esc_core::hal {
     g_init_called = true;
   }
 
-} // namespace infinity::esc::hal
+} // namespace infinity_esc::hal

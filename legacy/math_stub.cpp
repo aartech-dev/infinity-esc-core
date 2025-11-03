@@ -8,4 +8,4 @@ float MathStub::clamp(float value, float min, float max) {
     return value;
 }
 
-} // namespace infinity::esc
+} // namespace infinity_esc

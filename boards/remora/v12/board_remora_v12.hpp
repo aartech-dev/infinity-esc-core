@@ -20,7 +20,7 @@
   #define INFINITY_ESC_HAS_REMORA_CS_DEFAULTS 0
 #endif
 
-namespace infinity::esc::board {
+namespace infinity_esc::board {
 
 struct BoardInfo {
   const char* name        = "Remora v1.2";
@@ -74,4 +74,4 @@ inline auto current_sense_defaults() {
 }
 #endif
 
-} // namespace infinity::esc::board
+} // namespace infinity_esc::board

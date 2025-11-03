@@ -33,4 +33,4 @@ namespace infinity_esc_core {
     uint8_t crc;
   };
 
-}  // namespace infinity::esc
+}  // namespace infinity_esc

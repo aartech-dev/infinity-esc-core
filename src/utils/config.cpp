@@ -9,4 +9,4 @@ namespace infinity_esc_core {
     return default_cfg;
   }
 
-} // namespace infinity::esc
+} // namespace infinity_esc

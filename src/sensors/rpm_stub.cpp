@@ -1,6 +1,6 @@
 #include "infinity_esc_core/sensors/sensor_base.hpp"
 
-namespace infinity::esc::sensors {
+namespace infinity_esc::sensors {
 
   class RpmSensorStub : public SensorBase {
   public:
@@ -13,4 +13,4 @@ namespace infinity::esc::sensors {
 
   RpmSensorStub g_rpm_sensor;
 
-}  // namespace infinity::esc::sensors
+}  // namespace infinity_esc::sensors

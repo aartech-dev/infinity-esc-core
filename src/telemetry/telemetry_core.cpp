@@ -131,4 +131,4 @@ void TelemetryCore::sendResponse(TelemetryCommandID id, const void* data, std::u
     _uart->tx(resp.crc);
 }
 
-} // namespace infinity::esc
+} // namespace infinity_esc

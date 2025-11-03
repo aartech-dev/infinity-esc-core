@@ -38,4 +38,4 @@ namespace infinity_esc_core {
     LowPass1 _omega_filter{0.0f, 0.05f}; ///< low-pass filter for speed
   };
 
-} // namespace infinity::esc
+} // namespace infinity_esc

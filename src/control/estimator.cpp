@@ -26,4 +26,4 @@ namespace infinity_esc_core {
     (void)v_dq; // reserved for future back-EMF computation
   }
 
-} // namespace infinity::esc
+} // namespace infinity_esc

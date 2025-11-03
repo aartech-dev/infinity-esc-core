@@ -4,7 +4,7 @@
  * @brief RPM / speed sensor abstraction (e.g., hall, optical, estimator).
  */
 
-namespace infinity::esc::sensors {
+namespace infinity_esc::sensors {
 
   /**
    * @interface IRpmSensor
@@ -35,4 +35,4 @@ namespace infinity::esc::sensors {
     bool readElectricalRadPerSec(float& w_e) override { w_e = 0.0f; return false; }
   };
 
-} // namespace infinity::esc::sensors
+} // namespace infinity_esc::sensors

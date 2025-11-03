@@ -129,4 +129,4 @@ void delay_us(uint32_t usec) {
 float read_adc(uint8_t /*channel*/) { return 0.0f; }
 void  write_pwm(uint8_t /*channel*/, float /*duty*/) {}
 
-} // namespace infinity::esc::hal
+} // namespace infinity_esc::hal
