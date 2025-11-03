@@ -1,3 +1,4 @@
+// boards/remora/v10/board_remora_v10.hpp
 #pragma once
 /**
  * @file board_remora_v10.hpp
@@ -12,6 +13,7 @@
 
 // Keep this relative include so IDEs resolve it even without configured search paths.
 #include "../../mcu/at32f421/include/board_at32f421_common.hpp"
+#include "inf_esc_core/current_sense_defaults.hpp"
 
 // Optionally, pull shared current-sense defaults if present.
 #if __has_include("../common/board_current_sense_defaults.hpp")
@@ -21,7 +23,7 @@
   #define inf_esc_HAS_REMORA_CS_DEFAULTS 0
 #endif
 
-namespace inf_esc::board {
+namespace inf_esc_core::board {
 
 /** @brief Board identification metadata. */
 struct BoardInfo {
@@ -72,8 +74,8 @@ inline void init_board() {
 #if inf_esc_HAS_REMORA_CS_DEFAULTS
 /** @brief Board-level default current-sense configuration (if available). */
 inline auto current_sense_defaults() {
-  return remora::default_current_sense();
+  return default_current_sense();
 }
 #endif
 
-} // namespace inf_esc::board
+} // namespace inf_esc_core::board

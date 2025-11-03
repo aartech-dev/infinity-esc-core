@@ -1,3 +1,4 @@
+// boards/board_common.hpp
 #pragma once
 /**
  * Header-only board facade without HAL includes (prevents include recursion).
@@ -6,13 +7,9 @@
  * Exposed API:
  *   - const char* board_name();
  *   - const char* mcu_family();
- *   - void        board_init();                 // calls optional init hook if set
+ *   - void        board_init();                      // calls optional init hook if set
  *   - void        board_register_hw_init(void(*)()); // set optional init hook
- *   - inline constexpr BoardStaticInfo info;    // PWM freq & deadtime
- *
- * Back-compat:
- *   ESC_BOARD_REMORA_V1  -> ESC_BOARD_REMORA_V10
- *   ESC_BOARD_REMORA_V2  -> ESC_BOARD_REMORA_V12
+ *   - inline constexpr BoardStaticInfo info;         // PWM freq & deadtime
  */
 
 #include <cstdint>
@@ -28,16 +25,6 @@
   #define inf_esc_BOARD_MCU_FAMILY "STM32H7"
 #else
   #define inf_esc_BOARD_MCU_FAMILY "Unknown"
-#endif
-
-// Backward-compat macro aliases (map only if new not already defined)
-#if defined(ESC_BOARD_REMORA_V1) && !defined(ESC_BOARD_REMORA_V10)
-  #pragma message("Warning: ESC_BOARD_REMORA_V1 is deprecated. Use ESC_BOARD_REMORA_V10.")
-  #define ESC_BOARD_REMORA_V10
-#endif
-#if defined(ESC_BOARD_REMORA_V2) && !defined(ESC_BOARD_REMORA_V12)
-  #pragma message("Warning: ESC_BOARD_REMORA_V2 is deprecated. Use ESC_BOARD_REMORA_V12.")
-  #define ESC_BOARD_REMORA_V12
 #endif
 
 namespace inf_esc_core::board {
