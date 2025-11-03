@@ -61,7 +61,7 @@ DOT_TRANSPARENT        = YES
 # PROJECT LAYOUT (for GitLab Pages)
 # -----------------------------------------------------------
 OUTPUT_LANGUAGE        = English
-GENERATE_TAGFILE       = docs/infinity_esc_core.tag
+GENERATE_TAGFILE       = docs/inf_esc_core.tag
 ALPHABETICAL_INDEX     = YES
 DISABLE_INDEX          = NO
 SEARCHENGINE           = YES

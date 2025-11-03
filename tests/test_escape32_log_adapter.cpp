@@ -5,10 +5,10 @@
 #include <string>
 #include <iostream>
 
-#include "infinity_esc_core/telemetry/log_adapter.hpp"
+#include "inf_esc_core/telemetry/log_adapter.hpp"
 
-using infinity_esc_core::telemetry::log::Adapter;
-using infinity_esc_core::telemetry::log::Level;
+using inf_esc_core::telemetry::log::Adapter;
+using inf_esc_core::telemetry::log::Level;
 
 static void expect_contains(const std::string& haystack, const std::string& needle) {
     if (haystack.find(needle) == std::string::npos) {

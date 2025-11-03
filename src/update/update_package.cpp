@@ -1,7 +1,7 @@
 // File: src/update/update_package.cpp
-#include <infinity_esc_core/update_package.hpp>
+#include <inf_esc_core/update_package.hpp>
 
-namespace infinity_esc_core::update {
+namespace inf_esc_core::update {
 
     uint32_t crc32(const uint8_t* data, std::size_t n) {
         uint32_t crc = 0xFFFFFFFFu;
@@ -15,4 +15,4 @@ namespace infinity_esc_core::update {
         return ~crc;
     }
 
-} // namespace infinity_esc_core::update
+} // namespace inf_esc_core::update

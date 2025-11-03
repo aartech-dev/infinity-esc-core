@@ -1,9 +1,9 @@
-#include "infinity_esc_core/command_bus.hpp"
+#include "inf_esc_core/command_bus.hpp"
 #include <cctype>
 #include <cstdlib>   // strtof
 #include <cerrno>
 
-namespace infinity_esc_core {
+namespace inf_esc_core {
 
 size_t CommandBus::feed(const char* data, size_t n) {
   buf_.append(data, n);
@@ -96,4 +96,4 @@ float CommandBus::parse_float_(std::string_view s, bool& ok) {
   return v;
 }
 
-} // namespace infinity_esc_core
+} // namespace inf_esc_core

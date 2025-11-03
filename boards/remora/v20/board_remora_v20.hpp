@@ -32,12 +32,12 @@
 // Optionally, import shared current-sense defaults if present.
 #if __has_include("../common/board_current_sense_defaults.hpp")
   #include "../common/board_current_sense_defaults.hpp"
-  #define INFINITY_ESC_HAS_REMORA_CS_DEFAULTS 1
+  #define inf_esc_HAS_REMORA_CS_DEFAULTS 1
 #else
-  #define INFINITY_ESC_HAS_REMORA_CS_DEFAULTS 0
+  #define inf_esc_HAS_REMORA_CS_DEFAULTS 0
 #endif
 
-namespace infinity_esc::board {
+namespace inf_esc::board {
 
 struct BoardInfo {
   const char* name        = "Remora v2.0";
@@ -84,11 +84,11 @@ inline void init_board() {
   // Keep empty; rely on MCU-common SystemInit()/HAL init elsewhere.
 }
 
-#if INFINITY_ESC_HAS_REMORA_CS_DEFAULTS
+#if inf_esc_HAS_REMORA_CS_DEFAULTS
 /** @brief Board-level default current-sense configuration (if available). */
 inline auto current_sense_defaults() {
-  return infinity::esc::board::remora::default_current_sense();
+  return inf_esc::board::remora::default_current_sense();
 }
 #endif
 
-} // namespace infinity_esc::board
+} // namespace inf_esc::board

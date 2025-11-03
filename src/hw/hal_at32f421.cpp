@@ -1,10 +1,10 @@
-#include "infinity_esc_core/hal_stm32.hpp" // reuse facade
+#include "inf_esc_core/hal_stm32.hpp" // reuse facade
 #include <atomic>
 #include <cstdint>
 #include <thread>
 #include <chrono>
 
-namespace infinity_esc_core::hal {
+namespace inf_esc_core::hal {
 
 #if __has_include("at32f421.h")
   #define INFINITY_HAS_AT32_HAL 1
@@ -129,4 +129,4 @@ void delay_us(uint32_t usec) {
 float read_adc(uint8_t /*channel*/) { return 0.0f; }
 void  write_pwm(uint8_t /*channel*/, float /*duty*/) {}
 
-} // namespace infinity_esc::hal
+} // namespace inf_esc::hal

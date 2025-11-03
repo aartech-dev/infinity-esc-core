@@ -1,7 +1,7 @@
 #pragma once
 /**
  * Header-only board facade without HAL includes (prevents include recursion).
- * Stable API under infinity_esc_core::board and MSVC-safe (no weak symbols).
+ * Stable API under inf_esc_core::board and MSVC-safe (no weak symbols).
  *
  * Exposed API:
  *   - const char* board_name();
@@ -19,15 +19,15 @@
 
 // MCU family selection via compile flags
 #if defined(ESC_MCU_AT32F421)
-  #define INFINITY_ESC_BOARD_MCU_FAMILY "AT32F421"
+  #define inf_esc_BOARD_MCU_FAMILY "AT32F421"
 #elif defined(ESC_MCU_STM32G4)
-  #define INFINITY_ESC_BOARD_MCU_FAMILY "STM32G4"
+  #define inf_esc_BOARD_MCU_FAMILY "STM32G4"
 #elif defined(ESC_MCU_STM32F4)
-  #define INFINITY_ESC_BOARD_MCU_FAMILY "STM32F4"
+  #define inf_esc_BOARD_MCU_FAMILY "STM32F4"
 #elif defined(ESC_MCU_STM32H7)
-  #define INFINITY_ESC_BOARD_MCU_FAMILY "STM32H7"
+  #define inf_esc_BOARD_MCU_FAMILY "STM32H7"
 #else
-  #define INFINITY_ESC_BOARD_MCU_FAMILY "Unknown"
+  #define inf_esc_BOARD_MCU_FAMILY "Unknown"
 #endif
 
 // Backward-compat macro aliases (map only if new not already defined)
@@ -40,7 +40,7 @@
   #define ESC_BOARD_REMORA_V12
 #endif
 
-namespace infinity_esc_core::board {
+namespace inf_esc_core::board {
 
 struct BoardStaticInfo {
   float    pwm_freq_hz;
@@ -62,7 +62,7 @@ inline const char* board_name() {
 
 // MCU family string
 inline const char* mcu_family() {
-  return INFINITY_ESC_BOARD_MCU_FAMILY;
+  return inf_esc_BOARD_MCU_FAMILY;
 }
 
 // -----------------------------------------------------------------------------
@@ -97,4 +97,4 @@ inline constexpr BoardStaticInfo info{ 25000.0f, 400U };
 inline constexpr BoardStaticInfo info{ 16000.0f, 400U };
 #endif
 
-} // namespace infinity_esc_core::board
+} // namespace inf_esc_core::board

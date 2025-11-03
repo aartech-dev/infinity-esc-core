@@ -96,7 +96,7 @@ It can fully replace the ESCape32 firmware core in compatible hardware setups, p
 
 ```
 infinity-esc-core/
-├── include/infinity_esc_core/      # Public headers
+├── include/inf_esc_core/      # Public headers
 ├── src/                            # Implementation files
 ├── tests/                          # Unit tests
 ├── examples/stm32_firmware/        # STM32 firmware example

@@ -1,14 +1,14 @@
 #include <cstring>
-#include "infinity_esc_core/bootloader/boot_control.hpp"
+#include "inf_esc_core/bootloader/boot_control.hpp"
 
 // Helper to map current slot to the "other" one (AppA <-> AppB)
-namespace infinity_esc_core::flash {
+namespace inf_esc_core::flash {
   inline Slot other(Slot s) noexcept {
     return (s == Slot::AppA) ? Slot::AppB : Slot::AppA;
   }
 }
 
-namespace infinity_esc_core::boot {
+namespace inf_esc_core::boot {
 
 namespace {
 // Host stub: keep the state static. MCU should persist in a flash CFG region.
@@ -90,4 +90,4 @@ void mark_boot_fail_and_request_rollback() {
   (void)store_state(st);
 }
 
-} // namespace infinity_esc_core::boot
+} // namespace inf_esc_core::boot

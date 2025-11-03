@@ -10,7 +10,7 @@
 #include <cstdint>
 #include <cstddef>
 
-namespace infinity_esc_core::drv {
+namespace inf_esc_core::drv {
 
   /** UART driver abstraction. */
   class UartDriver {
@@ -57,6 +57,6 @@ namespace infinity_esc_core::drv {
     virtual void setEnabled(bool enabled) = 0;
   };
 
-} // namespace infinity_esc::drv
+} // namespace inf_esc::drv
 
-#error "legacy/drivers.hpp is deprecated. Use <infinity_esc_core/drivers.hpp> instead."
+#error "legacy/drivers.hpp is deprecated. Use <inf_esc_core/drivers.hpp> instead."

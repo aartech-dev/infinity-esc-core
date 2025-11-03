@@ -6,10 +6,10 @@
 #include <cstddef>
 
 #include "boards/board_common.hpp"               // board_init(), board_name(), mcu_family()
-#include <infinity_esc_core/hal_stm32.hpp>       // hal::g_init_called
+#include <inf_esc_core/hal_stm32.hpp>       // hal::g_init_called
 
 int main() {
-    using namespace infinity_esc_core;
+    using namespace inf_esc_core;
 
     // Pre-conditions
     hal::g_init_called = false;

@@ -1,9 +1,9 @@
 #include <cassert>
-#include <infinity_esc_core/config_store.hpp>
+#include <inf_esc_core/config_store.hpp>
 
 // Ensures cfg_defaults/cfg_load/cfg_save paths are callable on host.
 int main() {
-  using namespace infinity_esc_core;
+  using namespace inf_esc_core;
 
   EscConfig cfg{};
   if (!cfg_load(cfg)) {

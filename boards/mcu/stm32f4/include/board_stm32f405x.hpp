@@ -6,7 +6,7 @@
 
 #include "board_common.hpp"
 
-namespace infinity_esc::board::stm32f4 {
+namespace inf_esc::board::stm32f4 {
 
   struct PinConfig {
     static constexpr uint8_t PWM_U = 0;
@@ -31,4 +31,4 @@ namespace infinity_esc::board::stm32f4 {
     static constexpr float OVER_CURRENT = 60.0f;
   };
 
-} // namespace infinity_esc::board::stm32f4
+} // namespace inf_esc::board::stm32f4

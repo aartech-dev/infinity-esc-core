@@ -1,5 +1,5 @@
-#include "infinity_esc_core/svpwm.hpp"
-#include "infinity_esc_core/hal_stm32.hpp"
+#include "inf_esc_core/svpwm.hpp"
+#include "inf_esc_core/hal_stm32.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -29,7 +29,7 @@ inline float norm01_to_pm1(float x01) {
 
 } // namespace
 
-namespace infinity_esc_core {
+namespace inf_esc_core {
 
 void svpwm_modulate(float v_alpha, float v_beta, float vbus,
                     float& out_da, float& out_db, float& out_dc)
@@ -161,4 +161,4 @@ void svpwm_apply_saturated(float v_alpha, float v_beta, float vbus,
   hal::write_pwm(da, db, dc);
 }
 
-} // namespace infinity_esc_core
+} // namespace inf_esc_core

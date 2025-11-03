@@ -1,7 +1,7 @@
-#include "infinity_esc_core/estimator.hpp"
+#include "inf_esc_core/estimator.hpp"
 #include <cmath>
 
-namespace infinity_esc_core {
+namespace inf_esc_core {
 
   void Estimator::reset() {
     _theta = 0.0f;
@@ -26,4 +26,4 @@ namespace infinity_esc_core {
     (void)v_dq; // reserved for future back-EMF computation
   }
 
-} // namespace infinity_esc
+} // namespace inf_esc

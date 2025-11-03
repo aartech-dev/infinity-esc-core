@@ -1,10 +1,10 @@
-#include "infinity_esc_core/hal_stm32.hpp"
+#include "inf_esc_core/hal_stm32.hpp"
 
 #include <algorithm>
 #include <chrono>
 #include <thread>
 
-namespace infinity_esc_core::hal {
+namespace inf_esc_core::hal {
 
   // --------------------------- Time ---------------------------
 
@@ -69,4 +69,4 @@ namespace infinity_esc_core::hal {
     g_init_called = true;
   }
 
-} // namespace infinity_esc::hal
+} // namespace inf_esc::hal

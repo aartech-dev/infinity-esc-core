@@ -1,8 +1,8 @@
-#include "infinity_esc_core/current_sense.hpp"
+#include "inf_esc_core/current_sense.hpp"
 #include <algorithm>
 #include <cmath>
 
-namespace infinity_esc_core {
+namespace inf_esc_core {
 
 static std::atomic<CurrentSenseConfig> g_cfg{};
 static std::atomic<int32_t> g_off_ia{0};
@@ -42,7 +42,7 @@ void current_sense_calibrate(uint16_t samples, uint32_t delay_us) {
   int64_t acc_ia = 0, acc_ib = 0;
   for (uint16_t i = 0; i < samples; ++i) {
     hal::AdcSample s{};
-    infinity_esc_core::hal::adc_read_latest(s);
+    inf_esc_core::hal::adc_read_latest(s);
     acc_ia += static_cast<int32_t>(s.raw_i_a);
     acc_ib += static_cast<int32_t>(s.raw_i_b);
     hal::delay_us(delay_us);
@@ -78,4 +78,4 @@ CurrentSenseConfig current_sense_config() {
   return g_cfg.load(std::memory_order_acquire);
 }
 
-} // namespace infinity_esc_core
+} // namespace inf_esc_core

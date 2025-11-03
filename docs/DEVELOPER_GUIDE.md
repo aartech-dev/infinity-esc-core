@@ -12,7 +12,7 @@ built both on MCU toolchains and desktop environments (Windows 11, Linux, macO
 ```
 infinity‑esc‑core/
  ├── include/              # Public headers (API surface)
- │   └── infinity_esc_core/
+ │   └── inf_esc_core/
  ├── src/                  # Source code (control, hw, telemetry, utils)
  ├── tests/                # Lightweight unit tests
  ├── docs/                 # Documentation and developer materials

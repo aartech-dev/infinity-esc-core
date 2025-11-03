@@ -1,6 +1,6 @@
 # LATEST: 2025-10-31 ensure board macros match new schema (V10/V12/V20); alias old V1/V2
 cmake_minimum_required(VERSION 3.20)
-project(infinity_esc_core VERSION 1.1.0 LANGUAGES C CXX)
+project(inf_esc_core VERSION 1.1.0 LANGUAGES C CXX)
 
 # ==========================================================
 # Language & standard
@@ -23,7 +23,7 @@ message(STATUS "[Infinity-ESC] ESC_ENABLE_ESCAPE32_LOG=${ESC_ENABLE_ESCAPE32_LOG
 # ==========================================================
 # Core library
 # ==========================================================
-add_library(infinity_esc_core
+add_library(inf_esc_core
         # Control
         src/control/foc_core.cpp
         src/control/estimator.cpp
@@ -71,14 +71,14 @@ add_library(infinity_esc_core
 if(ESC_ENABLE_ESCAPE32_LOG)
   set(_LOG_ADAPTER_SRC "${CMAKE_CURRENT_SOURCE_DIR}/src/telemetry/log_adapter.cpp")
   if(EXISTS "${_LOG_ADAPTER_SRC}")
-    target_sources(infinity_esc_core PRIVATE "${_LOG_ADAPTER_SRC}")
-    target_compile_definitions(infinity_esc_core PUBLIC ESC_HAVE_ESCAPE32_LOG=1)
+    target_sources(inf_esc_core PRIVATE "${_LOG_ADAPTER_SRC}")
+    target_compile_definitions(inf_esc_core PUBLIC ESC_HAVE_ESCAPE32_LOG=1)
     message(STATUS "[Infinity-ESC] log_adapter.cpp added -> ${_LOG_ADAPTER_SRC}")
   else()
     message(FATAL_ERROR "ESC_ENABLE_ESCAPE32_LOG=ON but missing: ${_LOG_ADAPTER_SRC}")
   endif()
 else()
-  target_compile_definitions(infinity_esc_core PUBLIC ESC_HAVE_ESCAPE32_LOG=0)
+  target_compile_definitions(inf_esc_core PUBLIC ESC_HAVE_ESCAPE32_LOG=0)
 endif()
 
 # ==========================================================
@@ -86,47 +86,47 @@ endif()
 # ==========================================================
 # MCU selection
 if(ESC_MCU STREQUAL "at32f421")
-  target_compile_definitions(infinity_esc_core PUBLIC ESC_MCU_AT32F421)
+  target_compile_definitions(inf_esc_core PUBLIC ESC_MCU_AT32F421)
 elseif(ESC_MCU STREQUAL "stm32g4")
-  target_compile_definitions(infinity_esc_core PUBLIC ESC_MCU_STM32G4)
+  target_compile_definitions(inf_esc_core PUBLIC ESC_MCU_STM32G4)
 elseif(ESC_MCU STREQUAL "stm32f4")
-  target_compile_definitions(infinity_esc_core PUBLIC ESC_MCU_STM32F4)
+  target_compile_definitions(inf_esc_core PUBLIC ESC_MCU_STM32F4)
 elseif(ESC_MCU STREQUAL "stm32h7")
-  target_compile_definitions(infinity_esc_core PUBLIC ESC_MCU_STM32H7)
+  target_compile_definitions(inf_esc_core PUBLIC ESC_MCU_STM32H7)
 else()
   message(FATAL_ERROR "Unsupported MCU: ${ESC_MCU}")
 endif()
 
 # Board selection (new standardized macros)
 if(ESC_BOARD STREQUAL "remora_v10")
-  target_compile_definitions(infinity_esc_core PUBLIC ESC_BOARD_REMORA_V10)
+  target_compile_definitions(inf_esc_core PUBLIC ESC_BOARD_REMORA_V10)
 elseif(ESC_BOARD STREQUAL "remora_v12")
-  target_compile_definitions(infinity_esc_core PUBLIC ESC_BOARD_REMORA_V12)
+  target_compile_definitions(inf_esc_core PUBLIC ESC_BOARD_REMORA_V12)
 elseif(ESC_BOARD STREQUAL "remora_v20")
-  target_compile_definitions(infinity_esc_core PUBLIC ESC_BOARD_REMORA_V20)
+  target_compile_definitions(inf_esc_core PUBLIC ESC_BOARD_REMORA_V20)
   # --- Backward compatibility aliases ---
 elseif(ESC_BOARD STREQUAL "remora_v1")
   message(WARNING "Deprecated board ID 'remora_v1' detected; mapping to ESC_BOARD_REMORA_V10.")
-  target_compile_definitions(infinity_esc_core PUBLIC ESC_BOARD_REMORA_V10)
+  target_compile_definitions(inf_esc_core PUBLIC ESC_BOARD_REMORA_V10)
 elseif(ESC_BOARD STREQUAL "remora_v2")
   message(WARNING "Deprecated board ID 'remora_v2' detected; mapping to ESC_BOARD_REMORA_V12.")
-  target_compile_definitions(infinity_esc_core PUBLIC ESC_BOARD_REMORA_V12)
+  target_compile_definitions(inf_esc_core PUBLIC ESC_BOARD_REMORA_V12)
 else()
   message(WARNING "Unknown board type '${ESC_BOARD}', defaulting to Generic Board.")
 endif()
 
 # Version sync
-target_compile_definitions(infinity_esc_core PUBLIC
-        INFINITY_ESC_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
-        INFINITY_ESC_VERSION_MINOR=${PROJECT_VERSION_MINOR}
-        INFINITY_ESC_VERSION_PATCH=${PROJECT_VERSION_PATCH}
+target_compile_definitions(inf_esc_core PUBLIC
+        inf_esc_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
+        inf_esc_VERSION_MINOR=${PROJECT_VERSION_MINOR}
+        inf_esc_VERSION_PATCH=${PROJECT_VERSION_PATCH}
 )
 
 # ==========================================================
 # Include directories (root + boards)
 # ==========================================================
 include(GNUInstallDirs)
-target_include_directories(infinity_esc_core
+target_include_directories(inf_esc_core
         PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
@@ -137,19 +137,19 @@ target_include_directories(infinity_esc_core
 # ==========================================================
 # Ensure IDE indexes board & boot headers (header-only)
 # ==========================================================
-target_sources(infinity_esc_core PRIVATE
+target_sources(inf_esc_core PRIVATE
         boards/mcu/at32f421/include/board_at32f421_common.hpp
         boards/remora/v10/board_remora_v10.hpp
         boards/remora/v12/board_remora_v12.hpp
         boards/remora/v20/board_remora_v20.hpp
         boards/board_common.hpp
         boards/remora/common/board_current_sense_defaults.hpp
-        include/infinity_esc_core/bootloader/boot_control.hpp
-        include/infinity_esc_core/bootloader/flash_layout.hpp
-        include/infinity_esc_core/board_info.hpp
-        include/infinity_esc_core/current_sense_defaults.hpp
-        include/infinity_esc_core/telemetry_v2_smoke.hpp
-        include/infinity_esc_core/telemetry/log_adapter.hpp
+        include/inf_esc_core/bootloader/boot_control.hpp
+        include/inf_esc_core/bootloader/flash_layout.hpp
+        include/inf_esc_core/board_info.hpp
+        include/inf_esc_core/current_sense_defaults.hpp
+        include/inf_esc_core/telemetry_v2_smoke.hpp
+        include/inf_esc_core/telemetry/log_adapter.hpp
 )
 set_source_files_properties(
         boards/mcu/at32f421/include/board_at32f421_common.hpp
@@ -158,22 +158,22 @@ set_source_files_properties(
         boards/remora/v20/board_remora_v20.hpp
         boards/board_common.hpp
         boards/remora/common/board_current_sense_defaults.hpp
-        include/infinity_esc_core/bootloader/boot_control.hpp
-        include/infinity_esc_core/bootloader/flash_layout.hpp
-        include/infinity_esc_core/board_info.hpp
-        include/infinity_esc_core/current_sense_defaults.hpp
-        include/infinity_esc_core/telemetry_v2_smoke.hpp
-        include/infinity_esc_core/telemetry/log_adapter.hpp
+        include/inf_esc_core/bootloader/boot_control.hpp
+        include/inf_esc_core/bootloader/flash_layout.hpp
+        include/inf_esc_core/board_info.hpp
+        include/inf_esc_core/current_sense_defaults.hpp
+        include/inf_esc_core/telemetry_v2_smoke.hpp
+        include/inf_esc_core/telemetry/log_adapter.hpp
         PROPERTIES HEADER_FILE_ONLY TRUE
 )
 
 # ==========================================================
 # Linking
 # ==========================================================
-target_link_libraries(infinity_esc_core PUBLIC m)
+target_link_libraries(inf_esc_core PUBLIC m)
 
 # Link libatomic only for native (host) GNU builds; skip for bare-metal/cross
-target_link_libraries(infinity_esc_core PUBLIC
+target_link_libraries(inf_esc_core PUBLIC
         $<$<AND:$<STREQUAL:${CMAKE_CXX_COMPILER_ID},GNU>,$<NOT:$<BOOL:${CMAKE_CROSSCOMPILING}>>>:atomic>
 )
 
@@ -188,7 +188,7 @@ list(REMOVE_ITEM TEST_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_escape32_l
 foreach(test_src ${TEST_SOURCES})
   get_filename_component(test_name ${test_src} NAME_WE)
   add_executable(${test_name} ${test_src})
-  target_link_libraries(${test_name} PRIVATE infinity_esc_core)
+  target_link_libraries(${test_name} PRIVATE inf_esc_core)
   add_test(NAME ${test_name} COMMAND ${test_name})
 endforeach()
 
@@ -196,7 +196,7 @@ set(_LOG_TEST "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_escape32_log_adapter.cpp")
 if(ESC_ENABLE_ESCAPE32_LOG AND EXISTS "${_LOG_TEST}")
   if(NOT TARGET test_escape32_log_adapter)
     add_executable(test_escape32_log_adapter "${_LOG_TEST}")
-    target_link_libraries(test_escape32_log_adapter PRIVATE infinity_esc_core)
+    target_link_libraries(test_escape32_log_adapter PRIVATE inf_esc_core)
     add_test(NAME test_escape32_log_adapter COMMAND test_escape32_log_adapter)
     message(STATUS "[Infinity-ESC] test registered -> ${_LOG_TEST}")
   endif()
@@ -212,7 +212,7 @@ add_subdirectory(examples/stm32_firmware)
 # ==========================================================
 set(INSTALL_CONFIGDIR ${CMAKE_INSTALL_LIBDIR}/cmake/InfinityEscCore)
 
-install(TARGETS infinity_esc_core
+install(TARGETS inf_esc_core
         EXPORT InfinityEscCoreTargets
         LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}

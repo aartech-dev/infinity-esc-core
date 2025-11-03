@@ -18,22 +18,22 @@ add_link_options(-Wl,--defsym,ESC_SLOT_A_MAX=${ESC_SLOT_A_KB}*1024)
 # Keep binary small and deterministic
 # ---------------------------------
 # Common shrink flags (Os, GC-sections, no exceptions/RTTI, nano nosys, LTO)
-target_compile_options(infinity_esc_core PUBLIC
+target_compile_options(inf_esc_core PUBLIC
         -Os -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti)
-target_link_options(infinity_esc_core PUBLIC
+target_link_options(inf_esc_core PUBLIC
         -Wl,--gc-sections --specs=nano.specs --specs=nosys.specs)
 # Try IPO/LTO if supported
 include(CheckIPOSupported)
 check_ipo_supported(RESULT _ipo)
 if(_ipo)
-    set_property(TARGET infinity_esc_core PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
+    set_property(TARGET inf_esc_core PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
 endif()
 
 # -------------------------
 # Feature gating for v1.0
 # -------------------------
 # Six-step only; keep advanced telemetry/command bus off to save flash.
-target_compile_definitions(infinity_esc_core PUBLIC
+target_compile_definitions(inf_esc_core PUBLIC
         ESC_BOARD_REMORA_V10
         ESC_COMM_SIX_STEP=1
         ESC_FEATURE_TLM_V1=1
@@ -46,7 +46,7 @@ target_compile_definitions(infinity_esc_core PUBLIC
 # -------------------------------
 # Header indexing for IDEs only
 # -------------------------------
-target_sources(infinity_esc_core PRIVATE
+target_sources(inf_esc_core PRIVATE
         ${CMAKE_SOURCE_DIR}/boards/board_common.hpp
         ${CMAKE_SOURCE_DIR}/boards/remora/v10/board_remora_v10.hpp
         ${CMAKE_SOURCE_DIR}/boards/remora/common/board_current_sense_defaults.hpp

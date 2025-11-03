@@ -1,5 +1,5 @@
 // config_store.cpp
-#include "infinity_esc_core/config_store.hpp"
+#include "inf_esc_core/config_store.hpp"
 #include <cstdint>
 #include <cstring>
 #include <algorithm>
@@ -18,7 +18,7 @@
   #define WEAK
 #endif
 
-namespace infinity_esc_core {
+namespace inf_esc_core {
 
 // ---------- CRC32 (poly 0xEDB88320) ----------
 static uint32_t crc32(const void* data, size_t n) {
@@ -113,4 +113,4 @@ bool cfg_save(const EscConfig& cfg_in) {
   return platform_cfg_write(st);
 }
 
-} // namespace infinity_esc_core
+} // namespace inf_esc_core

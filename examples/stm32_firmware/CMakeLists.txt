@@ -1,7 +1,7 @@
 # LATEST: 2025-10-31 ensure board macros match new schema (V10/V12/V20 -> remora_v10/...)
 cmake_minimum_required(VERSION 3.20)
 
-project(infinity_esc_core
+project(inf_esc_core
         VERSION 1.1.0
         LANGUAGES C CXX
 )
@@ -85,18 +85,18 @@ file(GLOB_RECURSE CORE_SOURCES
         "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
 )
 
-add_library(infinity_esc_core STATIC ${CORE_SOURCES})
-target_compile_definitions(infinity_esc_core PRIVATE
-        INFINITY_ESC_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
-        INFINITY_ESC_VERSION_MINOR=${PROJECT_VERSION_MINOR}
-        INFINITY_ESC_VERSION_PATCH=${PROJECT_VERSION_PATCH}
+add_library(inf_esc_core STATIC ${CORE_SOURCES})
+target_compile_definitions(inf_esc_core PRIVATE
+        inf_esc_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
+        inf_esc_VERSION_MINOR=${PROJECT_VERSION_MINOR}
+        inf_esc_VERSION_PATCH=${PROJECT_VERSION_PATCH}
 )
 
 # Escape32 log adapter toggling (kept as in your zip)
 option(ESC_ENABLE_ESCAPE32_LOG "Enable Escape32 log adapter" ON)
 if(ESC_ENABLE_ESCAPE32_LOG)
   message(STATUS "[Infinity-ESC] ESC_ENABLE_ESCAPE32_LOG=ON")
-  target_compile_definitions(infinity_esc_core PRIVATE ESC_HAVE_ESCAPE32_LOG=1)
+  target_compile_definitions(inf_esc_core PRIVATE ESC_HAVE_ESCAPE32_LOG=1)
 else()
   message(STATUS "[Infinity-ESC] ESC_ENABLE_ESCAPE32_LOG=OFF")
 endif()
@@ -113,7 +113,7 @@ if(NOT CMAKE_CROSSCOMPILING OR INFINITY_BUILD_HOST_TESTS)
   foreach(TS ${TEST_SOURCES})
     get_filename_component(TNAME "${TS}" NAME_WE)
     add_executable(${TNAME} ${TS})
-    target_link_libraries(${TNAME} PRIVATE infinity_esc_core m)
+    target_link_libraries(${TNAME} PRIVATE inf_esc_core m)
     add_test(NAME ${TNAME} COMMAND ${TNAME})
   endforeach()
 else()

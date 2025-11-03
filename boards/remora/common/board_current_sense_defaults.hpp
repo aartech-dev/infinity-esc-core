@@ -7,16 +7,16 @@
  * front-ends. Boards may override these defaults via their local config.
  */
 
-#include <infinity_esc_core/current_sense.hpp>
+#include <inf_esc_core/current_sense.hpp>
 
-namespace infinity_esc::board::remora {
+namespace inf_esc::board::remora {
 
   /**
    * @brief Default current-sense calibration for Remora boards.
    * These values should be refined based on actual hardware measurement.
    */
-  inline infinity_esc_core::CurrentSenseConfig default_current_sense() {
-    infinity_esc_core::CurrentSenseConfig cfg{};
+  inline inf_esc_core::CurrentSenseConfig default_current_sense() {
+    inf_esc_core::CurrentSenseConfig cfg{};
     cfg.vref          = 3.3f;
     cfg.adc_bits      = 12;
     cfg.r_shunt_ohm   = 0.0010f;   // 1 mΩ shunt resistor
@@ -28,4 +28,4 @@ namespace infinity_esc::board::remora {
     return cfg;
   }
 
-} // namespace infinity_esc::board::remora
+} // namespace inf_esc::board::remora

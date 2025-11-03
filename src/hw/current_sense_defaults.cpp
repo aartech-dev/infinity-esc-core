@@ -3,24 +3,24 @@
  * @brief Default current-sense parameters with optional board-specific hooks.
  */
 
-#include "infinity_esc_core/current_sense_defaults.hpp"
+#include "inf_esc_core/current_sense_defaults.hpp"
 
 // Prefer board-provided constants when available (non-fatal if absent).
 #if __has_include("boards/remora/common/board_current_sense_defaults.hpp")
   #include "boards/remora/common/board_current_sense_defaults.hpp"
-  #define INFINITY_ESC_HAVE_BOARD_CS_DEFAULTS 1
+  #define inf_esc_HAVE_BOARD_CS_DEFAULTS 1
 #else
-  #define INFINITY_ESC_HAVE_BOARD_CS_DEFAULTS 0
+  #define inf_esc_HAVE_BOARD_CS_DEFAULTS 0
 #endif
 
-namespace infinity_esc_core {
+namespace inf_esc_core {
 
 const CurrentSenseConfig& default_current_sense() {
   // Construct once; return as const ref.
   static CurrentSenseConfig cfg = [] {
     CurrentSenseConfig c{};
 
-#if INFINITY_ESC_HAVE_BOARD_CS_DEFAULTS
+#if inf_esc_HAVE_BOARD_CS_DEFAULTS
     // If the board header exposes constants/macros, use them.
     // These names follow the Remora example; harmless if missing.
     #ifdef REMORA_ADC_VREF
@@ -89,4 +89,4 @@ const CurrentSenseConfig& default_current_sense() {
   return cfg;
 }
 
-} // namespace infinity_esc_core
+} // namespace inf_esc_core

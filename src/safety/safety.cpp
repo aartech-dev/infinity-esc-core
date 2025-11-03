@@ -1,11 +1,11 @@
-#include "infinity_esc_core/safety.hpp"
-#include "infinity_esc_core/hal_stm32.hpp"
+#include "inf_esc_core/safety.hpp"
+#include "inf_esc_core/hal_stm32.hpp"
 
 #include <cmath>
 #include <atomic>
 #include <algorithm>
 
-namespace infinity_esc_core {
+namespace inf_esc_core {
 
 static SafetyLimits  g_lims{};
 static std::atomic<SafetyStatus> g_status{};
@@ -23,7 +23,7 @@ void safety_init(const SafetyLimits& lims) {
 }
 
 static Fault eval_instantaneous_() {
-  using namespace infinity_esc_core::hal;
+  using namespace inf_esc_core::hal;
 
   Fault inst = Fault::None;
 
@@ -103,4 +103,4 @@ SafetyStatus safety_last_status() {
   return g_status.load(std::memory_order_acquire);
 }
 
-} // namespace infinity_esc_core
+} // namespace inf_esc_core

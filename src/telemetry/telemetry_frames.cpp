@@ -2,12 +2,12 @@
 #include <cstring>
 #include <algorithm>
 #include <cstdarg>
-#include "infinity_esc_core/telemetry_frames.hpp"
+#include "inf_esc_core/telemetry_frames.hpp"
 
 // Pull board defaults when snapshot doesn't specify explicit metadata.
 #include "boards/board_common.hpp"
 
-namespace infinity_esc_core {
+namespace inf_esc_core {
 
 namespace {
   // Small helper to append formatted text into a buffer safely.
@@ -84,4 +84,4 @@ uint16_t TelemetryFrames::crc16_ibm(const uint8_t* data, size_t n) {
   return crc;
 }
 
-} // namespace infinity_esc_core
+} // namespace inf_esc_core

@@ -1,6 +1,6 @@
-#include <infinity_esc_core/bootloader/uart_transport.hpp>
+#include <inf_esc_core/bootloader/uart_transport.hpp>
 
-namespace infinity_esc_core::bootloader {
+namespace inf_esc_core::bootloader {
 
     // Very small framing: [LEN][PAYLOAD][CRC16(low)][CRC16(high)]
     static uint16_t crc16_ibm(const uint8_t* p, std::size_t n) {
@@ -43,4 +43,4 @@ namespace infinity_esc_core::bootloader {
         return (int)rlen;
     }
 
-} // namespace infinity_esc_core::bootloader
+} // namespace inf_esc_core::bootloader

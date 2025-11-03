@@ -1,8 +1,8 @@
-#include "infinity_esc_core/foc_core.hpp"
-#include "infinity_esc_core/hal_stm32.hpp"
-#include "infinity_esc_core/drivers.hpp"
+#include "inf_esc_core/foc_core.hpp"
+#include "inf_esc_core/hal_stm32.hpp"
+#include "inf_esc_core/drivers.hpp"
 
-namespace infinity_esc_core {
+namespace inf_esc_core {
 
   // Static member definitions
   Vec3  FocCore::_i_abc{};
@@ -58,4 +58,4 @@ namespace infinity_esc_core {
     pwm_c.write(clampf(v_abc.c, 0.0f, 1.0f));
   }
 
-}  // namespace infinity_esc_core
+}  // namespace inf_esc_core

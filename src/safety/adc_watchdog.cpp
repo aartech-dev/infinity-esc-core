@@ -1,9 +1,9 @@
-#include "infinity_esc_core/adc_watchdog.hpp"
-#include "infinity_esc_core/hal_stm32.hpp"
+#include "inf_esc_core/adc_watchdog.hpp"
+#include "inf_esc_core/hal_stm32.hpp"
 #include <atomic>
 #include <algorithm>
 
-namespace infinity_esc_core {
+namespace inf_esc_core {
 
   static AdcWdConfig g_cfg{};
   static std::atomic<AdcWdState> g_state{};
@@ -25,7 +25,7 @@ namespace infinity_esc_core {
     if (!g_inited) adcwd_init(AdcWdConfig{});
 
     hal::AdcSample s{};
-    infinity_esc_core::hal::adc_read_latest(s);
+    inf_esc_core::hal::adc_read_latest(s);
 
     AdcWdFault inst = AdcWdFault::None;
 
@@ -65,4 +65,4 @@ namespace infinity_esc_core {
     return g_state.load(std::memory_order_acquire);
   }
 
-} // namespace infinity_esc_core
+} // namespace inf_esc_core

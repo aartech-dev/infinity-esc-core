@@ -1,10 +1,10 @@
-#include "infinity_esc_core/telemetry_v2.hpp"
+#include "inf_esc_core/telemetry_v2.hpp"
 #include <cstdio>
 
-namespace infinity_esc_core {
+namespace inf_esc_core {
 
     int TelemetryV2::write_line(const Tlm2Snapshot& s,
-                                const ::infinity_esc_core::WriteSink& sink) {
+                                const ::inf_esc_core::WriteSink& sink) {
         if (!sink) return -1;
 
         char line[320];
@@ -23,4 +23,4 @@ namespace infinity_esc_core {
         return sink(line, static_cast<size_t>(n));
     }
 
-} // namespace infinity_esc_core
+} // namespace inf_esc_core

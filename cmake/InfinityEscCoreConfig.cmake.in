@@ -8,6 +8,6 @@ include("${CMAKE_CURRENT_LIST_DIR}/InfinityEscCoreTargets.cmake")
 
 # Back-compat convenience variables
 set(InfinityEscCore_INCLUDE_DIRS "@PACKAGE_INCLUDE_INSTALL_DIR@")
-set(InfinityEscCore_LIBRARIES    Infinity::infinity_esc_core)
+set(InfinityEscCore_LIBRARIES    Infinity::inf_esc_core)
 
 message(STATUS "Found Infinity-ESC Core (includes at ${InfinityEscCore_INCLUDE_DIRS})")

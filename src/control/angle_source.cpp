@@ -1,12 +1,12 @@
-#include <infinity_esc_core/angle_source.hpp>
-#include <infinity_esc_core/hal_stm32.hpp>
+#include <inf_esc_core/angle_source.hpp>
+#include <inf_esc_core/hal_stm32.hpp>
 
 #include <algorithm>
 #include <cmath>
 
-namespace core_hal = ::infinity_esc_core::hal;
+namespace core_hal = ::inf_esc_core::hal;
 
-namespace infinity_esc_core {
+namespace inf_esc_core {
 
 namespace {
 constexpr float PI     = 3.14159265358979323846f;
@@ -102,4 +102,4 @@ float OpenLoopAngle::update(float dt_s) {
   return theta_e_;
 }
 
-} // namespace infinity_esc_core
+} // namespace inf_esc_core

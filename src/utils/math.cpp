@@ -1,6 +1,6 @@
-#include "infinity_esc_core/math.hpp"
+#include "inf_esc_core/math.hpp"
 
-namespace infinity_esc_core {
+namespace inf_esc_core {
 // Implementations are mostly inline in the header for efficiency.
 // This TU is kept to allow users to link a single library TU if needed.
-} // namespace infinity_esc
+} // namespace inf_esc

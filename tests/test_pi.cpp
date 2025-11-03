@@ -7,9 +7,9 @@
 #include <vector>
 #include <algorithm>
 #include <limits>
-#include <infinity_esc_core/pi.hpp>
+#include <inf_esc_core/pi.hpp>
 
-using namespace infinity_esc_core;
+using namespace inf_esc_core;
 
 static inline bool approx_abs(float a, float b, float tol) {
   return std::fabs(a - b) <= tol;

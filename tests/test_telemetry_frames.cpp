@@ -1,9 +1,9 @@
 #include <cassert>
 #include <cstddef>
 
-#include <infinity_esc_core/telemetry_frames.hpp>
-#include <infinity_esc_core/telemetry_v2.hpp>
-#include <infinity_esc_core/safety.hpp>
+#include <inf_esc_core/telemetry_frames.hpp>
+#include <inf_esc_core/telemetry_v2.hpp>
+#include <inf_esc_core/safety.hpp>
 
 // ---------------------------------------------------------------------
 // Non-capturing sinks: compatible with both std::function and raw fn ptrs
@@ -28,7 +28,7 @@ static int sink_v2(const char* data, size_t n) {
 // Verifies encoding completes and returns positive byte counts.
 // ---------------------------------------------------------------------
 int main() {
-  using namespace infinity_esc_core;
+  using namespace inf_esc_core;
 
   // -------------------- Telemetry v1 --------------------
   TlmSnapshot s1{};

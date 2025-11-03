@@ -1,9 +1,9 @@
-#include "infinity_esc_core/telemetry_v2_smoke.hpp"
-#include "infinity_esc_core/telemetry_v2.hpp"
+#include "inf_esc_core/telemetry_v2_smoke.hpp"
+#include "inf_esc_core/telemetry_v2.hpp"
 
-namespace infinity_esc_core {
+namespace inf_esc_core {
 
-    bool run_telemetry_v2_smoke(const ::infinity_esc_core::WriteSink& sink) {
+    bool run_telemetry_v2_smoke(const ::inf_esc_core::WriteSink& sink) {
         if (!sink) return false;
 
         Tlm2Snapshot s{};
@@ -28,4 +28,4 @@ namespace infinity_esc_core {
         return TelemetryV2::write_line(s, sink) > 0;
     }
 
-} // namespace infinity_esc_core
+} // namespace inf_esc_core

@@ -6,23 +6,23 @@
 #include <csignal>
 
 // Core HAL & control/safety modules
-#include <infinity_esc_core/hal_stm32.hpp>
-#include <infinity_esc_core/safety.hpp>
-#include <infinity_esc_core/svpwm.hpp>
-#include <infinity_esc_core/pi.hpp>
-#include <infinity_esc_core/limiters.hpp>
-#include <infinity_esc_core/current_limit.hpp>
-#include <infinity_esc_core/transform.hpp>
-#include <infinity_esc_core/angle_source.hpp>
-#include <infinity_esc_core/observer.hpp>
-#include <infinity_esc_core/adc_watchdog.hpp>
-#include <infinity_esc_core/config_store.hpp>
-#include <infinity_esc_core/current_sense.hpp>
+#include <inf_esc_core/hal_stm32.hpp>
+#include <inf_esc_core/safety.hpp>
+#include <inf_esc_core/svpwm.hpp>
+#include <inf_esc_core/pi.hpp>
+#include <inf_esc_core/limiters.hpp>
+#include <inf_esc_core/current_limit.hpp>
+#include <inf_esc_core/transform.hpp>
+#include <inf_esc_core/angle_source.hpp>
+#include <inf_esc_core/observer.hpp>
+#include <inf_esc_core/adc_watchdog.hpp>
+#include <inf_esc_core/config_store.hpp>
+#include <inf_esc_core/current_sense.hpp>
 
 // Telemetry & command bus
-#include <infinity_esc_core/telemetry_frames.hpp>
-#include <infinity_esc_core/telemetry_v2.hpp>
-#include <infinity_esc_core/command_bus.hpp>
+#include <inf_esc_core/telemetry_frames.hpp>
+#include <inf_esc_core/telemetry_v2.hpp>
+#include <inf_esc_core/command_bus.hpp>
 
 // Board abstraction (header-only, from boards/)
 #include "board_common.hpp"
@@ -32,10 +32,10 @@
 
 using namespace std::chrono_literals;
 
-namespace hal       = infinity_esc_core::hal;
-namespace safety_ns = infinity_esc_core;
-namespace control   = infinity_esc_core;
-namespace board     = infinity_esc_core::board;
+namespace hal       = inf_esc_core::hal;
+namespace safety_ns = inf_esc_core;
+namespace control   = inf_esc_core;
+namespace board     = inf_esc_core::board;
 
 #ifndef ESC_FIRMWARE
 // Host-run guard (Ctrl-C). On firmware builds the loop is intentionally infinite.
@@ -126,7 +126,7 @@ int main() {
   observer.reset(0.0f, 0.0f);
 
   // Command bus (UART) + telemetry sink
-  infinity_esc_core::CommandBus cmd;
+  inf_esc_core::CommandBus cmd;
   float g_iq_ref_cmd = 0.0f;
   float g_id_ref_cmd = 0.0f;
 
@@ -138,7 +138,7 @@ int main() {
     .set_id = [&](float v){ g_id_ref_cmd = v; },
     .get_status = [&](){
       // v1 snapshot
-      infinity_esc_core::TlmSnapshot s1{};
+      inf_esc_core::TlmSnapshot s1{};
       auto st = safety_ns::safety_last_status();
       hal::AdcSample as{}; hal::adc_read_latest(as);
       s1.safety_ok      = st.ok;
@@ -146,10 +146,10 @@ int main() {
       s1.safety_instant = static_cast<uint16_t>(st.instant);
       s1.vbus_V         = as.v_bus;
       s1.temp_C         = as.temp_c;
-      infinity_esc_core::TelemetryFrames::write_line(s1, example_uart::sink);
+      inf_esc_core::TelemetryFrames::write_line(s1, example_uart::sink);
 
       // v2 snapshot
-      infinity_esc_core::Tlm2Snapshot s2{};
+      inf_esc_core::Tlm2Snapshot s2{};
       s2.safety_ok    = st.ok;
       s2.latched      = static_cast<uint16_t>(st.latched);
       s2.instant      = static_cast<uint16_t>(st.instant);
@@ -158,7 +158,7 @@ int main() {
       s2.temp_C       = as.temp_c;
       s2.theta_e_rad  = observer.state().theta_e;
       s2.fe_hz        = observer.state().fe_hz;
-      infinity_esc_core::TelemetryV2::write_line(s2, example_uart::sink);
+      inf_esc_core::TelemetryV2::write_line(s2, example_uart::sink);
     }
   });
 
@@ -250,7 +250,7 @@ int main() {
     // Periodic telemetry (50 Hz)
     if ((ticks % 200) == 0) {
       // v1
-      infinity_esc_core::TlmSnapshot snap{};
+      inf_esc_core::TlmSnapshot snap{};
       auto st2 = safety_ns::safety_last_status();
       snap.safety_ok      = st2.ok;
       snap.safety_latched = static_cast<uint16_t>(st2.latched);
@@ -259,10 +259,10 @@ int main() {
       snap.temp_C         = s.temp_c;
       snap.iq_max_A       = lims.iq_max;
       snap.id_max_A       = lims.id_max;
-      infinity_esc_core::TelemetryFrames::write_line(snap, example_uart::sink);
+      inf_esc_core::TelemetryFrames::write_line(snap, example_uart::sink);
 
       // v2
-      infinity_esc_core::Tlm2Snapshot s2{};
+      inf_esc_core::Tlm2Snapshot s2{};
       s2.safety_ok    = st2.ok;
       s2.latched      = static_cast<uint16_t>(st2.latched);
       s2.instant      = static_cast<uint16_t>(st2.instant);
@@ -281,7 +281,7 @@ int main() {
       s2.svpwm_scale  = sv_scale;
       s2.iq_max_A     = lims.iq_max;
       s2.id_max_A     = lims.id_max;
-      infinity_esc_core::TelemetryV2::write_line(s2, example_uart::sink);
+      inf_esc_core::TelemetryV2::write_line(s2, example_uart::sink);
     }
 
     // Command RX (UART adapter; nonblocking)

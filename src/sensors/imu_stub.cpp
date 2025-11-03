@@ -1,6 +1,6 @@
-#include "infinity_esc_core/sensors/sensor_base.hpp"
+#include "inf_esc_core/sensors/sensor_base.hpp"
 
-namespace infinity_esc::sensors {
+namespace inf_esc::sensors {
 
   class ImuStub : public SensorBase {
   public:
@@ -19,4 +19,4 @@ namespace infinity_esc::sensors {
 
   ImuStub g_imu_stub;
 
-}  // namespace infinity_esc::sensors
+}  // namespace inf_esc::sensors
