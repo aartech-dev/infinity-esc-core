@@ -71,6 +71,7 @@ target_sources(inf_esc_core PRIVATE
         ${CMAKE_SOURCE_DIR}/boards/remora/common/board_current_sense_defaults.hpp
         ${CMAKE_SOURCE_DIR}/boards/remora/common/remora_reference.hpp
         ${CMAKE_SOURCE_DIR}/include/inf_esc_core/hal/require_at32f421.hpp
+        ${CMAKE_SOURCE_DIR}/boards/remora/common/fet_profiles_remora.hpp
 )
 set_source_files_properties(
         ${CMAKE_SOURCE_DIR}/boards/board_common.hpp
@@ -78,6 +79,7 @@ set_source_files_properties(
         ${CMAKE_SOURCE_DIR}/boards/remora/common/board_current_sense_defaults.hpp
         ${CMAKE_SOURCE_DIR}/boards/remora/common/remora_reference.hpp
         ${CMAKE_SOURCE_DIR}/include/inf_esc_core/hal/require_at32f421.hpp
+        ${CMAKE_SOURCE_DIR}/boards/remora/common/fet_profiles_remora.hpp
         PROPERTIES HEADER_FILE_ONLY TRUE
 )
 
