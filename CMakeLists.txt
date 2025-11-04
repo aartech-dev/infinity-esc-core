@@ -107,6 +107,12 @@ endforeach()
 set(_IDE_HEADERS
         ${CMAKE_CURRENT_SOURCE_DIR}/boards/board_common.hpp
 )
+
+# Add core-level API headers explicitly for IDEs
+list(APPEND _IDE_HEADERS
+        ${CMAKE_CURRENT_SOURCE_DIR}/include/inf_esc_core/hw/fet_profile_api.hpp
+)
+
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/${ESC_BOARD_FAMILY}/${ESC_BOARD_TOKEN}/board_${ESC_BOARD}.hpp")
   list(APPEND _IDE_HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/boards/${ESC_BOARD_FAMILY}/${ESC_BOARD_TOKEN}/board_${ESC_BOARD}.hpp")
 endif()
