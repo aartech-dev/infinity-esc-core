@@ -21,7 +21,7 @@
   #include "../common/remora_reference.hpp"
 #endif
 
-// Optionally, pull shared current-sense defaults if present.
+// Optional: shared current-sense defaults for Remora family.
 #if __has_include("../common/board_current_sense_defaults.hpp")
   #include "../common/board_current_sense_defaults.hpp"
   #define INF_ESC_HAS_REMORA_CS_DEFAULTS 1
@@ -30,11 +30,18 @@
 #endif
 
 #if INF_ESC_HAS_REMORA_CS_DEFAULTS
-// IDE hint: forward declare to help CLion resolve the fully qualified symbol.
-// This has zero impact on codegen/linking.
+// IDE forward decl to aid CLion resolution; no effect on codegen/link.
 namespace inf_esc { namespace board { namespace remora {
   inf_esc_core::CurrentSenseConfig default_current_sense();
 }}}
+#endif
+
+// Optional: Remora family FET profiles (AP90N03Q, AON7418, etc.)
+#if __has_include("../common/fet_profiles_remora.hpp")
+  #include "../common/fet_profiles_remora.hpp"
+  #define INF_ESC_HAS_REMORA_FET_PROFILES 1
+#else
+  #define INF_ESC_HAS_REMORA_FET_PROFILES 0
 #endif
 
 namespace inf_esc_core::board {
@@ -87,9 +94,34 @@ inline void init_board() {
 
 #if INF_ESC_HAS_REMORA_CS_DEFAULTS
 /** @brief Board-level default current-sense configuration (if available). */
-inline inf_esc_core::CurrentSenseConfig current_sense_defaults() {
+inline CurrentSenseConfig current_sense_defaults() {
   // Source from Remora common defaults (fully-qualified to avoid ambiguity)
   return ::inf_esc::board::remora::default_current_sense();
+}
+#endif
+
+// -----------------------------------------------------------------------------
+// FET profile binding (names only → parameters via Remora family catalog)
+// -----------------------------------------------------------------------------
+/**
+ * Remora v1.0 BOM (Oct 2024):
+ *  - Output MOSFETs: AP90N03Q
+ *  - Reverse/polarity FET: AON7418
+ *
+ * Only the names are fixed here. Parameter tables live in
+ * boards/remora/common/fet_profiles_remora.hpp and are mapped to core via the
+ * fet::board_hook adapter implemented in that header.
+ */
+inline constexpr const char* FET_OUTPUT_NAME  = "AP90N03Q";
+inline constexpr const char* FET_REVERSE_NAME = "AON7418";
+
+#if INF_ESC_HAS_REMORA_FET_PROFILES
+// Convenience accessors for code that wants typed parameters (telemetry, limits).
+inline const fet::Params* fet_output_params() {
+  return ::inf_esc::board::remora::fet::by_name(FET_OUTPUT_NAME);
+}
+inline const fet::Params* fet_reverse_params() {
+  return ::inf_esc::board::remora::fet::by_name(FET_REVERSE_NAME);
 }
 #endif
 
