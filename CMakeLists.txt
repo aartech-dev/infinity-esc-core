@@ -21,12 +21,9 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # -----------------------------
 # Public options
 # -----------------------------
-# MCU family is free-form; overlays or code may decide what to do with it.
-set(ESC_MCU "at32f421" CACHE STRING "MCU family id (e.g. at32f421, stm32g4, stm32f4, stm32h7)")
-
-# Canonical board id: <family>_<token>, e.g. remora_v10, acme_v2, etc.
-# The entrypoint passes canonical ids: boards/<family>/<token> → <family>_<token>.
-set(ESC_BOARD "remora_v10" CACHE STRING "Canonical board id '<family>_<token>' (e.g. remora_v10)")
+# Board selection is mandatory: canonical id "<family>_<token>", e.g. remora_v10.
+# We intentionally leave the default EMPTY to avoid flashing wrong firmware by accident.
+set(ESC_BOARD "" CACHE STRING "Canonical board id '<family>_<token>' (e.g. remora_v10)")
 
 # Optional ESCape32 JSON log adapter
 option(ESC_ENABLE_ESCAPE32_LOG "Build ESCape32 JSON logging adapter" ON)
@@ -39,16 +36,23 @@ option(EMIT_DEBUG_ARTIFACTS      "Keep ELF/MAP/LST next to firmware.bin" OFF)
 # Host-only master switch to exclude firmware subdirs in this configure
 option(INFINITY_EXCLUDE_FIRMWARE "Exclude MCU firmware targets (host-only builds)" OFF)
 
-# -----------------------------
-# Test execution quality-of-life
-# -----------------------------
-# Run ctest automatically during build on host (prints results). Disable if undesirable.
+# Test execution QoL (host only): run ctest automatically during build
 option(INF_ESC_RUN_TESTS_DURING_BUILD "Run unit tests automatically during build on host" ON)
 
+# ---- Build profile (affects both core and firmware) ----
+set(CORE_BUILD_PROFILE "standard" CACHE STRING "Build profile: standard|performance|extreme")
+set_property(CACHE CORE_BUILD_PROFILE PROPERTY STRINGS standard performance extreme)
+message(STATUS "[Infinity-ESC] CORE_BUILD_PROFILE=${CORE_BUILD_PROFILE}")
+
 # -----------------------------
-# Extract board family/token
+# Resolve board family/token
 # -----------------------------
-# Expect ESC_BOARD as "<family>_<token>".
+if(ESC_BOARD STREQUAL "")
+  message(FATAL_ERROR
+          "ESC_BOARD is not set. Pass -DESC_BOARD=<family>_<token>, e.g. -DESC_BOARD=remora_v10.\n"
+          "This is intentional to avoid compiling wrong firmware for the wrong board.")
+endif()
+
 if(ESC_BOARD MATCHES "^([A-Za-z0-9]+)_([A-Za-z0-9]+)$")
   string(REGEX REPLACE "^([A-Za-z0-9]+)_([A-Za-z0-9]+)$" "\\1" ESC_BOARD_FAMILY "${ESC_BOARD}")
   string(REGEX REPLACE "^([A-Za-z0-9]+)_([A-Za-z0-9]+)$" "\\2" ESC_BOARD_TOKEN  "${ESC_BOARD}")
@@ -57,7 +61,6 @@ else()
 endif()
 
 message(STATUS "[Infinity-ESC] Board: family='${ESC_BOARD_FAMILY}' token='${ESC_BOARD_TOKEN}' id='${ESC_BOARD}'")
-message(STATUS "[Infinity-ESC] MCU   : ${ESC_MCU}")
 message(STATUS "[Infinity-ESC] ESC_ENABLE_ESCAPE32_LOG=${ESC_ENABLE_ESCAPE32_LOG}")
 message(STATUS "[Infinity-ESC] INFINITY_BUILD_MCU=${INFINITY_BUILD_MCU}")
 message(STATUS "[Infinity-ESC] INFINITY_BUILD_HOST_TESTS=${INFINITY_BUILD_HOST_TESTS}")
@@ -67,39 +70,17 @@ message(STATUS "[Infinity-ESC] INF_ESC_RUN_TESTS_DURING_BUILD=${INF_ESC_RUN_TEST
 # -----------------------------
 # Sources (modular, no hardcoding)
 # -----------------------------
-# Collect all .c/.cpp under src/ (examples are in a separate tree).
 file(GLOB_RECURSE INF_ESC_CORE_SOURCES
         "${CMAKE_CURRENT_SOURCE_DIR}/src/*.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
 )
 
-# === HAL selection: pick exactly one HAL per MCU to avoid multiple definitions ===
-# Remove STM32 HAL when building for AT32F421:
-if(ESC_MCU STREQUAL "at32f421")
-  list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_stm32\\.cpp$")
-else()
-  # Otherwise remove the AT32 HAL
-  list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_at32f421\\.cpp$")
-endif()
-
-# === Exclude GNU inline-asm atomic shim on host (MSVC or non-cross builds) ===
+# Exclude GNU inline-asm atomic shim on host (MSVC or non-cross builds)
 if(MSVC OR NOT CMAKE_CROSSCOMPILING)
   list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/compat/atomic_shim\\.c$")
 endif()
 
 add_library(inf_esc_core ${INF_ESC_CORE_SOURCES})
-
-# Silence builtin type-mismatch warnings for our bare-metal shim only.
-get_target_property(_shim_srcs inf_esc_core SOURCES)
-foreach(_s ${_shim_srcs})
-  if(_s MATCHES ".*/src/compat/atomic_shim\\.c$")
-    # Apply GCC/Clang-only flag; avoid MSVC interpreting it as /W...
-    set_source_files_properties(${_s} PROPERTIES
-            COMPILE_OPTIONS
-            "$<$<OR:$<C_COMPILER_ID:GNU>,$<C_COMPILER_ID:Clang>,$<C_COMPILER_ID:AppleClang>>:-Wno-builtin-declaration-mismatch>"
-    )
-  endif()
-endforeach()
 
 target_include_directories(inf_esc_core
         PUBLIC
@@ -109,7 +90,20 @@ target_include_directories(inf_esc_core
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 
-# Header indexing helpers (no build effect)
+# Silence builtin type-mismatch warnings for our bare-metal shim only (GCC/Clang)
+get_target_property(_shim_srcs inf_esc_core SOURCES)
+foreach(_s ${_shim_srcs})
+  if(_s MATCHES ".*/src/compat/atomic_shim\\.c$")
+    set_source_files_properties(${_s} PROPERTIES
+            COMPILE_OPTIONS
+            "$<$<OR:$<C_COMPILER_ID:GNU>,$<C_COMPILER_ID:Clang>,$<C_COMPILER_ID:AppleClang>>:-Wno-builtin-declaration-mismatch>"
+    )
+  endif()
+endforeach()
+
+# -----------------------------
+# Header indexing helpers (IDE-only)
+# -----------------------------
 set(_IDE_HEADERS
         ${CMAKE_CURRENT_SOURCE_DIR}/boards/board_common.hpp
 )
@@ -118,6 +112,9 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/${ESC_BOARD_FAMILY}/${ESC_BOARD_TO
 endif()
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/${ESC_BOARD_FAMILY}/common/board_current_sense_defaults.hpp")
   list(APPEND _IDE_HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/boards/${ESC_BOARD_FAMILY}/common/board_current_sense_defaults.hpp")
+endif()
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/${ESC_BOARD_FAMILY}/common/remora_reference.hpp")
+  list(APPEND _IDE_HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/boards/${ESC_BOARD_FAMILY}/common/remora_reference.hpp")
 endif()
 
 if(_IDE_HEADERS)
@@ -143,7 +140,7 @@ else()
 endif()
 
 # -----------------------------
-# Board macro for code paths
+# Board macro & version defines
 # -----------------------------
 string(TOUPPER "${ESC_BOARD_FAMILY}" _FAM_UP)
 string(TOUPPER "${ESC_BOARD_TOKEN}"  _TOK_UP)
@@ -154,10 +151,63 @@ target_compile_definitions(inf_esc_core PUBLIC
         "inf_esc_VERSION_PATCH=${PROJECT_VERSION_PATCH}"
 )
 
+# ---- Profile mapping to core (flags via REPRO_FLAGS, not here) ----
+if(CORE_BUILD_PROFILE STREQUAL "performance")
+  target_compile_definitions(inf_esc_core PUBLIC INF_ESC_PROFILE_PERF=1)
+elseif(CORE_BUILD_PROFILE STREQUAL "extreme")
+  target_compile_definitions(inf_esc_core PUBLIC INF_ESC_PROFILE_PERF=1 INF_ESC_FAST_MATH=1)
+endif()
+
+# -----------------------------
+# Overlay include (must define ESC_MCU)
+# -----------------------------
+# Capture any user-provided ESC_MCU (discouraged); we verify it later.
+set(_USER_ESC_MCU "${ESC_MCU}")
+
+set(_OVERLAY_PATH "${CMAKE_CURRENT_SOURCE_DIR}/boards/${ESC_BOARD_FAMILY}/${ESC_BOARD_TOKEN}/overlay.cmake")
+if(EXISTS "${_OVERLAY_PATH}")
+  include("${_OVERLAY_PATH}")
+  message(STATUS "[Infinity-ESC] Overlay included: boards/${ESC_BOARD_FAMILY}/${ESC_BOARD_TOKEN}/overlay.cmake")
+else()
+  message(FATAL_ERROR "No overlay for boards/${ESC_BOARD_FAMILY}/${ESC_BOARD_TOKEN}. "
+          "Each board must provide boards/<family>/<token>/overlay.cmake that sets ESC_MCU and board params.")
+endif()
+
+# --- validate overlay-provided ESC_MCU & optional user override
+if(NOT DEFINED ESC_MCU OR ESC_MCU STREQUAL "")
+  message(FATAL_ERROR
+          "Overlay did not set ESC_MCU for '${ESC_BOARD}'. "
+          "Board overlays must set: set(ESC_MCU <id> CACHE STRING \"\" FORCE).")
+endif()
+
+if(NOT _USER_ESC_MCU STREQUAL "")
+  if(NOT ESC_MCU STREQUAL _USER_ESC_MCU)
+    message(FATAL_ERROR
+            "ESC_MCU override ('${_USER_ESC_MCU}') conflicts with board overlay ('${ESC_MCU}'). "
+            "Do not override MCU; it is defined by the board.")
+  else()
+    message(STATUS "[Infinity-ESC] ESC_MCU override matches overlay ('${ESC_MCU}') → OK")
+  endif()
+endif()
+
+message(STATUS "[Infinity-ESC] MCU resolved from overlay: ${ESC_MCU}")
+
+# -----------------------------
+# HAL selection (after overlay resolved ESC_MCU)
+# -----------------------------
+if(ESC_MCU STREQUAL "at32f421")
+  list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_stm32\\.cpp$")
+else()
+  list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_at32f421\\.cpp$")
+endif()
+
 # -----------------------------
 # Link basics
 # -----------------------------
-target_link_libraries(inf_esc_core PUBLIC m)
+# Link 'm' only on non-MSVC toolchains.
+if(NOT MSVC)
+  target_link_libraries(inf_esc_core PUBLIC m)
+endif()
 
 # Atomics: prefer built-in shim for arm-none-eabi cross builds.
 set(_ARM_EABI FALSE)
@@ -168,7 +218,6 @@ endif()
 option(INF_ESC_FORCE_ATOMIC_SHIM "Force using built-in atomic shim instead of libatomic" ${_ARM_EABI})
 
 if(CMAKE_CROSSCOMPILING AND (INF_ESC_FORCE_ATOMIC_SHIM OR _ARM_EABI))
-  # Bare-metal: add minimal shim; do not link libatomic.
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/compat/atomic_shim.c")
     target_sources(inf_esc_core PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/compat/atomic_shim.c")
   endif()
@@ -186,15 +235,18 @@ else()
 endif()
 
 # -----------------------------
-# Overlay include (modular)
+# Apply REPRO_FLAGS last to core
 # -----------------------------
-set(_OVERLAY_PATH "${CMAKE_CURRENT_SOURCE_DIR}/boards/${ESC_BOARD_FAMILY}/${ESC_BOARD_TOKEN}/overlay.cmake")
-if(EXISTS "${_OVERLAY_PATH}")
-  include("${_OVERLAY_PATH}")
-  message(STATUS "[Infinity-ESC] Overlay included: boards/${ESC_BOARD_FAMILY}/${ESC_BOARD_TOKEN}/overlay.cmake")
-else()
-  message(STATUS "[Infinity-ESC] No overlay for boards/${ESC_BOARD_FAMILY}/${ESC_BOARD_TOKEN}")
-endif()
+function(inf_apply_repro_flags tgt)
+  set(REPRO_FLAGS "$ENV{REPRO_FLAGS}")
+  if(REPRO_FLAGS)
+    separate_arguments(REPRO_FLAGS_LIST NATIVE_COMMAND "${REPRO_FLAGS}")
+    message(STATUS "[Infinity-ESC] REPRO_FLAGS → ${tgt}: ${REPRO_FLAGS}")
+    target_compile_options(${tgt} PUBLIC ${REPRO_FLAGS_LIST})
+    target_link_options(${tgt} PUBLIC ${REPRO_FLAGS_LIST})
+  endif()
+endfunction()
+inf_apply_repro_flags(inf_esc_core)
 
 # -----------------------------
 # Tests (host-only)
@@ -210,22 +262,21 @@ if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
   list(LENGTH TEST_SOURCES _NUM_TESTS)
   message(STATUS "[Infinity-ESC] Host tests discovered: ${_NUM_TESTS}")
 
-  # Build a tiny target to collect all test executables.
   add_custom_target(inf_core_tests ALL DEPENDS)
 
   set(_TEST_TARGETS)
-
   foreach(TS ${TEST_SOURCES})
     get_filename_component(TNAME "${TS}" NAME_WE)
     add_executable(${TNAME} ${TS})
-    target_link_libraries(${TNAME} PRIVATE inf_esc_core m)
-
+    target_link_libraries(${TNAME} PRIVATE inf_esc_core)
+    if(NOT MSVC)
+      target_link_libraries(${TNAME} PRIVATE m)
+    endif()
     add_test(NAME ${TNAME} COMMAND $<TARGET_FILE:${TNAME}>)
     add_dependencies(inf_core_tests ${TNAME})
     list(APPEND _TEST_TARGETS ${TNAME})
   endforeach()
 
-  # Auto-run tests during build (host only), print results.
   if(INF_ESC_RUN_TESTS_DURING_BUILD)
     add_custom_target(check ALL
             COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure -C $<CONFIG> --timeout 120
@@ -244,7 +295,6 @@ endif()
 # -----------------------------
 # Examples / firmware
 # -----------------------------
-# Guard firmware subtree so Windows host builds never require ARM tools.
 if(NOT INFINITY_EXCLUDE_FIRMWARE)
   add_subdirectory(examples/stm32_firmware)
 else()
