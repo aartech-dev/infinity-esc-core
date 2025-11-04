@@ -1,4 +1,3 @@
-// boards/remora/v10/board_remora_v10.hpp
 #pragma once
 /**
  * @file board_remora_v10.hpp
@@ -7,20 +6,35 @@
  * Contains pin mappings, ADC channels, and peripheral configuration
  * used by firmware and simulation layers. Values are placeholders and
  * should be aligned with the actual schematic.
+ *
+ * All comments are in English.
  */
 
 #include <cstdint>
+#include <inf_esc_core/current_sense.hpp> // CurrentSenseConfig
 
-// Keep this relative include so IDEs resolve it even without configured search paths.
+// Keep this relative include so IDEs resolve it without extra search paths.
 #include "../../mcu/at32f421/include/board_at32f421_common.hpp"
-#include "inf_esc_core/current_sense_defaults.hpp"
+
+// Shared Remora reference constants (supply, current, etc.)
+#if __has_include("../common/remora_reference.hpp")
+  #include "../common/remora_reference.hpp"
+#endif
 
 // Optionally, pull shared current-sense defaults if present.
 #if __has_include("../common/board_current_sense_defaults.hpp")
   #include "../common/board_current_sense_defaults.hpp"
-  #define inf_esc_HAS_REMORA_CS_DEFAULTS 1
+  #define INF_ESC_HAS_REMORA_CS_DEFAULTS 1
 #else
-  #define inf_esc_HAS_REMORA_CS_DEFAULTS 0
+  #define INF_ESC_HAS_REMORA_CS_DEFAULTS 0
+#endif
+
+#if INF_ESC_HAS_REMORA_CS_DEFAULTS
+// IDE hint: forward declare to help CLion resolve the fully qualified symbol.
+// This has zero impact on codegen/linking.
+namespace inf_esc { namespace board { namespace remora {
+  inf_esc_core::CurrentSenseConfig default_current_sense();
+}}}
 #endif
 
 namespace inf_esc_core::board {
@@ -71,10 +85,11 @@ inline void init_board() {
   // Keep empty for now; the MCU-common layer provides weak SystemInit().
 }
 
-#if inf_esc_HAS_REMORA_CS_DEFAULTS
+#if INF_ESC_HAS_REMORA_CS_DEFAULTS
 /** @brief Board-level default current-sense configuration (if available). */
-inline auto current_sense_defaults() {
-  return default_current_sense();
+inline inf_esc_core::CurrentSenseConfig current_sense_defaults() {
+  // Source from Remora common defaults (fully-qualified to avoid ambiguity)
+  return ::inf_esc::board::remora::default_current_sense();
 }
 #endif
 
