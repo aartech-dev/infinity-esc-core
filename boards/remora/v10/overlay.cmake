@@ -1,46 +1,58 @@
-# boards/remora/v10/overlay.cmake
 # Remora v1.0 (AT32F421) overlay: minimal footprint, six-step only.
-# NOTE:
-# - Flash/RAM budget reflects the small AT32F421 part used on v1.0.
-# - Do NOT (re)define MCU macros here; those come from top-level CMake.
+# Notes:
+# - Keep link-time specs on the final firmware target only (avoid duplicates).
+# - Do not touch ESC_HAVE_ESCAPE32_LOG here; root CMake controls it.
 
 # ----------------------------
 # Memory budget (for maps/logs)
 # ----------------------------
-set(ESC_FLASH_KB 64)   # total device flash (approx)
-set(ESC_RAM_KB   16)
-# A/B bank guidance (used by linker if you add a custom script later)
-set(ESC_SLOT_A_KB 26)
-set(ESC_SLOT_B_KB 26)
+set(ESC_FLASH_KB   64)
+set(ESC_RAM_KB     16)
+set(ESC_SLOT_A_KB  26)
+set(ESC_SLOT_B_KB  26)
 add_link_options(-Wl,--defsym,ESC_SLOT_A_MAX=${ESC_SLOT_A_KB}*1024)
 
 # ---------------------------------
 # Keep binary small and deterministic
 # ---------------------------------
-# Common shrink flags (Os, GC-sections, no exceptions/RTTI, nano nosys, LTO)
 target_compile_options(inf_esc_core PUBLIC
-        -Os -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti)
-target_link_options(inf_esc_core PUBLIC
-        -Wl,--gc-sections --specs=nano.specs --specs=nosys.specs)
-# Try IPO/LTO if supported
-include(CheckIPOSupported)
-check_ipo_supported(RESULT _ipo)
-if(_ipo)
-    set_property(TARGET inf_esc_core PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
-endif()
+        # GCC/Clang size/section flags
+        $<$<OR:$<C_COMPILER_ID:GNU>,$<C_COMPILER_ID:Clang>,$<C_COMPILER_ID:AppleClang>>:-Os -ffunction-sections -fdata-sections>
+        # C++-only flags on GCC/Clang
+        $<$<AND:$<COMPILE_LANGUAGE:CXX>,$<OR:$<C_COMPILER_ID:GNU>,$<C_COMPILER_ID:Clang>,$<C_COMPILER_ID:AppleClang>>>:-fno-exceptions -fno-rtti>
+        # MSVC-friendly minimal analogues (no-op on others)
+        $<$<C_COMPILER_ID:MSVC>:/Oi /Gy>
+)
 
 # -------------------------
 # Feature gating for v1.0
 # -------------------------
-# Six-step only; keep advanced telemetry/command bus off to save flash.
 target_compile_definitions(inf_esc_core PUBLIC
         ESC_BOARD_REMORA_V10
         ESC_COMM_SIX_STEP=1
         ESC_FEATURE_TLM_V1=1
         ESC_FEATURE_TLM_V2=0
         ESC_FEATURE_CMD_BUS=0
-        ESC_HAVE_ESCAPE32_LOG=0
         ESC_TLM_SMOKE_DISABLED=1
+)
+
+# -------------------------------
+# Mandatory HAL mappings (AT32F421)
+# -------------------------------
+target_compile_definitions(inf_esc_core PUBLIC
+        AT32F421_PWM_TIMER=TIM1
+        AT32F421_PWM_DEADTIME_NS=500
+        AT32F421_PWM_FREQUENCY_HZ=24000
+
+        AT32F421_ADC_I_PHASE_CH=ADC_Channel_1
+        AT32F421_ADC_VBUS_CH=ADC_Channel_2
+        AT32F421_ADC_TEMP_CH=ADC_Channel_16
+
+        AT32F421_DMA_PWM_TX=DMA1_Channel5
+        AT32F421_DMA_ADC_RX=DMA1_Channel1
+
+        AT32F421_UART_DEBUG=USART1
+        AT32F421_DSHOT_MODE=600
 )
 
 # -------------------------------
@@ -50,12 +62,21 @@ target_sources(inf_esc_core PRIVATE
         ${CMAKE_SOURCE_DIR}/boards/board_common.hpp
         ${CMAKE_SOURCE_DIR}/boards/remora/v10/board_remora_v10.hpp
         ${CMAKE_SOURCE_DIR}/boards/remora/common/board_current_sense_defaults.hpp
+        ${CMAKE_SOURCE_DIR}/include/inf_esc_core/hal/require_at32f421.hpp
 )
 set_source_files_properties(
         ${CMAKE_SOURCE_DIR}/boards/board_common.hpp
         ${CMAKE_SOURCE_DIR}/boards/remora/v10/board_remora_v10.hpp
         ${CMAKE_SOURCE_DIR}/boards/remora/common/board_current_sense_defaults.hpp
+        ${CMAKE_SOURCE_DIR}/include/inf_esc_core/hal/require_at32f421.hpp
         PROPERTIES HEADER_FILE_ONLY TRUE
+)
+
+# -------------------------------------------
+# Add minimal HAL compatibility shim for v1.0
+# -------------------------------------------
+target_sources(inf_esc_core PRIVATE
+        ${CMAKE_SOURCE_DIR}/src/hw/hal_compat_shim.cpp
 )
 
 message(STATUS "[Infinity-ESC] Remora v1.0 overlay: six-step, minimal features, flash=${ESC_FLASH_KB}k")
