@@ -1,5 +1,15 @@
+/**
+ * @file current_sense.cpp
+ * @brief Runtime current-sense conversion and calibration utilities.
+ *
+ * This file intentionally contains no board-specific references.
+ * Defaults (if needed) are obtained via default_current_sense() from
+ * current_sense_defaults.cpp, which may be overridden by a board hook.
+ */
+
 #include "inf_esc_core/current_sense.hpp"
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 
 namespace inf_esc_core {
@@ -7,19 +17,6 @@ namespace inf_esc_core {
 static std::atomic<CurrentSenseConfig> g_cfg{};
 static std::atomic<int32_t> g_off_ia{0};
 static std::atomic<int32_t> g_off_ib{0};
-
-CurrentSenseConfig board_current_sense_defaults() {
-  CurrentSenseConfig c{};
-  c.vref      = 3.3f;
-  c.adc_bits  = 12;
-  c.r_shunt_ohm = 0.0010f;
-  c.gain        = 20.0f;
-  c.mid_counts  = 2048;
-  c.abs_i_max_A = 200.0f;
-  c.calib_samples  = 512;
-  c.calib_delay_us = 50;
-  return c;
-}
 
 static inline float counts_to_current_A(int32_t counts, const CurrentSenseConfig& c) {
   const int32_t max_counts = (1 << c.adc_bits) - 1;
