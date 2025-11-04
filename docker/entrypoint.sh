@@ -24,7 +24,7 @@ trap 'echo "[entrypoint] failed at line $LINENO"; exit 99' ERR
 : "${GIT_TAG_GLOB:=v*}"
 : "${GIT_DEPTH:=1}"
 
-# Niceness
+# Niceness (optional)
 : "${NICE_LEVEL:=0}"
 : "${IONICE_CLASS:=2}"
 : "${IONICE_PRIORITY:=0}"
@@ -97,9 +97,9 @@ case "$SOURCE_MODE" in
     ;;
 esac
 
-# Normalize line endings in CMake files (Windows CRLF → LF) to avoid Ninja lex errors
+# Normalize line endings (Windows CRLF → LF) to avoid Ninja lex errors
 if command -v sed >/dev/null 2>&1; then
-  find /work/src -type f \( -name "CMakeLists.txt" -o -name "*.cmake" \) -exec sed -i 's/\r$//' {} +
+  find /work/src -type f \( -name "CMakeLists.txt" -o -name "*.cmake" -o -name "*.sh" \) -exec sed -i 's/\r$//' {} +
 fi
 
 # ----- Build env ----------------------------------------------------------------
@@ -110,11 +110,22 @@ export CMAKE_BUILD_PARALLEL_LEVEL="$BUILD_JOBS" MAKEFLAGS="-j$BUILD_JOBS"
 log "[entrypoint] jobs=$BUILD_JOBS"
 log "[entrypoint] generator=$CMAKE_GENERATOR type=$BUILD_TYPE modes=$BUILD_MODES boards=$BOARDS"
 
+# Optional niceness/ionice
+NICE_PREFIX=(nice "-n" "$NICE_LEVEL")
+if command -v ionice >/dev/null 2>&1; then IONICE_PREFIX=(ionice "-c" "$IONICE_CLASS" "-n" "$IONICE_PRIORITY"); else IONICE_PREFIX=(); fi
+
 # ----- Matrix -------------------------------------------------------------------
 IFS=',' read -r -a MODES_ARR <<< "$BUILD_MODES"
 if [[ "$BOARDS" == "auto" ]]; then
   if [[ -d /work/src/boards ]]; then
-    mapfile -t BOARDS_ARR < <(cd /work/src/boards && find remora -maxdepth 2 -type d -name "v*" -printf "boards/%p\n" | sort)
+    # Generic: detect boards/<family>/v*
+    mapfile -t BOARDS_ARR < <(
+      cd /work/src/boards && \
+      find . -mindepth 2 -maxdepth 2 -type d -name "v*" \
+      | sed -E 's#^\./##' \
+      | awk -F/ '{print "boards/"$1"/"$2}' \
+      | sort -u
+    )
   else
     log "[entrypoint] boards tree not found; empty matrix"; BOARDS_ARR=()
   fi
@@ -129,9 +140,9 @@ TARGETS="$(echo "$TARGETS" | tr ',' ' ')"
 
 # ----- Build --------------------------------------------------------------------
 for BOARD in "${BOARDS_ARR[@]:-}"; do
-  BOARD_TOKEN="$(basename "$BOARD")"               # v10 / v12 / v20
-  BOARD_FAMILY="$(basename "$(dirname "$BOARD")")" # remora
-  BOARD_LAST="${BOARD_FAMILY}_${BOARD_TOKEN}"
+  BOARD_TOKEN="$(basename "$BOARD")"               # v10 / v12 / v20 / ...
+  BOARD_FAMILY="$(basename "$(dirname "$BOARD")")" # remora / <family> / ...
+  BOARD_LAST="${BOARD_FAMILY}_${BOARD_TOKEN}"      # canonical id: remora_v10
 
   for MODE in "${MODES_ARR[@]}"; do
     log "[build] board=${BOARD_LAST} mode=${MODE}"
@@ -139,17 +150,18 @@ for BOARD in "${BOARDS_ARR[@]:-}"; do
     rm -rf "$BUILD_DIR"
     mkdir -p "$BUILD_DIR"
 
+    "${NICE_PREFIX[@]}" "${IONICE_PREFIX[@]}" \
     cmake -S /work/src -B "$BUILD_DIR" -G "$CMAKE_GENERATOR" \
       -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
       "-D${CMAKE_BUILD_PROFILE_VAR}=${MODE}" \
-      "-DESC_BOARD=${BOARD_TOKEN}" \
+      "-DESC_BOARD=${BOARD_LAST}" \
       -DINFINITY_BUILD_MCU=ON \
       -DINFINITY_ENABLE_TESTS=OFF \
       -DINFINITY_BUILD_EXAMPLES=OFF \
       -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY
 
     for tgt in $TARGETS; do
-      cmake --build "$BUILD_DIR" --target "$tgt" -j "$BUILD_JOBS"
+      "${NICE_PREFIX[@]}" "${IONICE_PREFIX[@]}" cmake --build "$BUILD_DIR" --target "$tgt" -j "$BUILD_JOBS"
     done
 
     OUT_DIR="${OUTPUT_DIR}/boards/${BOARD_FAMILY}/${BOARD_TOKEN}/${MODE}"
