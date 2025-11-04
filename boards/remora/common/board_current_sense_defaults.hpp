@@ -9,23 +9,20 @@
 
 #include <inf_esc_core/current_sense.hpp>
 
-namespace inf_esc::board::remora {
+namespace inf_esc_core::board::remora {
+/** Optional helpers/constants here... */
+}
 
-  /**
-   * @brief Default current-sense calibration for Remora boards.
-   * These values should be refined based on actual hardware measurement.
-   */
-  inline inf_esc_core::CurrentSenseConfig default_current_sense() {
+// Exposed board hook for core:
+inline inf_esc_core::CurrentSenseConfig board_default_current_sense() {
     inf_esc_core::CurrentSenseConfig cfg{};
-    cfg.vref          = 3.3f;
-    cfg.adc_bits      = 12;
-    cfg.r_shunt_ohm   = 0.0010f;   // 1 mΩ shunt resistor
-    cfg.gain          = 20.0f;     // INA gain
-    cfg.mid_counts    = 2048;      // 12-bit midpoint
-    cfg.abs_i_max_A   = 200.0f;    // Max measurable current
-    cfg.calib_samples = 512;
+    cfg.vref           = 3.3f;
+    cfg.adc_bits       = 12;
+    cfg.r_shunt_ohm    = 0.0010f;
+    cfg.gain           = 20.0f;
+    cfg.mid_counts     = 2048;
+    cfg.abs_i_max_A    = 200.0f;
+    cfg.calib_samples  = 512;
     cfg.calib_delay_us = 50;
     return cfg;
-  }
-
-} // namespace inf_esc::board::remora
+}
