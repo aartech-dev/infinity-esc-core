@@ -1,5 +1,6 @@
 # Top-level CMake for Infinity-ESC Core (modular board structure)
 # All comments are in English (per project rules).
+# Placeholder: CMK-v110-core
 
 cmake_minimum_required(VERSION 3.20)
 
@@ -39,6 +40,12 @@ option(EMIT_DEBUG_ARTIFACTS      "Keep ELF/MAP/LST next to firmware.bin" OFF)
 option(INFINITY_EXCLUDE_FIRMWARE "Exclude MCU firmware targets (host-only builds)" OFF)
 
 # -----------------------------
+# Test execution quality-of-life
+# -----------------------------
+# Run ctest automatically during build on host (prints results). Disable if undesirable.
+option(INF_ESC_RUN_TESTS_DURING_BUILD "Run unit tests automatically during build on host" ON)
+
+# -----------------------------
 # Extract board family/token
 # -----------------------------
 # Expect ESC_BOARD as "<family>_<token>".
@@ -55,6 +62,7 @@ message(STATUS "[Infinity-ESC] ESC_ENABLE_ESCAPE32_LOG=${ESC_ENABLE_ESCAPE32_LOG
 message(STATUS "[Infinity-ESC] INFINITY_BUILD_MCU=${INFINITY_BUILD_MCU}")
 message(STATUS "[Infinity-ESC] INFINITY_BUILD_HOST_TESTS=${INFINITY_BUILD_HOST_TESTS}")
 message(STATUS "[Infinity-ESC] EMIT_DEBUG_ARTIFACTS=${EMIT_DEBUG_ARTIFACTS}")
+message(STATUS "[Infinity-ESC] INF_ESC_RUN_TESTS_DURING_BUILD=${INF_ESC_RUN_TESTS_DURING_BUILD}")
 
 # -----------------------------
 # Sources (modular, no hardcoding)
@@ -72,6 +80,11 @@ if(ESC_MCU STREQUAL "at32f421")
 else()
   # Otherwise remove the AT32 HAL
   list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_at32f421\\.cpp$")
+endif()
+
+# === Exclude GNU inline-asm atomic shim on host (MSVC or non-cross builds) ===
+if(MSVC OR NOT CMAKE_CROSSCOMPILING)
+  list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/compat/atomic_shim\\.c$")
 endif()
 
 add_library(inf_esc_core ${INF_ESC_CORE_SOURCES})
@@ -194,13 +207,36 @@ endif()
 if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
   enable_testing()
   file(GLOB TEST_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cpp")
+  list(LENGTH TEST_SOURCES _NUM_TESTS)
+  message(STATUS "[Infinity-ESC] Host tests discovered: ${_NUM_TESTS}")
+
+  # Build a tiny target to collect all test executables.
   add_custom_target(inf_core_tests ALL DEPENDS)
+
+  set(_TEST_TARGETS)
+
   foreach(TS ${TEST_SOURCES})
     get_filename_component(TNAME "${TS}" NAME_WE)
     add_executable(${TNAME} ${TS})
     target_link_libraries(${TNAME} PRIVATE inf_esc_core m)
-    add_test(NAME ${TNAME} COMMAND ${TNAME})
+
+    add_test(NAME ${TNAME} COMMAND $<TARGET_FILE:${TNAME}>)
+    add_dependencies(inf_core_tests ${TNAME})
+    list(APPEND _TEST_TARGETS ${TNAME})
   endforeach()
+
+  # Auto-run tests during build (host only), print results.
+  if(INF_ESC_RUN_TESTS_DURING_BUILD)
+    add_custom_target(check ALL
+            COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure -C $<CONFIG> --timeout 120
+            DEPENDS ${_TEST_TARGETS}
+            WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+            COMMENT "Running unit tests with ctest (output on failure)"
+    )
+    message(STATUS "[Infinity-ESC] Host tests will run automatically during build (check target).")
+  else()
+    message(STATUS "[Infinity-ESC] Host tests configured; auto-run disabled. Invoke: ctest --output-on-failure")
+  endif()
 else()
   message(STATUS "[Infinity-ESC] Skipping unit tests (BUILD_TESTING=OFF or cross-compiling).")
 endif()
