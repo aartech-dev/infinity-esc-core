@@ -18,6 +18,7 @@
 #include <inf_esc_core/adc_watchdog.hpp>
 #include <inf_esc_core/config_store.hpp>
 #include <inf_esc_core/current_sense.hpp>
+#include <inf_esc_core/current_sense_defaults.hpp>
 
 // Telemetry & command bus
 #include <inf_esc_core/telemetry_frames.hpp>
@@ -98,7 +99,7 @@ int main() {
   safety_ns::adcwd_init(awd);
 
   // Current sense configuration + auto offset calibration
-  auto cs_cfg = control::board_current_sense_defaults();
+  const auto cs_cfg = control::default_current_sense();
   control::current_sense_init(cs_cfg, true);
 
   // Controllers & limiters
