@@ -1,7 +1,12 @@
+# boards/remora/v10/overlay.cmake
 # Remora v1.0 (AT32F421) overlay: minimal footprint, six-step only.
-# Notes:
-# - Keep link-time specs on the final firmware target only (avoid duplicates).
-# - Do not touch ESC_HAVE_ESCAPE32_LOG here; root CMake controls it.
+
+# Bring in shared defaults for Remora family (sets ESC_MCU if empty)
+include("${CMAKE_CURRENT_LIST_DIR}/../common/remora_reference.cmake")
+remora_apply_defaults()
+
+# If this board must be AT32F421, enforce it (hard fail on mismatch)
+remora_require_mcu("at32f421")
 
 # ----------------------------
 # Memory budget (for maps/logs)
@@ -10,7 +15,9 @@ set(ESC_FLASH_KB   64)
 set(ESC_RAM_KB     16)
 set(ESC_SLOT_A_KB  26)
 set(ESC_SLOT_B_KB  26)
-add_link_options(-Wl,--defsym,ESC_SLOT_A_MAX=${ESC_SLOT_A_KB}*1024)
+
+# Keep link-time specs on the final firmware target only (avoid MSVC noise):
+# add_link_options(-Wl,--defsym,ESC_SLOT_A_MAX=${ESC_SLOT_A_KB}*1024)
 
 # ---------------------------------
 # Keep binary small and deterministic
@@ -18,7 +25,7 @@ add_link_options(-Wl,--defsym,ESC_SLOT_A_MAX=${ESC_SLOT_A_KB}*1024)
 target_compile_options(inf_esc_core PUBLIC
         # GCC/Clang size/section flags
         $<$<OR:$<C_COMPILER_ID:GNU>,$<C_COMPILER_ID:Clang>,$<C_COMPILER_ID:AppleClang>>:-Os -ffunction-sections -fdata-sections>
-        # C++-only flags on GCC/Clang
+        # C++ only flags on GCC/Clang
         $<$<AND:$<COMPILE_LANGUAGE:CXX>,$<OR:$<C_COMPILER_ID:GNU>,$<C_COMPILER_ID:Clang>,$<C_COMPILER_ID:AppleClang>>>:-fno-exceptions -fno-rtti>
         # MSVC-friendly minimal analogues (no-op on others)
         $<$<C_COMPILER_ID:MSVC>:/Oi /Gy>
@@ -62,12 +69,14 @@ target_sources(inf_esc_core PRIVATE
         ${CMAKE_SOURCE_DIR}/boards/board_common.hpp
         ${CMAKE_SOURCE_DIR}/boards/remora/v10/board_remora_v10.hpp
         ${CMAKE_SOURCE_DIR}/boards/remora/common/board_current_sense_defaults.hpp
+        ${CMAKE_SOURCE_DIR}/boards/remora/common/remora_reference.hpp
         ${CMAKE_SOURCE_DIR}/include/inf_esc_core/hal/require_at32f421.hpp
 )
 set_source_files_properties(
         ${CMAKE_SOURCE_DIR}/boards/board_common.hpp
         ${CMAKE_SOURCE_DIR}/boards/remora/v10/board_remora_v10.hpp
         ${CMAKE_SOURCE_DIR}/boards/remora/common/board_current_sense_defaults.hpp
+        ${CMAKE_SOURCE_DIR}/boards/remora/common/remora_reference.hpp
         ${CMAKE_SOURCE_DIR}/include/inf_esc_core/hal/require_at32f421.hpp
         PROPERTIES HEADER_FILE_ONLY TRUE
 )
