@@ -1,8 +1,12 @@
-# Remora v2.0 (AT32F421) overlay: compact image, twelve-step planned (keep macro).
-# Notes:
-# - Keep specs only on the final firmware target; avoid duplication.
-# - Do not define ESC_HAVE_ESCAPE32_LOG here; root CMake controls it.
-# - Until twelve-step lands, six-step remains the effective runtime path.
+# Remora v2.0 (AT32F421) overlay: compact image, twelve-step planned (six-step active).
+# All comments are in English.
+
+# Bring in shared defaults for Remora family (sets ESC_MCU if empty)
+include("${CMAKE_CURRENT_LIST_DIR}/../common/remora_reference.cmake")
+remora_apply_defaults()
+
+# This board is AT32F421-only; hard fail on mismatch
+remora_require_mcu("at32f421")
 
 # ----------------------------
 # Memory budget
@@ -11,7 +15,7 @@ set(ESC_FLASH_KB   64)
 set(ESC_RAM_KB     16)
 set(ESC_SLOT_A_KB  26)
 set(ESC_SLOT_B_KB  26)
-add_link_options(-Wl,--defsym,ESC_SLOT_A_MAX=${ESC_SLOT_A_KB}*1024)
+# Keep link-time symbol emission in firmware CMake (not here).
 
 # ---------------------------------
 # Keep binary small and deterministic
@@ -21,13 +25,13 @@ target_compile_options(inf_esc_core PUBLIC
         $<$<OR:$<C_COMPILER_ID:GNU>,$<C_COMPILER_ID:Clang>,$<C_COMPILER_ID:AppleClang>>:-Os -ffunction-sections -fdata-sections>
         # C++-only flags on GCC/Clang
         $<$<AND:$<COMPILE_LANGUAGE:CXX>,$<OR:$<C_COMPILER_ID:GNU>,$<C_COMPILER_ID:Clang>,$<C_COMPILER_ID:AppleClang>>>:-fno-exceptions -fno-rtti>
-        # MSVC-friendly minimal analogues
+        # MSVC-friendly minimal analogues (no-op on others)
         $<$<C_COMPILER_ID:MSVC>:/Oi /Gy>
 )
 
 # Optional: enable IPO if supported
 include(CheckIPOSupported)
-check_ipo_supported(RESULT _ipo_v20)
+check_ipo_supported(RESULT _ipo_v20 OUTPUT _ipo_msg_v20)
 if(_ipo_v20)
     set_property(TARGET inf_esc_core PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
 endif()
@@ -35,8 +39,8 @@ endif()
 # ------------------------
 # Feature gating for v2.0
 # ------------------------
-# Keep the twelve-step macro available for when the implementation lands.
-# Runtime remains six-step until code is merged.
+# Keep the twelve-step macro available (implementation pending).
+# Runtime remains six-step until code lands.
 target_compile_definitions(inf_esc_core PUBLIC
         ESC_BOARD_REMORA_V20
         ESC_COMM_TWELVE_STEP=1
@@ -50,7 +54,7 @@ target_compile_definitions(inf_esc_core PUBLIC
 # -------------------------------
 # Mandatory HAL mappings (AT32F421)
 # -------------------------------
-# Mirror v1.0/v1.2 mappings unless v2.0 PCB differs; adjust here if the pinout changes.
+# Mirror v1.0/v1.2 unless v2.0 PCB differs; adjust here if pinout changes.
 target_compile_definitions(inf_esc_core PUBLIC
         AT32F421_PWM_TIMER=TIM1
         AT32F421_PWM_DEADTIME_NS=500
@@ -74,12 +78,14 @@ target_sources(inf_esc_core PRIVATE
         ${CMAKE_SOURCE_DIR}/boards/board_common.hpp
         ${CMAKE_SOURCE_DIR}/boards/remora/v20/board_remora_v20.hpp
         ${CMAKE_SOURCE_DIR}/boards/remora/common/board_current_sense_defaults.hpp
+        ${CMAKE_SOURCE_DIR}/boards/remora/common/remora_reference.hpp
         ${CMAKE_SOURCE_DIR}/include/inf_esc_core/hal/require_at32f421.hpp
 )
 set_source_files_properties(
         ${CMAKE_SOURCE_DIR}/boards/board_common.hpp
         ${CMAKE_SOURCE_DIR}/boards/remora/v20/board_remora_v20.hpp
         ${CMAKE_SOURCE_DIR}/boards/remora/common/board_current_sense_defaults.hpp
+        ${CMAKE_SOURCE_DIR}/boards/remora/common/remora_reference.hpp
         ${CMAKE_SOURCE_DIR}/include/inf_esc_core/hal/require_at32f421.hpp
         PROPERTIES HEADER_FILE_ONLY TRUE
 )
