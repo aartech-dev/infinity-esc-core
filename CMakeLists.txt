@@ -60,14 +60,23 @@ endif()
 # HAL selection (host vs MCU) — ensure exactly one HAL is compiled
 # -----------------------------
 if(INFINITY_BUILD_MCU)
-  # MCU build: remove host shim; keep vendor HAL(s), board overlay will further constrain if needed
+  # MCU build: drop host shim; keep vendor HAL(s)
   list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_compat_shim\\.cpp$")
+  list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_stm32\\.cpp$")       # pruned later by ESC_MCU if needed
+  list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_at32f421\\.cpp$")    # pruned later by ESC_MCU if needed
 else()
-  # Host build: use only compatibility shim; drop any vendor-specific HALs to avoid duplicate symbols
+  # Host build: compile ONLY the compatibility shim to provide adc_read_latest(), etc.
   list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_stm32\\.cpp$")
   list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_at32f421\\.cpp$")
-  # (If other HALs exist later, add more filters here.)
+  # Ensure shim is present explicitly (avoid glob edge cases in CI)
+  set(_HAL_SHIM "${CMAKE_CURRENT_SOURCE_DIR}/src/hw/hal_compat_shim.cpp")
+  if(EXISTS "${_HAL_SHIM}")
+    list(APPEND INF_ESC_CORE_SOURCES "${_HAL_SHIM}")
+  else()
+    message(FATAL_ERROR "Host build requires ${_HAL_SHIM} but it was not found.")
+  endif()
 endif()
+
 
 add_library(inf_esc_core ${INF_ESC_CORE_SOURCES})
 
