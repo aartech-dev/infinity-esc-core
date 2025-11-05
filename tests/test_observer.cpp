@@ -1,12 +1,12 @@
 #include <cassert>
 #include <cmath>
-#include <infinity_esc_core/observer.hpp>
+#include <inf_esc_core/observer.hpp>
 
 // Minimal smoke test for the VoltageModelPLL observer: reset + update monotonic theta wrap.
 static inline bool in_0_2pi(float x) { return x >= 0.0f && x < 6.28318530718f; }
 
 int main() {
-  using namespace infinity_esc_core;
+  using namespace inf_esc_core;
 
   ObserverConfig ocfg{};
   VoltageModelPLL obs(ocfg);

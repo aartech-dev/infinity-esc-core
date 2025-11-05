@@ -1,9 +1,9 @@
 #include <cassert>
-#include <infinity_esc_core/config_store.hpp>
+#include <inf_esc_core/config_store.hpp>
 
 // Ensures cfg_defaults/cfg_load/cfg_save paths are callable on host.
 int main() {
-  using namespace infinity_esc_core;
+  using namespace inf_esc_core;
 
   EscConfig cfg{};
   if (!cfg_load(cfg)) {
@@ -19,7 +19,7 @@ int main() {
   // Basic check on a couple of fields existence after load/defaults
   EscConfig tmp{};
   bool ok2 = cfg_load(tmp);
-  (void)ok2; // if host has no persistence, this can be false; test is smoke-level
+  (void)ok2; // if the host has no persistence, this can be false; test is smoke-level
 
   return 0;
 }

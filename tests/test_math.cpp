@@ -1,15 +1,15 @@
 #include <cassert>
 #include <cmath>
 #include <algorithm>   // std::max
-#include <infinity_esc_core/transform.hpp>
-#include <infinity_esc_core/svpwm.hpp>
+#include <inf_esc_core/transform.hpp>
+#include <inf_esc_core/svpwm.hpp>
 
 static inline bool approx(float a, float b, float eps=1e-4f) {
   return std::fabs(a-b) <= eps * (1.0f + std::max(std::fabs(a), std::fabs(b)));
 }
 
 int main() {
-  using namespace infinity_esc_core;
+  using namespace inf_esc_core;
 
   // --- Clarke/Park invertibility round-trip ---
   const float ia = 1.23f, ib = -0.42f;

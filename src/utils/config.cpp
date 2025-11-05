@@ -1,6 +1,6 @@
-#include "infinity_esc_core/config.hpp"
+#include "inf_esc_core/config.hpp"
 
-namespace infinity::esc {
+namespace inf_esc_core {
 
   // Static default instance
   static ESCConfig default_cfg{};
@@ -9,4 +9,4 @@ namespace infinity::esc {
     return default_cfg;
   }
 
-} // namespace infinity::esc
+} // namespace inf_esc

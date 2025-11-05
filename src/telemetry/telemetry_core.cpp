@@ -1,8 +1,8 @@
-#include "infinity_esc_core/telemetry_core.hpp"
+#include "inf_esc_core/telemetry_core.hpp"
 #include <cstring>
 #include <cstdio>
 
-namespace infinity::esc {
+namespace inf_esc_core {
 
 TelemetryCore::TelemetryCore() = default;
 
@@ -37,7 +37,7 @@ void TelemetryCore::sendFrame(const TelemetryFrame& frame) {
     _uart->tx(frame.crc);
 }
 
-void TelemetryCore::sendStatus(infinity_esc_core::SafetyState state,
+void TelemetryCore::sendStatus(inf_esc_core::SafetyState state,
                                float voltage,
                                float current,
                                float temperature) {
@@ -131,4 +131,4 @@ void TelemetryCore::sendResponse(TelemetryCommandID id, const void* data, std::u
     _uart->tx(resp.crc);
 }
 
-} // namespace infinity::esc
+} // namespace inf_esc

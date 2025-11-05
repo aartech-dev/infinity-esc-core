@@ -1,9 +1,24 @@
-#include "infinity_esc_core/config_store.hpp"
+// config_store.cpp
+#include "inf_esc_core/config_store.hpp"
 #include <cstdint>
 #include <cstring>
 #include <algorithm>
 
-namespace infinity_esc_core {
+/* NOTE: All comments in English by project policy. */
+
+#if defined(__has_cpp_attribute)
+  #if __has_cpp_attribute(gnu::weak)
+    #define WEAK [[gnu::weak]]
+  #else
+    #define WEAK
+  #endif
+#elif defined(__GNUC__)
+  #define WEAK __attribute__((weak))
+#else
+  #define WEAK
+#endif
+
+namespace inf_esc_core {
 
 // ---------- CRC32 (poly 0xEDB88320) ----------
 static uint32_t crc32(const void* data, size_t n) {
@@ -27,18 +42,18 @@ struct Stored {
 
 // Weak hooks for platform persistence (Flash/NVRAM). Provide overrides
 // in the board layer if needed. Default: RAM-backed singleton (non-persistent).
-extern "C" __attribute__((weak))
+extern "C" WEAK
 bool platform_cfg_read(Stored& out) {
-  static bool have = false;
+  static bool   have   = false;
   static Stored shadow{};
   if (!have) return false;
   out = shadow;
   return true;
 }
 
-extern "C" __attribute__((weak))
+extern "C" WEAK
 bool platform_cfg_write(const Stored& in) {
-  static bool have = false;
+  static bool   have   = false;
   static Stored shadow{};
   shadow = in;
   have = true;
@@ -98,4 +113,4 @@ bool cfg_save(const EscConfig& cfg_in) {
   return platform_cfg_write(st);
 }
 
-} // namespace infinity_esc_core
+} // namespace inf_esc_core

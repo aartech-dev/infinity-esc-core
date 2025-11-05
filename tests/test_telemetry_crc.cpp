@@ -2,21 +2,21 @@
 #include <cstdint>
 #include <cstring>
 
-#include <infinity_esc_core/telemetry_core.hpp>
-#include <infinity_esc_core/safety.hpp>
+#include <inf_esc_core/telemetry_core.hpp>
+#include <inf_esc_core/safety.hpp>
 
 // Minimal tx-only smoke helper. UartDriver's methods are non-virtual, so we
 // don't rely on overriding here; the goal is just to exercise code paths.
-namespace infinity::esc::drv {
+namespace inf_esc_core::drv {
   struct UartDriverMock : UartDriver {
     uint8_t last = 0;           // simple side effect accumulator
     void tx(uint8_t b) { last ^= b; }   // shadowing (not override)
     bool rx(uint8_t&) { return false; } // unused here
   };
-} // namespace infinity::esc::drv
+} // namespace inf_esc::drv
 
 int main() {
-  using namespace infinity::esc;
+  using namespace inf_esc_core;
 
   TelemetryCore tlm;
   drv::UartDriverMock mock;
@@ -55,7 +55,7 @@ int main() {
   tlm.processCommand(cmd);
 
   // ---- sendStatus smoke path (SafetyState is defined in safety.hpp) ----
-  tlm.sendStatus(static_cast<infinity_esc_core::SafetyState>(0),
+  tlm.sendStatus(static_cast<inf_esc_core::SafetyState>(0),
                  12.0f, 0.5f, 30.0f);
 
   return 0;

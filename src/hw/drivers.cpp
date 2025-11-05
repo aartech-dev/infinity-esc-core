@@ -1,7 +1,7 @@
-#include "infinity_esc_core/drivers.hpp"
+#include "inf_esc_core/drivers.hpp"
 #include <cstdio>
 
-namespace infinity::esc::drv {
+namespace inf_esc_core::drv {
 
   void UartDriver::tx(uint8_t data) const {
     // Stub: print to stdout for simulation
@@ -14,4 +14,4 @@ namespace infinity::esc::drv {
     return false;
   }
 
-} // namespace infinity::esc::drv
+} // namespace inf_esc::drv

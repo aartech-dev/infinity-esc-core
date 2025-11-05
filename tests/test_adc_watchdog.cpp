@@ -1,9 +1,9 @@
 #include <cassert>
-#include <infinity_esc_core/adc_watchdog.hpp>
+#include <inf_esc_core/adc_watchdog.hpp>
 
 // ADC watchdog API smoke tests: init -> no instant faults with defaults.
 int main() {
-  using namespace infinity_esc_core;
+  using namespace inf_esc_core;
 
   AdcWdConfig cfg{};
   cfg.ia_min = 1;   cfg.ia_max = 4094;

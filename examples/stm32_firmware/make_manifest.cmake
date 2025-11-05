@@ -1,0 +1,21 @@
+# examples/stm32_firmware/make_manifest.cmake
+# Write a tiny build manifest as JSON.
+
+file(WRITE "${OUT}" "{\n")
+file(APPEND "${OUT}" "  \"product\": \"Infinity-ESC Core example\",\n")
+file(APPEND "${OUT}" "  \"git\": \"${GIT_DESC}\",\n")
+file(APPEND "${OUT}" "  \"mcu\": \"${MCU}\",\n")
+file(APPEND "${OUT}" "  \"board\": {\n")
+file(APPEND "${OUT}" "    \"id\": \"${BOARD}\",\n")
+file(APPEND "${OUT}" "    \"family\": \"${BOARD_FAMILY}\",\n")
+file(APPEND "${OUT}" "    \"variant\": \"${BOARD_VARIANT}\"\n")
+file(APPEND "${OUT}" "  },\n")
+file(APPEND "${OUT}" "  \"profile\": \"${PROFILE}\",\n")
+file(APPEND "${OUT}" "  \"step_mode\": \"${STEP_MODE}\",\n")
+file(APPEND "${OUT}" "  \"toolchain\": {\n")
+file(APPEND "${OUT}" "    \"cxx_id\": \"${CXX_ID}\",\n")
+file(APPEND "${OUT}" "    \"cxx_ver\": \"${CXX_VER}\"\n")
+file(APPEND "${OUT}" "  },\n")
+file(APPEND "${OUT}" "  \"compile_options\": \"${CXX_FLAGS}\",\n")
+file(APPEND "${OUT}" "  \"link_options\": \"${LINK_FLAGS}\"\n")
+file(APPEND "${OUT}" "}\n")

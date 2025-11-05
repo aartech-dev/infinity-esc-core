@@ -1,5 +1,5 @@
-#include "infinity_esc_core/svpwm.hpp"
-#include "infinity_esc_core/hal_stm32.hpp"
+#include "inf_esc_core/svpwm.hpp"
+#include "inf_esc_core/hal_stm32.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -29,7 +29,7 @@ inline float norm01_to_pm1(float x01) {
 
 } // namespace
 
-namespace infinity_esc_core {
+namespace inf_esc_core {
 
 void svpwm_modulate(float v_alpha, float v_beta, float vbus,
                     float& out_da, float& out_db, float& out_dc)
@@ -108,7 +108,7 @@ void svpwm_apply(float v_alpha, float v_beta, float vbus)
 {
   float da, db, dc;
   svpwm_modulate(v_alpha, v_beta, vbus, da, db, dc);
-  infinity::esc::hal::write_pwm(da, db, dc);
+  hal::write_pwm(da, db, dc);
 }
 
 // -----------------------------------------------------------------------------
@@ -136,7 +136,7 @@ void svpwm_limit_linear(float& inout_alpha, float& inout_beta, float vbus,
 
   if (mag <= vmax) {
     if (out_scale) *out_scale = 1.0f;
-    return; // already inside linear region
+    return; // already inside a linear region
   }
 
   const float k = vmax / mag; // scale <= 1
@@ -158,7 +158,7 @@ void svpwm_apply_saturated(float v_alpha, float v_beta, float vbus,
 {
   float da, db, dc;
   svpwm_modulate_saturated(v_alpha, v_beta, vbus, da, db, dc, out_scale);
-  infinity::esc::hal::write_pwm(da, db, dc);
+  hal::write_pwm(da, db, dc);
 }
 
-} // namespace infinity_esc_core
+} // namespace inf_esc_core

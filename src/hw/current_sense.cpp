@@ -1,25 +1,22 @@
-#include "infinity_esc_core/current_sense.hpp"
+/**
+ * @file current_sense.cpp
+ * @brief Runtime current-sense conversion and calibration utilities.
+ *
+ * This file intentionally contains no board-specific references.
+ * Defaults (if needed) are obtained via default_current_sense() from
+ * current_sense_defaults.cpp, which may be overridden by a board hook.
+ */
+
+#include "inf_esc_core/current_sense.hpp"
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 
-namespace infinity_esc_core {
+namespace inf_esc_core {
 
 static std::atomic<CurrentSenseConfig> g_cfg{};
 static std::atomic<int32_t> g_off_ia{0};
 static std::atomic<int32_t> g_off_ib{0};
-
-CurrentSenseConfig board_current_sense_defaults() {
-  CurrentSenseConfig c{};
-  c.vref      = 3.3f;
-  c.adc_bits  = 12;
-  c.r_shunt_ohm = 0.0010f;
-  c.gain        = 20.0f;
-  c.mid_counts  = 2048;
-  c.abs_i_max_A = 200.0f;
-  c.calib_samples  = 512;
-  c.calib_delay_us = 50;
-  return c;
-}
 
 static inline float counts_to_current_A(int32_t counts, const CurrentSenseConfig& c) {
   const int32_t max_counts = (1 << c.adc_bits) - 1;
@@ -41,11 +38,11 @@ void current_sense_calibrate(uint16_t samples, uint32_t delay_us) {
   const auto cfg = g_cfg.load(std::memory_order_acquire);
   int64_t acc_ia = 0, acc_ib = 0;
   for (uint16_t i = 0; i < samples; ++i) {
-    infinity::esc::hal::AdcSample s{};
-    infinity::esc::hal::adc_read_latest(s);
+    hal::AdcSample s{};
+    inf_esc_core::hal::adc_read_latest(s);
     acc_ia += static_cast<int32_t>(s.raw_i_a);
     acc_ib += static_cast<int32_t>(s.raw_i_b);
-    infinity::esc::hal::delay_us(delay_us);
+    hal::delay_us(delay_us);
   }
   const auto avg_ia = static_cast<int32_t>(acc_ia / samples);
   const auto avg_ib = static_cast<int32_t>(acc_ib / samples);
@@ -55,7 +52,7 @@ void current_sense_calibrate(uint16_t samples, uint32_t delay_us) {
   g_off_ib.store(off_ib, std::memory_order_release);
 }
 
-CurrentSample current_sense_from_adc(const infinity::esc::hal::AdcSample& s) {
+CurrentSample current_sense_from_adc(const hal::AdcSample& s) {
   const auto cfg = g_cfg.load(std::memory_order_acquire);
   const int32_t off_ia = g_off_ia.load(std::memory_order_acquire);
   const int32_t off_ib = g_off_ib.load(std::memory_order_acquire);
@@ -78,4 +75,4 @@ CurrentSenseConfig current_sense_config() {
   return g_cfg.load(std::memory_order_acquire);
 }
 
-} // namespace infinity_esc_core
+} // namespace inf_esc_core
