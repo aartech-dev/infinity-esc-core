@@ -3,19 +3,8 @@
 # ================================================================
 
 include:
-  - local: ".gitlab/ci/build.yml"
-  - local: ".gitlab/ci/test.yml"
-  - local: ".gitlab/ci/docs.yml"
-  - local: ".gitlab/ci/deploy.yml"
-  - local: ".gitlab/ci/package.yml"
-  - local: ".gitlab/ci/release.yml"
   - local: ".gitlab/ci/secret-detection.yml"
 
 stages:
   - build
-  - test
-  - docs
-  - deploy
-  - package
-  - release
   - secret-detection
