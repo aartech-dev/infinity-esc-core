@@ -1,5 +1,5 @@
 # ================================================================
-# Stage: BUILD — Compiles Infinity-ESC Core
+# Stage: BUILD — Compiles Infinity-ESC Core (host-only)
 # ================================================================
 
 default:
@@ -19,8 +19,10 @@ variables:
   CMAKE_BUILD_TYPE: Debug
   GIT_STRATEGY: fetch
   CMAKE_GENERATOR: "Unix Makefiles"
-  MCU_TOOLCHAIN_FILE: "toolchains/arm-gcc-at32f421.cmake"
 
+# Note:
+# Root CMake requires ESC_BOARD even for host-only builds.
+# Provide a safe default and explicitly exclude firmware.
 build:
   stage: build
   extends: .build_env
@@ -34,7 +36,7 @@ build:
           rm -rf "$BUILD_DIR"
         fi
       fi
-    - cmake -B "$BUILD_DIR" -S . -G "${CMAKE_GENERATOR}" -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE}" -DINFINITY_EXCLUDE_FIRMWARE=ON
+    - cmake -B "$BUILD_DIR" -S . -G "${CMAKE_GENERATOR}" -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE}" -DESC_BOARD=remora_v10 -DINFINITY_EXCLUDE_FIRMWARE=ON
     - cmake --build "$BUILD_DIR" --config "$CMAKE_BUILD_TYPE"
   artifacts:
     paths:

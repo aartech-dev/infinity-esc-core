@@ -4,7 +4,6 @@
 
 include:
   - local: ".gitlab/ci/build.yml"
-  - local: ".gitlab/ci/firmware.yml"
   - local: ".gitlab/ci/test.yml"
   - local: ".gitlab/ci/docs.yml"
   - local: ".gitlab/ci/deploy.yml"
