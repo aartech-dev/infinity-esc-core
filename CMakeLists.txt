@@ -183,7 +183,11 @@ else()
           "inf_esc_VERSION_PATCH=${PROJECT_VERSION_PATCH}"
   )
   message(STATUS "[Infinity-ESC] Host build: skipping overlay logic.")
+
+  # <-- added host ADC stub
+  target_sources(inf_esc_core PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/hw/hal_host_adc_stub.cpp)
 endif()
+
 
 # -----------------------------
 # Link & atomic handling

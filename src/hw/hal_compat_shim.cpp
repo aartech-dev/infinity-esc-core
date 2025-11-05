@@ -1,8 +1,8 @@
 // HAL compatibility shim for minimal boards (e.g., Remora v1.0 / AT32F421).
-// Provides missing multi-phase and fault-helper APIs expected by core.
+// Provides missing multiphase and fault-helper APIs expected by core.
 // Comments in English per project rule.
 
-#include <stdint.h>
+#include <cstdint>
 
 namespace inf_esc_core {
 namespace hal {
