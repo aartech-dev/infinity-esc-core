@@ -9,9 +9,9 @@ This file remains as a static summary only. For current milestones, dates, and s
 
 - **2025 Q3 – Community Release Milestones**
     - M1: Open-source firmware (core loop functional) — ✅ Completed
-    - M2: Doxygen and GitLab Pages documentation — 🟡 Ongoing
+    - M2: Doxygen and GitLab Pages documentation — ✅ Completed
     - M3: CI/CD packaging and semantic release — ✅ Completed
-    - M4: Open community test firmware (STM32G4) — 🟡 Q4 2025
+    - M4: Open community test firmware (STM32G4) — 🟡 2026 H1
     - M5: Public contributor onboarding — 🔜 Planned
 
 - **2025 Q4 – Infinity Integration Phase**
