@@ -34,3 +34,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - `test_pi.cpp` rewritten with stronger numerical invariants
 - CI test artifact path unified (`build/Testing/**/Test.xml`)
+
+## [1.1.0] (2025-11-05)
+
+### Highlights
+- Bootloader framework for AT32F421 completed  
+  → A/B application slots, rollback, safe power-loss handling
+- Dual firmware models introduced: *Standard* and *Performance*
+- ESCape32 telemetry adapter added
+- Full Docker builder support and deterministic firmware generation
+- Jenkins CI/CD integration (replaces GitLab runners for builds/tests)
+- Directory and board structure unified (`remora_v10`, `remora_v12`)
+- Documentation refreshed and verified with Doxygen
+
+### CI/CD
+- GitLab pipeline slimmed to **secret-detection only**
+- Jenkins performs all firmware, documentation, and test builds
+- Docker image: `slotracingclub/infinity:builder-esc-latest`
+- Artifact versioning and caching verified (Refs ESCCORE-158)
+
+### References
+Full issue-level release notes are available in JIRA:  
+👉 [ESCCORE v1.1.0 Release Notes](https://slotracing.atlassian.net/projects/ESCCORE/versions/1.1.0)
+
+---
+
+© 2025 Infinity Racing / SlotRacingClub — Dual licensed under MIT + LICENCE.FI

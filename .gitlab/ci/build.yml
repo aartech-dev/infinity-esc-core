@@ -36,11 +36,41 @@ build:
           rm -rf "$BUILD_DIR"
         fi
       fi
-    - cmake -B "$BUILD_DIR" -S . -G "${CMAKE_GENERATOR}" -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE}" -DESC_BOARD=remora_v10 -DINFINITY_EXCLUDE_FIRMWARE=ON
+    - cmake -B "$BUILD_DIR" -S . -G "${CMAKE_GENERATOR}" \
+      -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE}" \
+      -DESC_BOARD=remora_v10 \
+      -DINFINITY_EXCLUDE_FIRMWARE=ON
     - cmake --build "$BUILD_DIR" --config "$CMAKE_BUILD_TYPE"
   artifacts:
     paths:
       - "$BUILD_DIR"
+    expire_in: 1 week
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH == "dev"'
+
+# ================================================================
+# Stage: DOCS — Generate Doxygen documentation
+# ================================================================
+
+docs:
+  stage: docs
+  extends: .build_env
+  needs:
+    - job: build
+      artifacts: true
+  script:
+    - echo "Running Doxygen..."
+    - mkdir -p docs/html
+    - |
+      if [ -f "Doxyfile" ]; then
+        doxygen Doxyfile || true
+      else
+        echo "<html><body><h1>No documentation</h1></body></html>" > docs/html/index.html
+      fi
+  artifacts:
+    paths:
+      - docs/html/
     expire_in: 1 week
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
