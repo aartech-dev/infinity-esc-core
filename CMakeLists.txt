@@ -49,10 +49,11 @@ endif()
 # -----------------------------
 # Deterministic HAL selection (phase 1)
 # -----------------------------
-# Remove all HALs from the globbed list up front.
+# Remove all HALs from the globbed list up front (avoid accidental multiple definitions).
 list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_compat_shim\\.cpp$")
 list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_stm32\\.cpp$")
 list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_at32f421\\.cpp$")
+list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_host_adc_stub\\.cpp$")  # <- ensure stub is added only on host
 
 # Host detection heuristic
 set(_INF_HOST_BUILD OFF)
@@ -60,7 +61,7 @@ if(NOT CMAKE_CROSSCOMPILING OR INFINITY_EXCLUDE_FIRMWARE)
   set(_INF_HOST_BUILD ON)
 endif()
 
-# For host/CI builds we add the shim immediately.
+# For host/CI builds we add the shim explicitly.
 # For MCU builds we add vendor HAL later (after overlay resolves ESC_MCU).
 if(_INF_HOST_BUILD)
   set(_HAL_SHIM "${CMAKE_CURRENT_SOURCE_DIR}/src/hw/hal_compat_shim.cpp")
@@ -184,10 +185,9 @@ else()
   )
   message(STATUS "[Infinity-ESC] Host build: skipping overlay logic.")
 
-  # <-- added host ADC stub
+  # Host-only ADC provider (adds adc_read_latest for unit tests)
   target_sources(inf_esc_core PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/hw/hal_host_adc_stub.cpp)
 endif()
-
 
 # -----------------------------
 # Link & atomic handling
