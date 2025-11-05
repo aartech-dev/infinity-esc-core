@@ -49,4 +49,9 @@ const CurrentSenseConfig& default_current_sense() {
     return cfg;
 }
 
+CurrentSenseConfig board_current_sense_defaults() {
+    return default_current_sense();
+}
+
+
 } // namespace inf_esc_core
