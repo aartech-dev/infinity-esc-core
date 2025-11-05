@@ -49,11 +49,12 @@ endif()
 # -----------------------------
 # Deterministic HAL selection (phase 1)
 # -----------------------------
-# Remove all HALs from the globbed list up front (avoid accidental multiple definitions).
+# Remove all HALs from the globbed list up front to avoid accidental doubles.
 list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_compat_shim\\.cpp$")
 list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_stm32\\.cpp$")
 list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_at32f421\\.cpp$")
-list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_host_adc_stub\\.cpp$")  # <- ensure stub is added only on host
+list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_host_adc_stub\\.cpp$")
+list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_host_time_stub\\.cpp$")
 
 # Host detection heuristic
 set(_INF_HOST_BUILD OFF)
@@ -61,16 +62,21 @@ if(NOT CMAKE_CROSSCOMPILING OR INFINITY_EXCLUDE_FIRMWARE)
   set(_INF_HOST_BUILD ON)
 endif()
 
-# For host/CI builds we add the shim explicitly.
+# For host/CI builds we add the shims explicitly and ONLY here.
 # For MCU builds we add vendor HAL later (after overlay resolves ESC_MCU).
 if(_INF_HOST_BUILD)
-  set(_HAL_SHIM "${CMAKE_CURRENT_SOURCE_DIR}/src/hw/hal_compat_shim.cpp")
-  if(EXISTS "${_HAL_SHIM}")
-    message(STATUS "[Infinity-ESC] HAL: host shim enabled (${_HAL_SHIM})")
-    list(APPEND INF_ESC_CORE_SOURCES "${_HAL_SHIM}")
-  else()
-    message(FATAL_ERROR "Host build requires ${_HAL_SHIM} but it was not found.")
-  endif()
+  set(_HAL_SHIM         "${CMAKE_CURRENT_SOURCE_DIR}/src/hw/hal_compat_shim.cpp")
+  set(_HAL_HOST_ADC     "${CMAKE_CURRENT_SOURCE_DIR}/src/hw/hal_host_adc_stub.cpp")
+  set(_HAL_HOST_TIME    "${CMAKE_CURRENT_SOURCE_DIR}/src/hw/hal_host_time_stub.cpp")
+
+  foreach(_f IN LISTS _HAL_SHIM _HAL_HOST_ADC _HAL_HOST_TIME)
+    if(NOT EXISTS "${_f}")
+      message(FATAL_ERROR "Host build requires ${_f} but it was not found.")
+    endif()
+  endforeach()
+
+  message(STATUS "[Infinity-ESC] HAL (host): ${_HAL_SHIM}, ${_HAL_HOST_ADC}, ${_HAL_HOST_TIME}")
+  list(APPEND INF_ESC_CORE_SOURCES "${_HAL_SHIM}" "${_HAL_HOST_ADC}" "${_HAL_HOST_TIME}")
   add_definitions(-DINF_ESC_HOST_BUILD=1)
 endif()
 
@@ -125,7 +131,7 @@ endif()
 # -----------------------------
 # Board / overlay (MCU only)
 # -----------------------------
-if(INFINITY_BUILD_MCU AND NOT INFINITY_EXCLUDE_FIRMWARE)
+if(INFINITY_BUILD_MCU AND NOT INFINITY_EXCLUDE_FIRMWARE AND NOT _INF_HOST_BUILD)
 
   if(ESC_BOARD STREQUAL "")
     message(FATAL_ERROR
@@ -161,7 +167,7 @@ if(INFINITY_BUILD_MCU AND NOT INFINITY_EXCLUDE_FIRMWARE)
   endif()
 
   if(EXISTS "${_HAL_VENDOR}")
-    message(STATUS "[Infinity-ESC] HAL: vendor HAL enabled (${_HAL_VENDOR})")
+    message(STATUS "[Infinity-ESC] HAL (MCU): ${_HAL_VENDOR}")
     target_sources(inf_esc_core PRIVATE "${_HAL_VENDOR}")
   else()
     message(FATAL_ERROR "Vendor HAL source not found: ${_HAL_VENDOR}")
@@ -184,9 +190,6 @@ else()
           "inf_esc_VERSION_PATCH=${PROJECT_VERSION_PATCH}"
   )
   message(STATUS "[Infinity-ESC] Host build: skipping overlay logic.")
-
-  # Host-only ADC provider (adds adc_read_latest for unit tests)
-  target_sources(inf_esc_core PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/hw/hal_host_adc_stub.cpp)
 endif()
 
 # -----------------------------
