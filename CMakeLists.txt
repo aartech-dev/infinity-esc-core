@@ -21,14 +21,13 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # -----------------------------
 # Public options
 # -----------------------------
-# Board selection is mandatory: canonical id "<family>_<token>", e.g. remora_v10.
-# We intentionally leave the default EMPTY to avoid flashing wrong firmware by accident.
+# Board selection (MCU only). Canonical id "<family>_<token>", e.g. remora_v10.
 set(ESC_BOARD "" CACHE STRING "Canonical board id '<family>_<token>' (e.g. remora_v10)")
 
 # Optional ESCape32 JSON log adapter
 option(ESC_ENABLE_ESCAPE32_LOG "Build ESCape32 JSON logging adapter" ON)
 
-# Expose build toggles also used by subdirs
+# Build toggles
 option(INFINITY_BUILD_MCU        "Build embedded firmware for MCU targets" ON)
 option(INFINITY_BUILD_HOST_TESTS "Force building host-side unit tests even when cross-compiling" OFF)
 option(EMIT_DEBUG_ARTIFACTS      "Keep ELF/MAP/LST next to firmware.bin" OFF)
@@ -45,29 +44,6 @@ set_property(CACHE CORE_BUILD_PROFILE PROPERTY STRINGS standard performance extr
 message(STATUS "[Infinity-ESC] CORE_BUILD_PROFILE=${CORE_BUILD_PROFILE}")
 
 # -----------------------------
-# Resolve board family/token
-# -----------------------------
-if(ESC_BOARD STREQUAL "")
-  message(FATAL_ERROR
-          "ESC_BOARD is not set. Pass -DESC_BOARD=<family>_<token>, e.g. -DESC_BOARD=remora_v10.\n"
-          "This is intentional to avoid compiling wrong firmware for the wrong board.")
-endif()
-
-if(ESC_BOARD MATCHES "^([A-Za-z0-9]+)_([A-Za-z0-9]+)$")
-  string(REGEX REPLACE "^([A-Za-z0-9]+)_([A-Za-z0-9]+)$" "\\1" ESC_BOARD_FAMILY "${ESC_BOARD}")
-  string(REGEX REPLACE "^([A-Za-z0-9]+)_([A-Za-z0-9]+)$" "\\2" ESC_BOARD_TOKEN  "${ESC_BOARD}")
-else()
-  message(FATAL_ERROR "ESC_BOARD='${ESC_BOARD}' must be canonical '<family>_<token>' (e.g. remora_v10)")
-endif()
-
-message(STATUS "[Infinity-ESC] Board: family='${ESC_BOARD_FAMILY}' token='${ESC_BOARD_TOKEN}' id='${ESC_BOARD}'")
-message(STATUS "[Infinity-ESC] ESC_ENABLE_ESCAPE32_LOG=${ESC_ENABLE_ESCAPE32_LOG}")
-message(STATUS "[Infinity-ESC] INFINITY_BUILD_MCU=${INFINITY_BUILD_MCU}")
-message(STATUS "[Infinity-ESC] INFINITY_BUILD_HOST_TESTS=${INFINITY_BUILD_HOST_TESTS}")
-message(STATUS "[Infinity-ESC] EMIT_DEBUG_ARTIFACTS=${EMIT_DEBUG_ARTIFACTS}")
-message(STATUS "[Infinity-ESC] INF_ESC_RUN_TESTS_DURING_BUILD=${INF_ESC_RUN_TESTS_DURING_BUILD}")
-
-# -----------------------------
 # Sources (modular, no hardcoding)
 # -----------------------------
 file(GLOB_RECURSE INF_ESC_CORE_SOURCES
@@ -78,6 +54,19 @@ file(GLOB_RECURSE INF_ESC_CORE_SOURCES
 # Exclude GNU inline-asm atomic shim on host (MSVC or non-cross builds)
 if(MSVC OR NOT CMAKE_CROSSCOMPILING)
   list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/compat/atomic_shim\\.c$")
+endif()
+
+# -----------------------------
+# HAL selection (host vs MCU) — ensure exactly one HAL is compiled
+# -----------------------------
+if(INFINITY_BUILD_MCU)
+  # MCU build: remove host shim; keep vendor HAL(s), board overlay will further constrain if needed
+  list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_compat_shim\\.cpp$")
+else()
+  # Host build: use only compatibility shim; drop any vendor-specific HALs to avoid duplicate symbols
+  list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_stm32\\.cpp$")
+  list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_at32f421\\.cpp$")
+  # (If other HALs exist later, add more filters here.)
 endif()
 
 add_library(inf_esc_core ${INF_ESC_CORE_SOURCES})
@@ -102,33 +91,6 @@ foreach(_s ${_shim_srcs})
 endforeach()
 
 # -----------------------------
-# Header indexing helpers (IDE-only)
-# -----------------------------
-set(_IDE_HEADERS
-        ${CMAKE_CURRENT_SOURCE_DIR}/boards/board_common.hpp
-)
-
-# Add core-level API headers explicitly for IDEs
-list(APPEND _IDE_HEADERS
-        ${CMAKE_CURRENT_SOURCE_DIR}/include/inf_esc_core/hw/fet_profile_api.hpp
-)
-
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/${ESC_BOARD_FAMILY}/${ESC_BOARD_TOKEN}/board_${ESC_BOARD}.hpp")
-  list(APPEND _IDE_HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/boards/${ESC_BOARD_FAMILY}/${ESC_BOARD_TOKEN}/board_${ESC_BOARD}.hpp")
-endif()
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/${ESC_BOARD_FAMILY}/common/board_current_sense_defaults.hpp")
-  list(APPEND _IDE_HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/boards/${ESC_BOARD_FAMILY}/common/board_current_sense_defaults.hpp")
-endif()
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/${ESC_BOARD_FAMILY}/common/remora_reference.hpp")
-  list(APPEND _IDE_HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/boards/${ESC_BOARD_FAMILY}/common/remora_reference.hpp")
-endif()
-
-if(_IDE_HEADERS)
-  target_sources(inf_esc_core PRIVATE ${_IDE_HEADERS})
-  set_source_files_properties(${_IDE_HEADERS} PROPERTIES HEADER_FILE_ONLY TRUE)
-endif()
-
-# -----------------------------
 # Optional log adapter
 # -----------------------------
 if(ESC_ENABLE_ESCAPE32_LOG)
@@ -145,18 +107,6 @@ else()
   target_compile_definitions(inf_esc_core PUBLIC ESC_HAVE_ESCAPE32_LOG=0)
 endif()
 
-# -----------------------------
-# Board macro & version defines
-# -----------------------------
-string(TOUPPER "${ESC_BOARD_FAMILY}" _FAM_UP)
-string(TOUPPER "${ESC_BOARD_TOKEN}"  _TOK_UP)
-target_compile_definitions(inf_esc_core PUBLIC
-        "ESC_BOARD_${_FAM_UP}_${_TOK_UP}"
-        "inf_esc_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}"
-        "inf_esc_VERSION_MINOR=${PROJECT_VERSION_MINOR}"
-        "inf_esc_VERSION_PATCH=${PROJECT_VERSION_PATCH}"
-)
-
 # ---- Profile mapping to core (flags via REPRO_FLAGS, not here) ----
 if(CORE_BUILD_PROFILE STREQUAL "performance")
   target_compile_definitions(inf_esc_core PUBLIC INF_ESC_PROFILE_PERF=1)
@@ -165,52 +115,109 @@ elseif(CORE_BUILD_PROFILE STREQUAL "extreme")
 endif()
 
 # -----------------------------
-# Overlay include (must define ESC_MCU)
+# Board/overlay logic — MCU builds only
 # -----------------------------
-# Capture any user-provided ESC_MCU (discouraged); we verify it later.
-set(_USER_ESC_MCU "${ESC_MCU}")
+if(INFINITY_BUILD_MCU AND NOT INFINITY_EXCLUDE_FIRMWARE)
 
-set(_OVERLAY_PATH "${CMAKE_CURRENT_SOURCE_DIR}/boards/${ESC_BOARD_FAMILY}/${ESC_BOARD_TOKEN}/overlay.cmake")
-if(EXISTS "${_OVERLAY_PATH}")
-  include("${_OVERLAY_PATH}")
-  message(STATUS "[Infinity-ESC] Overlay included: boards/${ESC_BOARD_FAMILY}/${ESC_BOARD_TOKEN}/overlay.cmake")
-else()
-  message(FATAL_ERROR "No overlay for boards/${ESC_BOARD_FAMILY}/${ESC_BOARD_TOKEN}. "
-          "Each board must provide boards/<family>/<token>/overlay.cmake that sets ESC_MCU and board params.")
-endif()
-
-# --- validate overlay-provided ESC_MCU & optional user override
-if(NOT DEFINED ESC_MCU OR ESC_MCU STREQUAL "")
-  message(FATAL_ERROR
-          "Overlay did not set ESC_MCU for '${ESC_BOARD}'. "
-          "Board overlays must set: set(ESC_MCU <id> CACHE STRING \"\" FORCE).")
-endif()
-
-if(NOT _USER_ESC_MCU STREQUAL "")
-  if(NOT ESC_MCU STREQUAL _USER_ESC_MCU)
+  # Resolve board family/token (mandatory for MCU)
+  if(ESC_BOARD STREQUAL "")
     message(FATAL_ERROR
-            "ESC_MCU override ('${_USER_ESC_MCU}') conflicts with board overlay ('${ESC_MCU}'). "
-            "Do not override MCU; it is defined by the board.")
-  else()
-    message(STATUS "[Infinity-ESC] ESC_MCU override matches overlay ('${ESC_MCU}') → OK")
+            "ESC_BOARD is not set. Pass -DESC_BOARD=<family>_<token>, e.g. -DESC_BOARD=remora_v10.\n"
+            "This is intentional to avoid compiling wrong firmware for the wrong board.")
   endif()
-endif()
 
-message(STATUS "[Infinity-ESC] MCU resolved from overlay: ${ESC_MCU}")
+  if(ESC_BOARD MATCHES "^([A-Za-z0-9]+)_([A-Za-z0-9]+)$")
+    string(REGEX REPLACE "^([A-Za-z0-9]+)_([A-Za-z0-9]+)$" "\\1" ESC_BOARD_FAMILY "${ESC_BOARD}")
+    string(REGEX REPLACE "^([A-Za-z0-9]+)_([A-Za-z0-9]+)$" "\\2" ESC_BOARD_TOKEN  "${ESC_BOARD}")
+  else()
+    message(FATAL_ERROR "ESC_BOARD='${ESC_BOARD}' must be canonical '<family>_<token>' (e.g. remora_v10)")
+  endif()
 
-# -----------------------------
-# HAL selection (after overlay resolved ESC_MCU)
-# -----------------------------
-if(ESC_MCU STREQUAL "at32f421")
-  list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_stm32\\.cpp$")
+  message(STATUS "[Infinity-ESC] Board: family='${ESC_BOARD_FAMILY}' token='${ESC_BOARD_TOKEN}' id='${ESC_BOARD}'")
+  message(STATUS "[Infinity-ESC] ESC_ENABLE_ESCAPE32_LOG=${ESC_ENABLE_ESCAPE32_LOG}")
+  message(STATUS "[Infinity-ESC] INFINITY_BUILD_MCU=${INFINITY_BUILD_MCU}")
+  message(STATUS "[Infinity-ESC] INFINITY_BUILD_HOST_TESTS=${INFINITY_BUILD_HOST_TESTS}")
+  message(STATUS "[Infinity-ESC] EMIT_DEBUG_ARTIFACTS=${EMIT_DEBUG_ARTIFACTS}")
+  message(STATUS "[Infinity-ESC] INF_ESC_RUN_TESTS_DURING_BUILD=${INF_ESC_RUN_TESTS_DURING_BUILD}")
+
+  # Header indexing helpers (IDE-only)
+  set(_IDE_HEADERS
+          ${CMAKE_CURRENT_SOURCE_DIR}/boards/board_common.hpp
+          ${CMAKE_CURRENT_SOURCE_DIR}/include/inf_esc_core/hw/fet_profile_api.hpp
+  )
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/${ESC_BOARD_FAMILY}/${ESC_BOARD_TOKEN}/board_${ESC_BOARD}.hpp")
+    list(APPEND _IDE_HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/boards/${ESC_BOARD_FAMILY}/${ESC_BOARD_TOKEN}/board_${ESC_BOARD}.hpp")
+  endif()
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/${ESC_BOARD_FAMILY}/common/board_current_sense_defaults.hpp")
+    list(APPEND _IDE_HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/boards/${ESC_BOARD_FAMILY}/common/board_current_sense_defaults.hpp")
+  endif()
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/boards/${ESC_BOARD_FAMILY}/common/remora_reference.hpp")
+    list(APPEND _IDE_HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/boards/${ESC_BOARD_FAMILY}/common/remora_reference.hpp")
+  endif()
+  if(_IDE_HEADERS)
+    target_sources(inf_esc_core PRIVATE ${_IDE_HEADERS})
+    set_source_files_properties(${_IDE_HEADERS} PROPERTIES HEADER_FILE_ONLY TRUE)
+  endif()
+
+  # Board macro & version defines (MCU only)
+  string(TOUPPER "${ESC_BOARD_FAMILY}" _FAM_UP)
+  string(TOUPPER "${ESC_BOARD_TOKEN}"  _TOK_UP)
+  target_compile_definitions(inf_esc_core PUBLIC
+          "ESC_BOARD_${_FAM_UP}_${_TOK_UP}"
+          "inf_esc_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}"
+          "inf_esc_VERSION_MINOR=${PROJECT_VERSION_MINOR}"
+          "inf_esc_VERSION_PATCH=${PROJECT_VERSION_PATCH}"
+  )
+
+  # Overlay include (must define ESC_MCU)
+  set(_USER_ESC_MCU "${ESC_MCU}")
+  set(_OVERLAY_PATH "${CMAKE_CURRENT_SOURCE_DIR}/boards/${ESC_BOARD_FAMILY}/${ESC_BOARD_TOKEN}/overlay.cmake")
+  if(EXISTS "${_OVERLAY_PATH}")
+    include("${_OVERLAY_PATH}")
+    message(STATUS "[Infinity-ESC] Overlay included: boards/${ESC_BOARD_FAMILY}/${ESC_BOARD_TOKEN}/overlay.cmake")
+  else()
+    message(FATAL_ERROR "No overlay for boards/${ESC_BOARD_FAMILY}/${ESC_BOARD_TOKEN}. "
+            "Each board must provide boards/<family>/<token>/overlay.cmake that sets ESC_MCU and board params.")
+  endif()
+
+  # Validate overlay-provided ESC_MCU & optional user override
+  if(NOT DEFINED ESC_MCU OR ESC_MCU STREQUAL "")
+    message(FATAL_ERROR
+            "Overlay did not set ESC_MCU for '${ESC_BOARD}'. "
+            "Board overlays must set: set(ESC_MCU <id> CACHE STRING \"\" FORCE).")
+  endif()
+
+  if(NOT _USER_ESC_MCU STREQUAL "")
+    if(NOT ESC_MCU STREQUAL _USER_ESC_MCU)
+      message(FATAL_ERROR
+              "ESC_MCU override ('${_USER_ESC_MCU}') conflicts with board overlay ('${ESC_MCU}'). "
+              "Do not override MCU; it is defined by the board.")
+    else()
+      message(STATUS "[Infinity-ESC] ESC_MCU override matches overlay ('${ESC_MCU}') → OK")
+    endif()
+  endif()
+
+  message(STATUS "[Infinity-ESC] MCU resolved from overlay: ${ESC_MCU}")
+
+  # Optional: further prune HALs by ESC_MCU if you keep multiple vendor HALs in tree
+  if(ESC_MCU STREQUAL "at32f421")
+    # keep at32 HAL; make sure stm32 HAL is gone if present (already removed on host)
+    list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_stm32\\.cpp$")
+  endif()
+
 else()
-  list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_at32f421\\.cpp$")
+  # Host builds: still export version defines
+  target_compile_definitions(inf_esc_core PUBLIC
+          "inf_esc_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}"
+          "inf_esc_VERSION_MINOR=${PROJECT_VERSION_MINOR}"
+          "inf_esc_VERSION_PATCH=${PROJECT_VERSION_PATCH}"
+  )
+  message(STATUS "[Infinity-ESC] Host build path: board/overlay logic skipped.")
 endif()
 
 # -----------------------------
 # Link basics
 # -----------------------------
-# Link 'm' only on non-MSVC toolchains.
 if(NOT MSVC)
   target_link_libraries(inf_esc_core PUBLIC m)
 endif()

@@ -9,7 +9,7 @@ namespace hal {
 
 // These legacy per-channel primitives are expected to exist in vendor HALs:
 void write_pwm(uint8_t channel, float duty);     // 0=A, 1=B, 2=C
-bool pwm_fault_active();                         // true if current fault is active
+bool pwm_fault_active();                         // true if the current fault is active
 void pwm_arm_outputs(bool enable);               // arms/disarms outputs
 
 // --- Newer convenience APIs expected by core ---
