@@ -34,7 +34,7 @@ build:
           rm -rf "$BUILD_DIR"
         fi
       fi
-    - cmake -B "$BUILD_DIR" -S . -G "${CMAKE_GENERATOR}" -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE}"
+    - cmake -B "$BUILD_DIR" -S . -G "${CMAKE_GENERATOR}" -DCMAKE_BUILD_TYPE="${CMAKE_BUILD_TYPE}" -DINFINITY_EXCLUDE_FIRMWARE=ON
     - cmake --build "$BUILD_DIR" --config "$CMAKE_BUILD_TYPE"
   artifacts:
     paths:

@@ -1,3 +1,4 @@
+# .gitlab/ci/firmware.yml
 # ================================================================
 # Stage: BUILD — Firmware matrix via Infinity builder image
 # ================================================================
@@ -6,11 +7,11 @@ firmware_remora_matrix:
   stage: build
   image: docker.io/slotracingclub/infinity:builder-esc-latest
   variables:
-    # Builder reads sources from the CI workspace
+    # Builder env
     SOURCE_MODE: "local"
     BUILD_TYPE: "Release"
     CMAKE_GENERATOR: "Ninja"
-    OUTPUT_DIR: "/output"
+    OUTPUT_DIR: "$CI_PROJECT_DIR/out"
   parallel:
     matrix:
       # Remora v1.0
@@ -21,18 +22,22 @@ firmware_remora_matrix:
       - { BOARDS: "boards/remora/v12", BUILD_MODES: "standard" }
       - { BOARDS: "boards/remora/v12", BUILD_MODES: "performance" }
       - { BOARDS: "boards/remora/v12", BUILD_MODES: "extreme" }
-      # Remora v2.0 (WIP) — run manually only
+      # Remora v2.0 (WIP)
       - { BOARDS: "boards/remora/v20", BUILD_MODES: "standard" }
   script:
-    - mkdir -p /output
+    # 1) prepare the path
+    - mkdir -p /mnt/local "$OUTPUT_DIR"
+    # 2) Sync the sourcecode
+    - rsync -a --delete "$CI_PROJECT_DIR"/ /mnt/local/
+    # 3) Run builder scripts
     - /usr/local/bin/preflight.sh || true
     - /usr/local/bin/entrypoint.sh
     - /usr/local/bin/postbuild-clean.sh || true
-    - ls -R /output || true
+    # 4) List
+    - ls -R "$OUTPUT_DIR" || true
   artifacts:
     when: always
     paths:
-      - /output/**/*
       - out/**/*
     expire_in: 2 weeks
   rules:
