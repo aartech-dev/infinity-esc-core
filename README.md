@@ -15,14 +15,17 @@ and algorithmic concepts (e.g., FOC, safety, telemetry) serve as references.
 
 Developed by **Infinity R&D / SlotRacingClub**, the project aims to unify open community-driven ESC development while ensuring full compatibility with the commercial Infinity-ESC ecosystem.
 
+> **Version**: v1.1 (ongoing maintenance). Patch releases may follow as track testing proceeds.
+> **Credits**: Thanks to the open community and to **Adrian Blakey** (Remora / eCom). Conceptual inspiration from **Neoxic’s ESCape32**; no source or binaries are reused.
+
 ---
 
 ## Issue Tracking & Roadmap (Live in JIRA)
 
 All issues, features, bugs, and roadmap items are **tracked in JIRA** (live, source of truth).  
-Use the following projects:
+Use the following project:
 
-- **ESCCORE** – Infinity-ESC Core (open): `https://slotracing.atlassian.net/browse/ESCCORE`
+- **ESCCORE** – Infinity-ESC Core (open): https://slotracing.atlassian.net/browse/ESCCORE
 
 > Pull requests / commits should reference a JIRA key in the branch or commit message (e.g., `ESCCORE-123: fix PWM timing`).
 
@@ -38,7 +41,23 @@ The historical high-level roadmap that used to live in Markdown is preserved bel
 | **Telemetry Module** | UART/CAN communication layer with CRC-protected framing |
 | **Safety Engine**    | Fault detection, limit supervision, and recovery logic |
 | **Math Layer**       | DQ/Clarke/Park transforms and numeric utilities |
-| **HAL Layer**        | MCU abstraction for STM32 peripherals |
+| **HAL Layer**        | MCU abstraction for STM32/AT32 peripherals |
+
+> **FOC availability:** FOC is enabled on MCUs that support the required timers/ADCs and real-time budget. **AT32F421/Remora targets currently run 6-step** (with optional 12-step planned). **STM32G4** targets run FOC in the 1.x line. See the matrix below.
+
+---
+
+## Support Matrix (v1.1)
+
+| Target Board/Family      | Control Method | Status in v1.1 | Notes |
+|--------------------------|----------------|----------------|-------|
+| **Remora v1.0 / v1.2 (AT32F421)** | 6‑step | **Supported** | Optional FET profile binding; telemetry v1/v2; FOC not enabled on AT32F421. |
+| **Remora v2.0**          | 6‑step | **Experimental** | Electrical details incomplete; use at your own risk. |
+| **STM32G431x**           | FOC (SVPWM) | **Supported** | Production‑grade example for FOC. |
+| **12‑step (Remora)**     | 12‑step | **Planned v1.2.0** | Implementation pending. |
+| **Autobrake**            | Feature | **Planned v1.2.0** | Common in slot racing boards; to be added. |
+
+> The **stm32g4** and **streaming** documentation sets are marked **outdated** for v1.1 and will be updated in **v1.2.0** alongside 12‑step and autobrake work.
 
 ---
 
@@ -49,7 +68,7 @@ Open Source Layer:
 ──────────────────────────────────────────
 Infinity-ESC Core (MIT License)
 ──────────────────────────────────────────
-• FOC control & math layer
+• FOC control & math layer (where MCU supports it)
 • Safety & fault management
 • Telemetry / UART protocol
 • STM32 & Remora examples
@@ -69,26 +88,18 @@ Infinity-ESC (Commercial License)
 
 This modular structure allows the open-source community to use and improve the control core freely while enabling Infinity’s commercial line to build on top of the same foundation.
 
-## Compatibility and Use Cases
+---
 
-The Infinity-ESC Core can be integrated into various projects, such as:
+## Build & Flash (Pointers)
 
-| Use Case | Example |
-|-----------|----------|
-| Slot Racing | [Slot-Car eCom by Adrian Blakey](https://github.com/adrianblakey/slot-car-ecom) |
-| DIY ESC builds | STM32G4/H7 custom boards |
-| Educational Robotics | University / TKI research projects |
-| Simulation | Host builds with `ctest` for algorithm validation |
+The **official** way to build firmware is via Docker builder images. See **docs/docker/README.md**.  
+Manual toolchains are possible for developers but are not the supported path.
 
-It can fully replace the ESCape32 firmware core in compatible hardware setups, providing modern, modular, and testable codebase while maintaining simple UART telemetry communication.
-
-## Legacy Roadmap Snapshot (read-only)
-
-> **Note:** The live roadmap has moved to JIRA. The table below is a static snapshot for historical context only (as of 2025-10-22).
-
-- 2025 Q3: Community release milestones (M1–M5)
-- 2025 Q4: Integration phase (M6–M8)
-- 2026 H1: Ecosystem expansion (M9–M11)
+Quick links:
+- **Getting Started**: docs/GETTING_STARTED.md (Docker workflows and safe bring-up)
+- **Remora (AT32F421)**: docs/remora/README.md (board specifics, FET profiles)
+- **STM32G4 (G431)**: docs/stm32g4/README.md (**Outdated in v1.1; will be revised in v1.2.0**)
+- **Telemetry**: docs/streaming/README.md and docs/TELEMETRY_PROTOCOL.md (**New revisions planned for v1.2.0**)
 
 ---
 
@@ -96,96 +107,69 @@ It can fully replace the ESCape32 firmware core in compatible hardware setups, p
 
 ```
 infinity-esc-core/
-├── include/inf_esc_core/      # Public headers
-├── src/                            # Implementation files
-├── tests/                          # Unit tests
-├── examples/stm32_firmware/        # STM32 firmware example
-├── boards/                         # Board-specific configuration
-├── cmake/                          # CMake toolchain and helpers
-├── docs/                           # Doxygen + Markdown documentation
+├── include/inf_esc_core/          # Public headers
+├── src/                           # Implementation files
+├── tests/                         # Unit tests
+├── examples/stm32_firmware/       # Firmware example targets
+├── boards/                        # Board-specific configuration
+├── docs/                          # Doxygen + Markdown documentation
+├── docker/                        # Official builder images (recommended path)
 └── CMakeLists.txt
 ```
 
 ---
 
-## Build Instructions
-
-### Host Build
-```bash
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
-cmake --build build -j
-./build/examples/example_stm32_stm32g431x
-```
-
-### MCU Firmware Build (STM32G4)
-```bash
-cmake -S . -B build-g4 -G Ninja   -DBOARD=stm32g431x   -DINFINITY_BUILD_MCU=ON   -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-arm-gcc.cmake   -DCMAKE_BUILD_TYPE=Release
-cmake --build build-g4 --target firmware_stm32 -j
-```
-
-### Documentation
-```bash
-doxygen Doxyfile
-# Output: docs/html/index.html
-```
----
-
-## Highlights
-- **C++20**: namespaces, RAII, constexpr, atomics, templates.
-- **Control**: FOC core, SVPWM, PI controllers, limiters, open-loop angle, observer (voltage model + PLL).
-- **Safety**: debounced watchdogs and state-machine fault system.
-- **HAL**: STM32/AT32 abstraction with unified API.
-- **Telemetry**: CRC protected, dual-format UART and future CAN stream.
-- **Build**: CMake + unit tests + GitLab CI, host, and MCU targets.
-- **Docs**: Doxygen (API) + Markdown (guides), published via GitLab Pages.
-
-## Documentation Index
-
-- [**Getting Started**](docs/getting-started.md)
-- [**Remora (AT32F421)**](docs/remora/README.md)
-- [**STM32G4 (G431)**](docs/stm32g4/README.md)
-- [**Telemetry Streaming / AI**](docs/streaming/README.md)
-- **JIRA**: `https://slotracing.atlassian.net/browse/ESCCORE`
-- **API Reference (Doxygen)**: `docs/html/index.html` (published via Pages)
-
----
-
-## CI/CD Pipeline Summary
+## CI/CD Summary
 
 - ✅ Build and test core logic on host
-- ✅ Build STM32 and Remora firmware
+- ✅ Build Remora and STM32 firmware via Docker
 - ✅ Generate Doxygen and deploy via GitLab Pages
 - ✅ Automated semantic versioning and changelog
 - ✅ Binary packaging with CPack
 
 ---
 
-## Documentation Deployment
+## Documentation Index
 
-Documentation is generated under `docs/html/`.  
-GitLab Pages publishes from the `public/` directory. If Doxygen output is missing, a deployment step skips gracefully.
-
----
-
-## Slot Racing Integration
-
-Infinity-ESC Core aims to deliver a realistic, high-performance ESC solution tuned for 12 V slot racing systems.  
-The firmware emphasizes predictable torque response, safety, and smooth FOC handover behavior.
-
-**Key properties:**
-- Safe-current control and BKIN cutoff under 2 µs.
-- Deterministic 10 kHz control frequency.
-- Live telemetry via UART and optional Kafka bridge.
-- Full integration into Infinity Racing’s professional line.
+- [**Getting Started**](docs/GETTING_STARTED.md)
+- [**Docker (official path)**](docs/docker/README.md)
+- [**Remora (AT32F421)**](docs/remora/README.md)
+- [**STM32G4 (G431)**](docs/stm32g4/README.md) — *Outdated in v1.1; updating in v1.2.0*
+- [**Telemetry Streaming**](docs/streaming/README.md) — *Outdated in v1.1; updating in v1.2.0*
+- [**Telemetry Protocol**](docs/TELEMETRY_PROTOCOL.md) — *Updating in v1.2.0*
+- **JIRA**: https://slotracing.atlassian.net/browse/ESCCORE
+- **API Reference (Doxygen)**: docs/html/index.html (published via Pages)
 
 ---
 
-## Licensing
+## Compatibility and Use Cases
 
-Licensed under the **MIT License**.
+The Infinity-ESC Core can be integrated into various projects, such as:
 
-Based on the conceptual architecture of [ESCape32 by Neoxic](https://github.com/neoxic/ESCape32). No source code or compiled binaries are reused.
+| Use Case | Example |
+|-----------|---------|
+| Slot Racing | Adrian Blakey’s Remora / eCom stack |
+| DIY ESC builds | STM32G4/H7 custom boards |
+| Educational Robotics | University / TKI research projects |
+| Simulation | Host builds with `ctest` for algorithm validation |
+
+It can fully replace an ESC firmware core in compatible hardware setups, providing a modern, modular, and testable codebase while maintaining simple UART telemetry communication.
 
 ---
 
-© 2025 Infinity R&D / SlotRacingClub.com
+## Legacy Roadmap Snapshot (read-only)
+
+> **Note:** The live roadmap has moved to JIRA. The table below is a static snapshot for historical context only.
+
+- 2025 Q3: Community release milestones (M1–M5)
+- 2025 Q4: Integration phase (M6–M8)
+- 2026 H1: Ecosystem expansion (M9–M11)
+
+---
+
+## License
+
+Dual-licensed: **MIT** (international) and **Infinity Dual License for Finland**.  
+See `LICENSE` and `LICENSE.FI` in the project root for the full terms.
+
+© 2025 Infinity R&D / SlotRacingClub
