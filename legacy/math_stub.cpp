@@ -1,6 +1,6 @@
-#include "infinity_esc_core/math_stub.hpp"
+#include "inf_esc_core/math_stub.hpp"
 
-namespace infinity::esc {
+namespace inf_esc_core {
 
 float MathStub::clamp(float value, float min, float max) {
     if (value < min) return min;
@@ -8,4 +8,4 @@ float MathStub::clamp(float value, float min, float max) {
     return value;
 }
 
-} // namespace infinity::esc
+} // namespace inf_esc

@@ -1,12 +1,11 @@
 #include <cassert>
 #include <cmath>
-#include <infinity_esc_core/current_sense.hpp>
-#include <infinity_esc_core/hal_stm32.hpp>
+#include <inf_esc_core/current_sense.hpp>
+#include <inf_esc_core/hal_stm32.hpp>
 
 // Verifies that current_sense init + conversion from ADC runs and returns finite values.
 int main() {
-  using namespace infinity_esc_core;
-  namespace hal = infinity::esc::hal;
+  using namespace inf_esc_core;
 
   auto cfg = board_current_sense_defaults();
   current_sense_init(cfg, /*run_auto_calib=*/true);

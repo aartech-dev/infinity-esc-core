@@ -1,9 +1,9 @@
 #include <cassert>
-#include <infinity_esc_core/safety.hpp>
+#include <inf_esc_core/safety.hpp>
 
 // Safety API smoke tests: initialization, status OK by default, clear latched.
 int main() {
-  using namespace infinity_esc_core;
+  using namespace inf_esc_core;
 
   SafetyLimits lim{};
   lim.vbus_over_hi  = 100.0f;

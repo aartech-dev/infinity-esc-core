@@ -1,9 +1,9 @@
 #include <cassert>
-#include <infinity_esc_core/limiters.hpp>
-#include <infinity_esc_core/current_limit.hpp>
+#include <inf_esc_core/limiters.hpp>
+#include <inf_esc_core/current_limit.hpp>
 
 int main() {
-  using namespace infinity_esc_core;
+  using namespace inf_esc_core;
 
   // Slew limiter
   SlewLimiter sl(100.0f, 200.0f); // up=100, down=200 A/s

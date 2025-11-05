@@ -1,0 +1,16 @@
+# .clang-tidy
+Checks: >
+  -*,
+  bugprone-*,
+  performance-*,
+  readability-*,
+  cppcoreguidelines-*,
+  modernize-*,
+  misc-*,
+  clang-analyzer-*,
+  portability-*,
+  concurrency-*,
+  cert-*,
+  hicpp-*
+HeaderFilterRegex: '.*'
+FormatStyle: file

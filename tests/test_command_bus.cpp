@@ -1,12 +1,12 @@
 #include <cassert>
 #include <cstring>
 #include <string>
-#include <infinity_esc_core/command_bus.hpp>
+#include <inf_esc_core/command_bus.hpp>
 
 // Exercise parser with multiple synonyms and CRLF/LF endings.
 
 int main() {
-  using namespace infinity_esc_core;
+  using namespace inf_esc_core;
 
   CommandBus bus;
   bool armed = false, disarmed = true, cleared = false;

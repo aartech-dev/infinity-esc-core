@@ -1,118 +1,87 @@
+// boards/board_common.hpp
 #pragma once
 /**
- * @file board_common.hpp
- * @brief Family selector and minimal facade expected by examples.
+ * Header-only board facade without HAL includes (prevents include recursion).
+ * Stable API under inf_esc_core::board and MSVC-safe (no weak symbols).
  *
- * This header includes the family-specific board header based on ESC_TARGET_*
- * compile definitions and guarantees a stable, minimal facade:
- *   - namespace infinity::esc::board {
- *       struct { const char* name; const char* family; } info;
- *       void  init_board();
- *       float read_voltage();     // Vbus (V)
- *       float read_current();     // Ibus or proxy (A) if available, else 0
- *       float read_temperature(); // board temp (°C) if available, else 0
- *     }
- *
- * Family headers can optionally override these via ODR; otherwise the inline
- * fallback implementations here will be used (reading host stubs via HAL).
+ * Exposed API:
+ *   - const char* board_name();
+ *   - const char* mcu_family();
+ *   - void        board_init();                      // calls optional init hook if set
+ *   - void        board_register_hw_init(void(*)()); // set optional init hook
+ *   - inline constexpr BoardStaticInfo info;         // PWM freq & deadtime
  */
 
 #include <cstdint>
-#include <cstring>
 
-#include <infinity_esc_core/hal_stm32.hpp>   // HAL facade for fallbacks
-
-// ------------------------- Family selection -------------------------
-
-#if defined(ESC_TARGET_STM32G4)
-  #define INFINITY_ESC_BOARD_FAMILY_NAME "stm32g4"
-  #include "stm32g4/board_stm32g431x.hpp"
-
-#elif defined(ESC_TARGET_STM32F4)
-  #define INFINITY_ESC_BOARD_FAMILY_NAME "stm32f4"
-  #include "stm32f4/board_stm32f405x.hpp"
-
-#elif defined(ESC_TARGET_STM32H7)
-  #define INFINITY_ESC_BOARD_FAMILY_NAME "stm32h7"
-  #include "stm32h7/board_stm32h7_m4_dual.hpp"
-
-#elif defined(ESC_TARGET_REMORA_AT32F421)
-  #define INFINITY_ESC_BOARD_FAMILY_NAME "remora"
-  #include "remora/board_remora_at32f421.hpp"
-
+// MCU family selection via compile flags
+#if defined(ESC_MCU_AT32F421)
+  #define inf_esc_BOARD_MCU_FAMILY "AT32F421"
+#elif defined(ESC_MCU_STM32G4)
+  #define inf_esc_BOARD_MCU_FAMILY "STM32G4"
+#elif defined(ESC_MCU_STM32F4)
+  #define inf_esc_BOARD_MCU_FAMILY "STM32F4"
+#elif defined(ESC_MCU_STM32H7)
+  #define inf_esc_BOARD_MCU_FAMILY "STM32H7"
 #else
-  #error "No ESC_TARGET_* compile definition set. Define one in CMake (e.g., ESC_TARGET_STM32G4)."
+  #define inf_esc_BOARD_MCU_FAMILY "Unknown"
 #endif
 
-// ---------------------- Minimal board facade ------------------------
+namespace inf_esc_core::board {
 
-namespace infinity::esc::board {
+struct BoardStaticInfo {
+  float    pwm_freq_hz;
+  uint32_t deadtime_ns;
+};
 
-  /**
-   * @brief Board identity exposed to examples/tools.
-   *
-   * Family headers may provide their own definition with the same name to
-   * override these defaults (ODR link-time resolution). These inline
-   * constexpr defaults ensure builds succeed even if a family header only
-   * defines pinmaps and not metadata/utilities.
-   */
-  struct BoardInfo {
-    const char* name;
-    const char* family;
-  };
+// Compile-time board name
+inline const char* board_name() {
+#if defined(ESC_BOARD_REMORA_V10)
+  return "Remora v1.0";
+#elif defined(ESC_BOARD_REMORA_V12)
+  return "Remora v1.2";
+#elif defined(ESC_BOARD_REMORA_V20)
+  return "Remora v2.0";
+#else
+  return "Generic Board";
+#endif
+}
 
-  // Default identity derived from family macro. Family headers can provide
-  // a non-inline definition with more specific "name".
-  inline constexpr BoardInfo info{
-  #if defined(ESC_TARGET_STM32G4)
-    "STM32G431 (generic)", INFINITY_ESC_BOARD_FAMILY_NAME
-  #elif defined(ESC_TARGET_STM32F4)
-    "STM32F405 (generic)", INFINITY_ESC_BOARD_FAMILY_NAME
-  #elif defined(ESC_TARGET_STM32H7)
-    "STM32H7 M4 (generic)", INFINITY_ESC_BOARD_FAMILY_NAME
-  #elif defined(ESC_TARGET_REMORA_AT32F421)
-    "Remora AT32F421 (generic)", INFINITY_ESC_BOARD_FAMILY_NAME
-  #else
-    "Unknown", "unknown"
-  #endif
-  };
+// MCU family string
+inline const char* mcu_family() {
+  return inf_esc_BOARD_MCU_FAMILY;
+}
 
-  /**
-   * @brief Safe board init used by examples.
-   *
-   * Family headers can provide a stronger init (clock, GPIO, drivers).
-   * The fallback brings up the HAL stubs to keep host/CI examples running.
-   */
-  inline void init_board() {
-    infinity::esc::hal::init();
-  }
+// -----------------------------------------------------------------------------
+// Optional HW init hook (header-inline, MSVC-safe; no weak symbols).
+// Board/MCU-specific code may register a hook at startup.
+// -----------------------------------------------------------------------------
+using init_hook_t = void(*)();
 
-  /**
-   * @brief Read board/system voltage (Vbus). Fallback reads HAL ADC snapshot.
-   */
-  inline float read_voltage() {
-    infinity::esc::hal::AdcSample s{};
-    infinity::esc::hal::adc_read_latest(s);
-    return s.v_bus;
-  }
+inline init_hook_t& hw_init_hook() {
+  static init_hook_t hook = nullptr;
+  return hook;
+}
 
-  /**
-   * @brief Read board current (A). Fallback returns 0 if not available.
-   * You can map to shunt-measured ibus in family headers if desired.
-   */
-  inline float read_current() {
-    // If a family header wants to do better, it can provide its own
-    // non-inline definition and link will resolve to that one.
-    return 0.0f;
-  }
+inline void board_register_hw_init(init_hook_t fn) {
+  hw_init_hook() = fn;
+}
 
-  /**
-   * @brief Read board temperature (°C). Fallback reads HAL ADC snapshot.
-   */
-  inline float read_temperature() {
-    infinity::esc::hal::AdcSample s{};
-    infinity::esc::hal::adc_read_latest(s);
-    return s.temp_c;
-  }
+inline void board_init() {
+  if (auto fn = hw_init_hook()) { fn(); }
+}
 
-} // namespace infinity::esc::board
+// -----------------------------------------------------------------------------
+// Static metadata (PWM frequency / deadtime)
+// -----------------------------------------------------------------------------
+#if defined(ESC_BOARD_REMORA_V10)
+inline constexpr BoardStaticInfo info{ 20000.0f, 500U };
+#elif defined(ESC_BOARD_REMORA_V12)
+inline constexpr BoardStaticInfo info{ 20000.0f, 450U };
+#elif defined(ESC_BOARD_REMORA_V20)
+inline constexpr BoardStaticInfo info{ 25000.0f, 400U };
+#else
+inline constexpr BoardStaticInfo info{ 16000.0f, 400U };
+#endif
+
+} // namespace inf_esc_core::board

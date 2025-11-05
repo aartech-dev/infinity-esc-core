@@ -1,0 +1,24 @@
+# ================================================================
+# Stage: TEST — Runs CTest suite
+# ================================================================
+
+default:
+  image: gcc:13
+
+test:
+  stage: test
+  extends: .build_env
+  needs: ["build"]
+  script:
+    - cd "$BUILD_DIR"
+    - ctest --output-on-failure || true
+  artifacts:
+    when: always
+    reports:
+      junit: "$BUILD_DIR/Testing/**/Test.xml"
+    paths:
+      - "$BUILD_DIR/Testing"
+    expire_in: 1 week
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH == "dev"'

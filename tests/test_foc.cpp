@@ -1,6 +1,7 @@
 #include <cassert>
 #include <cmath>
-#include <infinity_esc_core/angle_source.hpp>
+#include <algorithm>   // std::max
+#include <inf_esc_core/angle_source.hpp>
 
 // Relative comparison helper (unused now but kept for clarity)
 static inline bool approx_rel(float a, float b, float rel = 0.10f) {
@@ -14,7 +15,7 @@ static inline bool in_0_2pi(float x) {
 }
 
 int main() {
-  using namespace infinity_esc_core;
+  using namespace inf_esc_core;
 
   // Match the example firmware usage
   OpenLoopAngle::Config cfg{

@@ -1,0 +1,33 @@
+version: "3.9"
+services:
+  esc-builder:
+    image: infinity-esc-core-builder:debian
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    environment:
+      SOURCE_MODE: "clone"
+      REPO_URL: "https://gitlab.com/slotracing/infinity-racing/infinity-esc/infinity-esc-core.git"
+      GIT_REF_TYPE: "branch"      # or "tag"
+      GIT_REF: "latest"           # 'latest' => default branch; in tag mode use the latest semver tag
+      GIT_TAG_GLOB: "v*"
+      BOARDS: "auto"
+      BUILD_MODES: "standard,performance"
+      OUTPUT_DIR: "/output"
+    volumes:
+      - type: bind
+        source: ../artifacts
+        target: /output
+        read_only: false
+    networks:
+      - default
+    deploy:
+      restart_policy: { condition: none }
+      labels:
+        - "swarm.cronjob.enable=true"
+        - "swarm.cronjob.schedule=30 4 * * *"
+        - "swarm.cronjob.skip-running=true"  # no need to run multiple jobs at once
+
+networks:
+  default:
+    driver: overlay

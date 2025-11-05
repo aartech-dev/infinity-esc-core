@@ -1,6 +1,6 @@
 # STM32G4 (G431) Support
 
-This target provides a reference implementation for STM32G431-based ESC designs.
+NOTICE: This document is currently outdated due to recent code changes. An updated version (v1.2.0) will be published soon.
 
 ## Build
 ```bash

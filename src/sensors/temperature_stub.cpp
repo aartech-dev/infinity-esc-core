@@ -1,7 +1,7 @@
-#include "infinity_esc_core/sensors/sensor_base.hpp"
-#include "infinity_esc_core/safety.hpp"
+#include "inf_esc_core/sensors/sensor_base.hpp"
+#include "inf_esc_core/safety.hpp"
 
-namespace infinity::esc::sensors {
+namespace inf_esc::sensors {
 
   class TemperatureSensorStub : public SensorBase {
   public:
@@ -17,4 +17,4 @@ namespace infinity::esc::sensors {
   // Global instance (for firmware linkage)
   TemperatureSensorStub g_temperature_sensor;
 
-}  // namespace infinity::esc::sensors
+}  // namespace inf_esc::sensors

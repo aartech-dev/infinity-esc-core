@@ -1,5 +1,7 @@
 # Telemetry Streaming & AI
 
+NOTICE: This document is currently outdated due to recent code changes. An updated version (v1.2.0) will be published soon.
+
 This guide shows how to bridge UART telemetry to Kafka/RabbitMQ and run real-time analytics or ML/AI pipelines (Spark, Flink, etc.).
 
 ## Architecture

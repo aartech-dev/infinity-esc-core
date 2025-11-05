@@ -1,3 +1,5 @@
+# cmake/InfinityEscCoreConfigVersion.cmake
+
 set(PACKAGE_VERSION "@PROJECT_VERSION@")
 
 if(NOT PACKAGE_FIND_VERSION)

@@ -1,0 +1,44 @@
+# ================================================================
+# Stage: DEPLOY — Deploy docs and environments
+# ================================================================
+
+pages:
+  stage: deploy
+  needs:
+    - job: docs
+      artifacts: true
+  script:
+    - mkdir -p public/latest
+    - if [ -d "docs/html" ]; then cp -r docs/html/* public/latest/; fi
+    - test -f public/index.html || printf '%s\n' '<meta http-equiv="refresh" content="0; url=/latest/">' > public/index.html
+  artifacts:
+    paths:
+      - public
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH == "dev"'
+
+deploy_review:
+  stage: deploy
+  image: alpine:3.20
+  script:
+    - echo "Deploying review environment for $CI_COMMIT_REF_SLUG"
+  environment:
+    name: review/$CI_COMMIT_REF_SLUG
+    url: https://review.infinity.local/$CI_COMMIT_REF_SLUG
+    on_stop: stop_review
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "dev"'
+
+stop_review:
+  stage: deploy
+  image: alpine:3.20
+  script:
+    - echo "Stopping review environment for $CI_COMMIT_REF_SLUG"
+  environment:
+    name: review/$CI_COMMIT_REF_SLUG
+    action: stop
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "dev"'
+      when: manual
+      allow_failure: true
