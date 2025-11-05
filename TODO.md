@@ -3,6 +3,8 @@
 _Revision: 2025-10-23 (Europe/Helsinki)_  
 Scope: This Markdown keeps historical context and completed items. **All new/remaining work is tracked in JIRA** and should not be duplicated here.
 
+**NOTICE**: This document is no longer updated. Please refer to JIRA for all current tasks and TODO items.
+
 **JIRA projects**: CORE `https://slotracing.atlassian.net/browse/ESCCORE`
 
 ---
