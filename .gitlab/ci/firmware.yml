@@ -1,0 +1,43 @@
+# ================================================================
+# Stage: BUILD — Firmware matrix via Infinity builder image
+# ================================================================
+
+firmware_remora_matrix:
+  stage: build
+  image: docker.io/slotracingclub/infinity:builder-esc-latest
+  variables:
+    # Builder reads sources from the CI workspace
+    SOURCE_MODE: "local"
+    BUILD_TYPE: "Release"
+    CMAKE_GENERATOR: "Ninja"
+    OUTPUT_DIR: "/output"
+  parallel:
+    matrix:
+      # Remora v1.0
+      - { BOARDS: "boards/remora/v10", BUILD_MODES: "standard" }
+      - { BOARDS: "boards/remora/v10", BUILD_MODES: "performance" }
+      - { BOARDS: "boards/remora/v10", BUILD_MODES: "extreme" }
+      # Remora v1.2
+      - { BOARDS: "boards/remora/v12", BUILD_MODES: "standard" }
+      - { BOARDS: "boards/remora/v12", BUILD_MODES: "performance" }
+      - { BOARDS: "boards/remora/v12", BUILD_MODES: "extreme" }
+      # Remora v2.0 (WIP) — run manually only
+      - { BOARDS: "boards/remora/v20", BUILD_MODES: "standard" }
+  script:
+    - mkdir -p /output
+    - /usr/local/bin/preflight.sh || true
+    - /usr/local/bin/entrypoint.sh
+    - /usr/local/bin/postbuild-clean.sh || true
+    - ls -R /output || true
+  artifacts:
+    when: always
+    paths:
+      - /output/**/*
+      - out/**/*
+    expire_in: 2 weeks
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "dev"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$BOARDS == "boards/remora/v20"'
+      when: manual
+      allow_failure: true
