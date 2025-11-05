@@ -1,10 +1,10 @@
-# Developer Guide – Infinity‑ESC Core
+
+# Developer Guide – Infinity‑ESC Core v1.1.0
 
 ## Overview
-**Infinity‑ESC Core** is a modern, modular C++20 firmware base for BLDC motor control.  
-It provides clean, testable abstractions for Field‑Oriented Control (FOC), telemetry,
-hardware access, and safety management. The project is fully cross‑platform and can be
-built both on MCU toolchains and desktop environments (Windows 11, Linux, macOS).
+**Infinity‑ESC Core** is a modular, dual‑licensed (MIT / Infinity R&D License) C++20 firmware base for advanced BLDC control.  
+It supports deterministic, cross‑platform builds for both MCU targets and host simulations.  
+All components are built, tested, and released through a unified **Docker builder pipeline**.
 
 ---
 
@@ -14,113 +14,107 @@ infinity‑esc‑core/
  ├── include/              # Public headers (API surface)
  │   └── inf_esc_core/
  ├── src/                  # Source code (control, hw, telemetry, utils)
- ├── tests/                # Lightweight unit tests
+ ├── boards/               # Hardware overlays (Remora, STM32G4, MidAmerica)
  ├── docs/                 # Documentation and developer materials
- ├── CMakeLists.txt        # Build configuration
- ├── LICENSE               # MIT License
+ ├── CMakeLists.txt        # Root configuration
+ ├── LICENSE               # MIT license
+ ├── LICENSE.FI            # Infinity dual‑license supplement (Finnish)
  └── README.md             # Project overview
 ```
 
 ---
 
-## Build Instructions (Windows 11)
+## Build Methods
 
-### 🧰 Prerequisites
-- **CLion 2024+** or **Visual Studio Code** (optional)
-- **CMake 3.26+**
-- **MinGW / MSYS2** or **Microsoft Build Tools 2022**
-- **Git** (for cloning the repository)
+### 🧱 A) Docker (Recommended)
 
-### 🧱 Steps (CLion + MinGW)
-1. Clone repository:
-   ```bash
-   git clone https://gitlab.com/slotracing/infinity-racing/infinity-esc-core.git
-   ```
-2. Open the project folder in **CLion**.
-3. Wait for *CMake project reload* prompt and click **Fix / Reload**.
-4. Select the toolchain: *MinGW 64‑bit*.
-5. Build using **Build → Build All**.
-6. Run the math and FOC tests using **Run → Run All Tests**.
+The official and preferred method for both development and release builds.
 
-### ⚙️ Alternative (Manual MSYS2 / Command Line)
+#### Git‑based build (CI‑equivalent)
 ```bash
-cd path\to\infinity-esc-core
-mkdir build && cd build
-cmake -G "MinGW Makefiles" ..
-mingw32-make
-ctest -C Debug --output-on-failure
+docker run --rm -it   -e SOURCE_MODE=git   -e SOURCE_REF=v1.1.0   -e BOARDS=boards/remora/v10   -e BUILD_MODES=standard   -v "$(pwd)/out:/output"   slotracingclub/infinity:builder-esc-latest
 ```
 
-### 🪟 Using MSVC (NMake Makefiles)
-```powershell
-mkdir build
-cd build
-cmake -G "NMake Makefiles" ..
-nmake
-ctest -C Debug --output-on-failure
+#### Local source build (developer mode)
+```bash
+docker run --rm -it   -e SOURCE_MODE=local   -e BOARDS=boards/remora/v10   -e BUILD_MODES=performance   -v "$(pwd):/mnt/local:ro"   -v "$(pwd)/out:/output"   slotracingclub/infinity:builder-esc-latest
 ```
+
+Artifacts appear under `out/firmware/` (`.elf`, `.bin`, `.map`, `.log`).
+
+> 🧩 For parameter documentation, refer to [`docs/docker/README.md`](docs/docker/README.md).
 
 ---
 
-## Running Tests
-Two unit test targets are provided:
+### 🧰 B) Native Build (Advanced)
 
-| Target | Purpose | Example Output |
-|---------|----------|----------------|
-| **test_math** | Validates Clarke/Park and filters | `[Test] Math utilities... passed: 3 failed: 0` |
-| **test_foc**  | Verifies basic FOC behavior and stability | `[Test] FOC core behavior...` |
+For developers who prefer full control and custom toolchains.  
+Only for experimentation — not used for official CI/CD builds.
 
-To run from terminal:
+**Windows 11 / CLion + MinGW:**
 ```bash
+git clone https://gitlab.com/slotracing/infinity-racing/infinity-esc-core.git
+cd infinity-esc-core
+mkdir build && cd build
+cmake -G "MinGW Makefiles" ..
+mingw32-make
 ctest --output-on-failure
 ```
-or directly inside CLion.
+
+**Linux / macOS:**
+```bash
+cmake -S . -B build -G Ninja
+cmake --build build -j
+ctest --output-on-failure
+```
 
 ---
 
 ## CI/CD Integration
-The project can be tested automatically with GitLab CI using:
+
+GitLab CI/CD uses the same container (`slotracingclub/infinity:builder-esc-latest`):
+
 ```yaml
-stages:
-  - build
-  - test
+stages: [build, test, release]
 
 build:
-  stage: build
-  script:
-    - cmake -Bbuild -G "MinGW Makefiles"
-    - cmake --build build
+   stage: build
+   image: slotracingclub/infinity:builder-esc-latest
+   script:
+      - docker run --rm -e SOURCE_MODE=git -e SOURCE_REF=$CI_COMMIT_REF_NAME         -e BUILD_MODES=performance -e BOARDS=boards/remora/v12         -v "$(pwd)/out:/output" slotracingclub/infinity:builder-esc-latest
 
 test:
-  stage: test
-  script:
-    - cd build
-    - ctest --output-on-failure
+   stage: test
+   script:
+      - ctest --output-on-failure
 ```
-This ensures math/control logic stays deterministic across toolchains.
+
+This guarantees reproducible builds across developer machines and CI pipelines.
 
 ---
 
 ## License and Contributions
-Licensed under the **MIT License** © 2025 Infinity R&D – [slotracingclub.com](https://slotracingclub.com)
+For licensing details, see LICENSE and LICENSE.FI in the project root.
 
 When contributing:
-- Use English for all code and comments.
-- Follow existing folder conventions (`src/`, `include/`, `tests/`).
-- Run all unit tests before committing.
+- Use **English** for all code, comments, and commit messages.
+- Keep project structure intact (`src/`, `include/`, `boards/`, `tests/`).
+- Run unit tests and confirm Docker build passes before merging.
 
 ---
 
 ## Quick Reference
+
 | Component | Header | Purpose |
 |------------|---------|----------|
-| **FocCore** | `foc_core.hpp` | Field‑Oriented Control loop |
-| **Estimator** | `estimator.hpp` | Rotor angle / speed estimation |
+| **FocCore** | `foc_core.hpp` | Field‑Oriented Control loop |
+| **Estimator** | `estimator.hpp` | Rotor angle and speed observer |
 | **Safety** | `safety.hpp` | Fault supervision & recovery |
-| **TelemetryCore** | `telemetry_core.hpp` | Communication / commands |
-| **HAL / Drivers** | `hal_stm32.hpp`, `drivers.hpp` | Hardware abstraction layer |
-| **Math Utils** | `math.hpp` | Transforms, filters, helpers |
+| **Telemetry** | `telemetry_core.hpp` | Communication and command bus |
+| **HAL / Drivers** | `hal_stm32.hpp`, `hal_at32.hpp` | Hardware abstraction layer |
+| **Math Utils** | `math.hpp` | Transforms, filters, helpers |
 
 ---
 
-### End of Document
+**Infinity ESC Core v1.1.0** — developed by *Infinity R&D / SlotRacingClub*  
+Official repository: [gitlab.com/slotracing/infinity‑racing/infinity‑esc‑core](https://gitlab.com/slotracing/infinity-racing/infinity-esc-core)
