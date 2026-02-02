@@ -6,7 +6,7 @@
  * - Commutation sets PhaseState only.
  * - Modulation sets ActuationMode + duty_q15 based on drive and brake intent.
  *
- * [placeholder-version: modulation_pwm.cpp v1]
+ * [placeholder-version: modulation_pwm.cpp v2]
  */
 
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_pipeline_snapshots.hpp>
@@ -27,7 +27,7 @@ void inf_esc_core_motor_modulation_step(
   const motor_api::PipelineConfigSnapshot default_cfg{};
   const motor_api::PipelineConfigSnapshot* c = cfg ? cfg : &default_cfg;
 
-  const bool brake_enabled = (c->flags & motor_api::kCfgFlagEnableBrakeIntent) != 0u;
+  const bool brake_enabled = (c->motor.flags & motor_api::kCfgFlagEnableBrakeIntent) != 0u;
 
   const motor_api::u16 brake_strength = brake_enabled ? state->brake_strength_q15 : 0;
   const motor_api::u16 drive = state->control.drive_q15;
