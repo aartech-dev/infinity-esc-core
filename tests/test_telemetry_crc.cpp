@@ -2,8 +2,8 @@
 #include <cstdint>
 #include <cstring>
 
-#include <inf_esc_core/telemetry_core.hpp>
-#include <inf_esc_core/safety.hpp>
+#include <../include/inf_esc_core/telemetry/telemetry_core.hpp>
+#include <../include/inf_esc_core/safety/safety.hpp>
 
 // Minimal tx-only smoke helper. UartDriver's methods are non-virtual, so we
 // don't rely on overriding here; the goal is just to exercise code paths.

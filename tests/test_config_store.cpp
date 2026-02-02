@@ -1,5 +1,5 @@
 #include <cassert>
-#include <inf_esc_core/config_store.hpp>
+#include <../include/inf_esc_core/config/config_store.hpp>
 
 // Ensures cfg_defaults/cfg_load/cfg_save paths are callable on host.
 int main() {

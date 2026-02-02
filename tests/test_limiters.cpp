@@ -1,6 +1,6 @@
 #include <cassert>
-#include <inf_esc_core/limiters.hpp>
-#include <inf_esc_core/current_limit.hpp>
+#include <../include/inf_esc_core/control/limiters.hpp>
+#include <../include/inf_esc_core/control/current_limit.hpp>
 
 int main() {
   using namespace inf_esc_core;

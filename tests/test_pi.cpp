@@ -7,7 +7,7 @@
 #include <vector>
 #include <algorithm>
 #include <limits>
-#include <inf_esc_core/pi.hpp>
+#include <../include/inf_esc_core/foc/pi.hpp>
 
 using namespace inf_esc_core;
 

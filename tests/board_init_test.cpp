@@ -6,7 +6,7 @@
 #include <cstddef>
 
 #include "boards/board_common.hpp"               // board_init(), board_name(), mcu_family()
-#include <inf_esc_core/hal_stm32.hpp>       // hal::g_init_called
+#include <../include/inf_esc_core/hal/hal_stm32.hpp>
 
 int main() {
     using namespace inf_esc_core;

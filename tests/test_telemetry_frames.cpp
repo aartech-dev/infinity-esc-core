@@ -1,9 +1,9 @@
 #include <cassert>
 #include <cstddef>
 
-#include <inf_esc_core/telemetry_frames.hpp>
+#include <../include/inf_esc_core/telemetry/telemetry_frames.hpp>
 #include <inf_esc_core/telemetry_v2.hpp>
-#include <inf_esc_core/safety.hpp>
+#include <../include/inf_esc_core/safety/safety.hpp>
 
 // ---------------------------------------------------------------------
 // Non-capturing sinks: compatible with both std::function and raw fn ptrs

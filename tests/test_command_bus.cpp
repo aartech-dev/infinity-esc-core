@@ -1,7 +1,7 @@
 #include <cassert>
 #include <cstring>
 #include <string>
-#include <inf_esc_core/command_bus.hpp>
+#include <../include/inf_esc_core/utils/command_cli.hpp>
 
 // Exercise parser with multiple synonyms and CRLF/LF endings.
 

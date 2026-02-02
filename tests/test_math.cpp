@@ -1,8 +1,8 @@
 #include <cassert>
 #include <cmath>
 #include <algorithm>   // std::max
-#include <inf_esc_core/transform.hpp>
-#include <inf_esc_core/svpwm.hpp>
+#include <../include/inf_esc_core/control/transform.hpp>
+#include <../include/inf_esc_core/control/svpwm.hpp>
 
 static inline bool approx(float a, float b, float eps=1e-4f) {
   return std::fabs(a-b) <= eps * (1.0f + std::max(std::fabs(a), std::fabs(b)));
