@@ -7,9 +7,9 @@
  * The actual backend is selected at build time by CMake by linking exactly one
  * backend translation unit that provides the required C symbols.
  *
- * The Core motor pipeline is forward-only: the command is unsigned Q15 [0..32767].
+ * Forward-only: command is unsigned Q15 [0..32767].
  *
- * [placeholder-version: api_input.hpp v2]
+ * [placeholder-version: api_input.hpp v3]
  */
 
 #include <inf_esc_core/base/types.hpp>
@@ -17,39 +17,47 @@
 
 namespace inf_esc_core::loop::inner::pipeline::motor::api::input {
 
+    using base::u16;
+
     namespace detail {
 
         extern "C" {
 
-        // These symbols must be provided by the selected input backend TU.
-        // Missing symbols must fail the build at link time.
+        // Link-time API revision gate for this header contract.
+        // Backend TU must define this exact symbol.
+        void inf_esc_core_motor_input_api_rev_1() noexcept;
+
+        // Backend lifecycle.
         void inf_esc_core_motor_input_init() noexcept;
 
         // Normalized command as Q15 in range [0..32767].
-        inf_esc_core::base::u16 inf_esc_core_motor_input_throttle_q15() noexcept;
+        u16 inf_esc_core_motor_input_throttle_q15() noexcept;
 
         // Backend flags (bitmask).
-        inf_esc_core::base::u32 inf_esc_core_motor_input_flags() noexcept;
+        u16 inf_esc_core_motor_input_flags() noexcept;
 
         } // extern "C"
 
     } // namespace detail
 
     inline void init() noexcept {
+        // Strong reference to the revision symbol without branches in the hot path.
+        volatile void (*rev)() noexcept = &detail::inf_esc_core_motor_input_api_rev_1;
+        (void)rev;
+
         detail::inf_esc_core_motor_input_init();
     }
 
-    inline inf_esc_core::base::u16 command_q15() noexcept {
+    inline u16 command_q15() noexcept {
         return detail::inf_esc_core_motor_input_throttle_q15();
     }
 
-    inline inf_esc_core::base::u32 flags() noexcept {
+    inline u16 flags() noexcept {
         return detail::inf_esc_core_motor_input_flags();
     }
 
     inline void make_snapshot(inf_esc_core::loop::inner::pipeline::motor::api::InputSnapshot& out) noexcept {
         out.command_q15 = command_q15();
-        out.reserved0 = 0;
         out.flags = flags();
     }
 
