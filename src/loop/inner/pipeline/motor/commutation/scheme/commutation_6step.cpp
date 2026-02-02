@@ -1,4 +1,3 @@
-#pragma once
 /*
  * @file commutation_6step.cpp
  * @brief Core 6-step commutation scheme producing PhaseState only.
@@ -6,11 +5,11 @@
  * This TU is selected compile-time. It must remain minimal and deterministic.
  *
  * Contract:
- * - Commutation decides phase state from SensorsSnapshot (sector_0_5).
+ * - Commutation decides the phase state from SensorsSnapshot (sector_0_5).
  * - It does NOT compute duties and does NOT implement braking.
  * - Modulation layer maps ControlSnapshot + intents into duty and ActuationMode.
  *
- * [placeholder-version: commutation_6step.cpp v2]
+ * [placeholder-version: commutation_6step.cpp v4]
  */
 
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_motor.hpp>
@@ -45,12 +44,12 @@ static inline motor_api::PhaseState make_phase(
 static inline motor_api::PhaseState phase_for_sector(motor_api::u8 sector_0_5) noexcept {
   // Producer guarantees [0..5]. Default remains safe if violated.
   switch (sector_0_5) {
-    case 0: return make_phase(motor_api::PhaseDrive::high, motor_api::PhaseDrive::low,      motor_api::PhaseDrive::floating);
-    case 1: return make_phase(motor_api::PhaseDrive::high, motor_api::PhaseDrive::floating, motor_api::PhaseDrive::low);
-    case 2: return make_phase(motor_api::PhaseDrive::floating, motor_api::PhaseDrive::high, motor_api::PhaseDrive::low);
-    case 3: return make_phase(motor_api::PhaseDrive::low,  motor_api::PhaseDrive::high,     motor_api::PhaseDrive::floating);
-    case 4: return make_phase(motor_api::PhaseDrive::low,  motor_api::PhaseDrive::floating, motor_api::PhaseDrive::high);
-    default: return make_phase(motor_api::PhaseDrive::floating, motor_api::PhaseDrive::low, motor_api::PhaseDrive::high);
+    case 0: return make_phase(motor_api::PhaseDrive::high,     motor_api::PhaseDrive::low,      motor_api::PhaseDrive::floating);
+    case 1: return make_phase(motor_api::PhaseDrive::high,     motor_api::PhaseDrive::floating, motor_api::PhaseDrive::low);
+    case 2: return make_phase(motor_api::PhaseDrive::floating, motor_api::PhaseDrive::high,     motor_api::PhaseDrive::low);
+    case 3: return make_phase(motor_api::PhaseDrive::low,      motor_api::PhaseDrive::high,     motor_api::PhaseDrive::floating);
+    case 4: return make_phase(motor_api::PhaseDrive::low,      motor_api::PhaseDrive::floating, motor_api::PhaseDrive::high);
+    default: return make_phase(motor_api::PhaseDrive::floating, motor_api::PhaseDrive::low,     motor_api::PhaseDrive::high);
   }
 }
 
