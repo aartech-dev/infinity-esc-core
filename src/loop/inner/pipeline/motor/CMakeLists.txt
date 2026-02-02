@@ -1,7 +1,7 @@
 # Motor pipeline composition.
 # All comments are in English (per project rules).
 #
-# [placeholder-version: src/loop/inner/pipeline/motor/CMakeLists.txt v3]
+# [placeholder-version: src/loop/inner/pipeline/motor/CMakeLists.txt v5]
 
 # Orchestrator TU (OBJECT library).
 add_library(inf_esc_core_motor_pipeline_obj OBJECT
@@ -16,7 +16,9 @@ target_include_directories(inf_esc_core_motor_pipeline_obj
 # Sub-modules (OBJECT libraries selected by their own CMake one-of logic).
 add_subdirectory(input)
 add_subdirectory(sensors)
-add_subdirectory(scheme)
+add_subdirectory(commutation)
+add_subdirectory(control)
+add_subdirectory(modulation)
 
 # Composition target: consumers link to this to pull in the full motor pipeline set.
 add_library(inf_esc_core_motor_pipeline INTERFACE)
@@ -32,4 +34,6 @@ target_link_libraries(inf_esc_core_motor_pipeline
         inf_esc_core_motor_input_obj
         inf_esc_core_motor_sensors_obj
         inf_esc_core_motor_scheme_obj
+        inf_esc_core_motor_control_obj
+        inf_esc_core_motor_modulation_obj
 )
