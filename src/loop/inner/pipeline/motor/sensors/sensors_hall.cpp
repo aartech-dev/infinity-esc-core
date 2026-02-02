@@ -1,0 +1,38 @@
+/*
+* @file sensors_hall.cpp
+ * @brief Hall-based sensors backend TU (Core).
+ *
+ * Provides the unified motor sensors C symbols consumed by api_sensors.hpp.
+ * The platform/board repo provides the actual hall sampling and sector decode.
+ *
+ * Producer must provide sector already normalized to [0..5].
+ *
+ * [placeholder-version: sensors_hall.cpp v1]
+ */
+
+#include <inf_esc_core/loop/inner/pipeline/motor/api/api_sensors.hpp>
+
+// Generic Platform Hall/Sector ABI (Implemented by board/MCU repo).
+extern "C" {
+void inf_esc_platform_sensors_init() noexcept;
+inf_esc_core::base::u8 inf_esc_platform_sensors_sector_0_5() noexcept;
+inf_esc_core::base::u16 inf_esc_platform_sensors_flags() noexcept;
+}
+
+extern "C" {
+
+void inf_esc_core_motor_sensors_api_rev_1() noexcept {}
+
+void inf_esc_core_motor_sensors_init() noexcept {
+    inf_esc_platform_sensors_init();
+}
+
+inf_esc_core::base::u8 inf_esc_core_motor_sensors_sector_0_5() noexcept {
+    return inf_esc_platform_sensors_sector_0_5();
+}
+
+inf_esc_core::base::u16 inf_esc_core_motor_sensors_flags() noexcept {
+    return inf_esc_platform_sensors_flags();
+}
+
+} // extern "C"
