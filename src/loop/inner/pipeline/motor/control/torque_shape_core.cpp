@@ -21,8 +21,8 @@ namespace {
 #define INF_ESC_CORE_TORQUE_SHAPE_ENABLED 1
 #endif
 
-  // These are raw ADC thresholds.
-  // Defaults are placeholders. You should set these via build defines per board scaling.
+  // Raw ADC thresholds (platform-normalized).
+  // Set these via build defines per board scaling.
 #ifndef INF_ESC_CORE_VBUS_START_RAW
 #define INF_ESC_CORE_VBUS_START_RAW 0
 #endif
@@ -44,7 +44,6 @@ namespace {
     const u16 dx = static_cast<u16>(x1 - x0);
     const u16 xn = static_cast<u16>(x - x0);
 
-    // q15 = xn/dx in Q15. Use 32-bit to avoid overflow.
     const u32 num = static_cast<u32>(xn) * static_cast<u32>(kMaxQ15);
     const u16 q15 = static_cast<u16>(num / static_cast<u32>(dx));
     return q15;
@@ -54,7 +53,7 @@ namespace {
 extern "C" {
 
 void inf_esc_core_motor_torque_shape_eval(
-    const inf_esc_core::loop::common::adc::api::AdcInputSnapshot* adc_sn,
+    const inf_esc_core::loop::common::adc::input::api::AdcInputSnapshot* adc_sn,
     u16* torque_limit_q15_out) noexcept {
 
   if (!torque_limit_q15_out) {
