@@ -6,11 +6,11 @@
  * - Own deterministic tick sequencing (scheme -> apply_actuation).
  * - Avoid HAL/register access (delegated to board/MCU ABI).
  *
- * [placeholder-version: inner_loop.cpp v2]
+ * [placeholder-version: inner_loop.cpp v3]
  */
 
-#include <inf_esc_core/loop/inner/api/api_inner_loop.hpp>
-#include <inf_esc_core/loop/inner/api/api_apply_actuation.hpp>
+#include <inf_esc_core/loop/inner/pipeline/motor/api/api_inner_loop.hpp>
+#include <inf_esc_core/loop/inner/pipeline/motor/api/api_apply_actuation.hpp>
 
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_motor.hpp>
 
