@@ -1,7 +1,7 @@
 # Motor commutation scheme selection (OBJECT library).
 # All comments are in English (per project rules).
 #
-# [placeholder-version: src/loop/inner/pipeline/motor/commutation/CMakeLists.txt v2]
+# [placeholder-version: src/loop/inner/pipeline/motor/commutation/CMakeLists.txt v3]
 
 add_library(inf_esc_core_motor_scheme_obj OBJECT)
 
@@ -23,7 +23,7 @@ if (NOT INF_ESC_MOTOR_SCHEME_SELECTED)
 
     if (INF_ESC_MOTOR_SCHEME STREQUAL "6step")
         target_sources(inf_esc_core_motor_scheme_obj PRIVATE
-                scheme/commutation_6step.cpp
+                commutation_6step.cpp
         )
     else ()
         message(FATAL_ERROR "Unsupported INF_ESC_MOTOR_SCHEME in Core: ${INF_ESC_MOTOR_SCHEME} (allowed: 6step)")
