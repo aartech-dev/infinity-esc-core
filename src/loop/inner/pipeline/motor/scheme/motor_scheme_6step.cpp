@@ -4,30 +4,33 @@
  *
  * This TU is selected compile-time. It must remain minimal and deterministic.
  *
- * [placeholder-version: motor_scheme_6step.cpp v1]
+ * Forward-only: drive magnitude is unsigned Q15 [0..32767].
+ *
+ * [placeholder-version: motor_scheme_6step.cpp v3]
  */
 
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_motor.hpp>
 
 namespace inf_esc_core::loop::inner::pipeline::motor::scheme {
 
-using api = inf_esc_core::loop::inner::pipeline::motor::api;
-using base::u8;
-using base::u16;
+namespace motor_api = inf_esc_core::loop::inner::pipeline::motor::api;
 
-static inline api::PhaseState make_phase(u8 a, u8 b, u8 c) noexcept {
-  api::PhaseState ps{};
+static inline motor_api::PhaseState make_phase(
+    motor_api::PhaseDrive a,
+    motor_api::PhaseDrive b,
+    motor_api::PhaseDrive c) noexcept {
+  motor_api::PhaseState ps{};
   ps.a = a;
   ps.b = b;
   ps.c = c;
+  ps._reserved0 = 0;
   return ps;
 }
 
 /*
  * 6-step table (two phases active, one floating).
- * State encoding: 0=float, 1=low, 2=high.
  *
- * Typical BLDC sequence (one common convention):
+ * One common convention:
  * sector 0: A+ B-
  * sector 1: A+ C-
  * sector 2: B+ C-
@@ -35,17 +38,45 @@ static inline api::PhaseState make_phase(u8 a, u8 b, u8 c) noexcept {
  * sector 4: C+ A-
  * sector 5: C+ B-
  */
-static inline api::PhaseState phase_for_sector(u8 sector_0_5) noexcept {
-  const u8 s = static_cast<u8>(sector_0_5 % 6U);
-
-  switch (s) {
-    case 0: return make_phase(2, 1, 0);
-    case 1: return make_phase(2, 0, 1);
-    case 2: return make_phase(0, 2, 1);
-    case 3: return make_phase(1, 2, 0);
-    case 4: return make_phase(1, 0, 2);
-    default: return make_phase(0, 1, 2);
+static inline motor_api::PhaseState phase_for_sector(motor_api::u8 sector_0_5) noexcept {
+  // Producer guarantees [0..5]. Default is still safe if violated.
+  switch (sector_0_5) {
+    case 0: return make_phase(motor_api::PhaseDrive::high, motor_api::PhaseDrive::low,  motor_api::PhaseDrive::floating);
+    case 1: return make_phase(motor_api::PhaseDrive::high, motor_api::PhaseDrive::floating, motor_api::PhaseDrive::low);
+    case 2: return make_phase(motor_api::PhaseDrive::floating, motor_api::PhaseDrive::high, motor_api::PhaseDrive::low);
+    case 3: return make_phase(motor_api::PhaseDrive::low,  motor_api::PhaseDrive::high, motor_api::PhaseDrive::floating);
+    case 4: return make_phase(motor_api::PhaseDrive::low,  motor_api::PhaseDrive::floating, motor_api::PhaseDrive::high);
+    default: return make_phase(motor_api::PhaseDrive::floating, motor_api::PhaseDrive::low,  motor_api::PhaseDrive::high);
   }
+}
+
+static inline void fill_phase_state_duties(
+    const motor_api::PhaseState& ps,
+    motor_api::u16 magnitude_q15,
+    motor_api::ActuationFrame& out) noexcept {
+
+  out.duty_a_q15 = (ps.a == motor_api::PhaseDrive::high) ? magnitude_q15 : 0U;
+  out.duty_b_q15 = (ps.b == motor_api::PhaseDrive::high) ? magnitude_q15 : 0U;
+  out.duty_c_q15 = (ps.c == motor_api::PhaseDrive::high) ? magnitude_q15 : 0U;
+  out._reserved2 = 0;
+}
+
+static inline void fill_safe_default(motor_api::ActuationFrame& out) noexcept {
+  out.mode = motor_api::ActuationMode::phase_state;
+  out._reserved0 = 0;
+  out._reserved1 = 0;
+
+  out.phase.a = motor_api::PhaseDrive::floating;
+  out.phase.b = motor_api::PhaseDrive::floating;
+  out.phase.c = motor_api::PhaseDrive::floating;
+  out.phase._reserved0 = 0;
+
+  out.duty_a_q15 = 0;
+  out.duty_b_q15 = 0;
+  out.duty_c_q15 = 0;
+  out._reserved2 = 0;
+
+  out.flags = 0;
 }
 
 } // namespace inf_esc_core::loop::inner::pipeline::motor::scheme
@@ -62,33 +93,31 @@ void inf_esc_core_motor_scheme_step(
     const inf_esc_core::loop::inner::pipeline::motor::api::ControlSnapshot* c,
     inf_esc_core::loop::inner::pipeline::motor::api::ActuationFrame* out_frame) noexcept {
 
-  using api = inf_esc_core::loop::inner::pipeline::motor::api;
+  using motor_api = inf_esc_core::loop::inner::pipeline::motor::api;
 
   if (!out_frame) {
     return;
   }
 
-  api::ActuationFrame f{};
+  motor_api::ActuationFrame f{};
 
-  // Safe default if any snapshot is missing: float all phases.
-  if (!in || !s || !c) {
-    f.mode = api::ActuationMode::phase_state;
-    f.magnitude_q15 = 0;
-    f.u.phase = api::PhaseState{0, 0, 0};
-    f.flags = 0;
+  // Safe default if snapshots are missing or drive is zero: float all phases and zero duty.
+  if (!in || !s || !c || (c->drive_q15 == 0)) {
+    inf_esc_core::loop::inner::pipeline::motor::scheme::fill_safe_default(f);
     *out_frame = f;
     return;
   }
 
-  // Live magnitude is owned by the inner-loop prepared control snapshot.
-  // Input snapshot is available for future gating/validation if desired.
-  const api::PhaseState ps = inf_esc_core::loop::inner::pipeline::motor::scheme::phase_for_sector(s->sector_0_5);
+  const motor_api::PhaseState ps = inf_esc_core::loop::inner::pipeline::motor::scheme::phase_for_sector(s->sector_0_5);
 
-  f.mode = api::ActuationMode::phase_state;
-  f.magnitude_q15 = c->drive_q15;
-  f.u.phase = ps;
+  f.mode = motor_api::ActuationMode::phase_state;
+  f._reserved0 = 0;
+  f._reserved1 = 0;
+  f.phase = ps;
+
+  inf_esc_core::loop::inner::pipeline::motor::scheme::fill_phase_state_duties(ps, c->drive_q15, f);
+
   f.flags = 0;
-
   *out_frame = f;
 }
 
