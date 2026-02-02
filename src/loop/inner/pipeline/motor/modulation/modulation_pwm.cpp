@@ -1,87 +1,51 @@
 /*
- * @file torque_shape_core.cpp
- * @brief Core torque shaping: forced linear limit from vbus_raw.
+* @file modulation_pwm.cpp
+ * @brief Core PWM modulation mapping for Actuation v5.
  *
- * Produces torque_limit_q15 in range [0..32767] based on vbus_raw.
- * Intended to make startup and low-voltage handling predictable.
+ * Contract:
+ * - Commutation sets PhaseState only.
+ * - Modulation sets ActuationMode + duty_q15 based on drive and brake intent.
  *
- * [placeholder-version: torque_shape_core.cpp v1]
+ * [placeholder-version: modulation_pwm.cpp v1]
  */
 
-#include <inf_esc_core/base/types.hpp>
-#include <inf_esc_core/loop/common/adc/api_adc_input.hpp>
+#include <inf_esc_core/loop/inner/pipeline/motor/api/api_pipeline_snapshots.hpp>
 
-namespace {
-  using inf_esc_core::base::u16;
-  using inf_esc_core::base::u32;
-
-  static constexpr u16 kMaxQ15 = 32767;
-
-#ifndef INF_ESC_CORE_TORQUE_SHAPE_ENABLED
-#define INF_ESC_CORE_TORQUE_SHAPE_ENABLED 1
-#endif
-
-  // Raw ADC thresholds (platform-normalized).
-  // Set these via build defines per board scaling.
-#ifndef INF_ESC_CORE_VBUS_START_RAW
-#define INF_ESC_CORE_VBUS_START_RAW 0
-#endif
-
-#ifndef INF_ESC_CORE_VBUS_FULL_RAW
-#define INF_ESC_CORE_VBUS_FULL_RAW 4095
-#endif
-
-  static inline u16 clamp_u16(u16 v, u16 lo, u16 hi) noexcept {
-    if (v < lo) return lo;
-    if (v > hi) return hi;
-    return v;
-  }
-
-  static inline u16 lin_map_q15(u16 x, u16 x0, u16 x1) noexcept {
-    if (x <= x0) return 0;
-    if (x >= x1) return kMaxQ15;
-
-    const u16 dx = static_cast<u16>(x1 - x0);
-    const u16 xn = static_cast<u16>(x - x0);
-
-    const u32 num = static_cast<u32>(xn) * static_cast<u32>(kMaxQ15);
-    const u16 q15 = static_cast<u16>(num / static_cast<u32>(dx));
-    return q15;
-  }
-}
+namespace motor_api = inf_esc_core::loop::inner::pipeline::motor::api;
 
 extern "C" {
 
-void inf_esc_core_motor_torque_shape_eval(
-    const inf_esc_core::loop::common::adc::input::api::AdcInputSnapshot* adc_sn,
-    u16* torque_limit_q15_out) noexcept {
+void inf_esc_core_motor_modulation_step(
+    const motor_api::PipelineConfigSnapshot* cfg,
+    const motor_api::PipelineStateSnapshot* state,
+    motor_api::ActuationFrame* frame) noexcept {
 
-  if (!torque_limit_q15_out) {
+  if (!state || !frame) {
     return;
   }
 
-#if (INF_ESC_CORE_TORQUE_SHAPE_ENABLED == 0)
-  (void)adc_sn;
-  *torque_limit_q15_out = kMaxQ15;
-  return;
-#else
-  if (!adc_sn) {
-    *torque_limit_q15_out = kMaxQ15;
+  const motor_api::PipelineConfigSnapshot default_cfg{};
+  const motor_api::PipelineConfigSnapshot* c = cfg ? cfg : &default_cfg;
+
+  const bool brake_enabled = (c->flags & motor_api::kCfgFlagEnableBrakeIntent) != 0u;
+
+  const motor_api::u16 brake_strength = brake_enabled ? state->brake_strength_q15 : 0;
+  const motor_api::u16 drive = state->control.drive_q15;
+
+  if (brake_strength > 0) {
+    frame->mode = motor_api::ActuationMode::brake;
+    frame->duty_q15 = brake_strength;
     return;
   }
 
-  const u16 vbus = adc_sn->vbus_raw;
-  const u16 v0 = static_cast<u16>(INF_ESC_CORE_VBUS_START_RAW);
-  const u16 v1 = static_cast<u16>(INF_ESC_CORE_VBUS_FULL_RAW);
-
-  if (v1 <= v0) {
-    *torque_limit_q15_out = kMaxQ15;
+  if (drive > 0) {
+    frame->mode = motor_api::ActuationMode::drive;
+    frame->duty_q15 = drive;
     return;
   }
 
-  const u16 lim = lin_map_q15(vbus, v0, v1);
-  *torque_limit_q15_out = clamp_u16(lim, 0, kMaxQ15);
-#endif
+  frame->mode = motor_api::ActuationMode::floating;
+  frame->duty_q15 = 0;
 }
 
 } // extern "C"
