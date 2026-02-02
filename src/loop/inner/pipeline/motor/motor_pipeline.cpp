@@ -1,16 +1,16 @@
 /*
  * @file motor_pipeline.cpp
- * @brief Core motor pipeline execution (Orchestrator) using double snapshots.
+ * @brief Core motor pipeline execution (Orchestrator) using snapshots.
  *
  * Flow:
- * - Lock config view at tick start (RCU/double-buffer pointer).
+ * - Acquire shared config view at tick start (RCU/double-buffer pointer).
  * - Populate per-tick state snapshot (Input, Sensors, ADC).
  * - Run control modules writing into state (TorqueShape, BrakeIntent).
  * - Commutation writes PhaseState into ActuationFrame (no duty, no brake).
  * - Modulation writes ActuationMode + duty_q15 based on state.
  * - Apply actuation and commit safety.
  *
- * [placeholder-version: motor_pipeline.cpp v4]
+ * [placeholder-version: motor_pipeline.cpp v5]
  */
 
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_pipeline_snapshots.hpp>
@@ -27,13 +27,14 @@ namespace inner_api = inf_esc_core::loop::inner::api;
 
 extern "C" {
 
-// control (snapshot-based)
-void inf_esc_core_motor_brake_intent_update(
+// control (snapshot-based, contract v2+)
+void inf_esc_core_motor_torque_shape_eval(
     const motor_api::PipelineConfigSnapshot* cfg,
     motor_api::PipelineStateSnapshot* state) noexcept;
 
-void inf_esc_core_motor_torque_shape_eval(
+void inf_esc_core_motor_brake_intent_update(
     const motor_api::PipelineConfigSnapshot* cfg,
+    motor_api::PipelinePersistentState* rt,
     motor_api::PipelineStateSnapshot* state) noexcept;
 
 // modulation (snapshot-based)
@@ -42,24 +43,11 @@ void inf_esc_core_motor_modulation_step(
     const motor_api::PipelineStateSnapshot* state,
     motor_api::ActuationFrame* frame) noexcept;
 
-// config manager API (published by Outer, consumed by Inner)
-void inf_esc_core_pipeline_config_publish(const motor_api::PipelineConfigSnapshot* new_cfg) noexcept;
-const motor_api::PipelineConfigSnapshot* inf_esc_core_pipeline_config_lock() noexcept;
-
 } // extern "C"
 
 namespace {
 
-// Minimal double-buffer config store.
-// This TU provides the implementation so motor_pipeline links without extra CMake changes.
-static motor_api::PipelineConfigSnapshot g_cfg_buffers[2] = {
-    motor_api::PipelineConfigSnapshot{},
-    motor_api::PipelineConfigSnapshot{},
-};
-
-// Volatile pointer is used to avoid extra dependencies.
-// A stricter implementation may use platform atomics in Engine/board layer.
-static motor_api::PipelineConfigSnapshot* volatile g_active_cfg = &g_cfg_buffers[0];
+static motor_api::PipelinePersistentState g_motor_rt{};
 
 static inline motor_api::u16 derate_half(motor_api::u16 v) noexcept {
   return static_cast<motor_api::u16>(v >> 1);
@@ -89,26 +77,6 @@ static inline void fill_cutoff_frame(motor_api::ActuationFrame& f) noexcept {
 
 extern "C" {
 
-void inf_esc_core_pipeline_config_publish(const motor_api::PipelineConfigSnapshot* new_cfg) noexcept {
-  if (!new_cfg) {
-    return;
-  }
-
-  motor_api::PipelineConfigSnapshot* back =
-      (g_active_cfg == &g_cfg_buffers[0]) ? &g_cfg_buffers[1] : &g_cfg_buffers[0];
-
-  *back = *new_cfg;
-
-  // Full memory barrier before publishing pointer.
-  __sync_synchronize();
-
-  g_active_cfg = back;
-}
-
-const motor_api::PipelineConfigSnapshot* inf_esc_core_pipeline_config_lock() noexcept {
-  return g_active_cfg;
-}
-
 void inf_esc_core_motor_pipeline_tick() noexcept {
 
   // 1) SAFETY PRE-CHECK (latched action)
@@ -123,8 +91,12 @@ void inf_esc_core_motor_pipeline_tick() noexcept {
     return;
   }
 
-  // 2) LOCK CONFIG VIEW (atomic for this tick)
-  const motor_api::PipelineConfigSnapshot* cfg = inf_esc_core_pipeline_config_lock();
+  // 2) ACQUIRE CONFIG VIEW (atomic for this tick)
+  const motor_api::PipelineConfigSnapshot default_cfg{};
+  const motor_api::PipelineConfigSnapshot* cfg = motor_api::pipeline_config_acquire();
+  if (!cfg) {
+    cfg = &default_cfg;
+  }
 
   // 3) POPULATE PER-TICK STATE SNAPSHOT (stack allocated)
   motor_api::PipelineStateSnapshot st{};
@@ -146,7 +118,7 @@ void inf_esc_core_motor_pipeline_tick() noexcept {
   }
 
   // 5) CONTROL: BRAKE INTENT (drop-trigger + ramp)
-  inf_esc_core_motor_brake_intent_update(cfg, &st);
+  inf_esc_core_motor_brake_intent_update(cfg, &g_motor_rt, &st);
 
   // 6) COMMUTATION: PhaseState only
   motor_api::ActuationFrame frame{};
