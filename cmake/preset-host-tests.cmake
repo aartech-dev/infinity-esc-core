@@ -1,17 +1,21 @@
 # Host-only initial cache preset for CLion/Windows runs.
 # Use with: -C cmake/preset-host-tests.cmake
+#
+# [placeholder-version: preset-host-tests.cmake v1]
 
-# Do not attempt to build MCU firmwares on this generator/machine.
+# Do not build MCU/cross targets on host presets.
+set(INFINITY_BUILD_MCU OFF CACHE BOOL "Build embedded firmware for MCU targets" FORCE)
+
+# Keep the option around for compatibility, but ensure no firmware targets are produced.
 set(INFINITY_EXCLUDE_FIRMWARE ON CACHE BOOL "Exclude all MCU firmware targets" FORCE)
 
-# Enable host-side unit tests (gtest/ctest) and utilities.
+# Enable host-side test utilities if present.
 set(INFINITY_BUILD_HOST_TESTS ON CACHE BOOL "Build host-side tests" FORCE)
 
-# Ensure we do not try to fetch/link MCU-specific toolchains or objcopy on Windows.
-set(INFINITY_BUILD_MCU OFF CACHE BOOL "Build MCU codepaths (cross-compiled)" FORCE)
+# Keep artifacts light for local host builds.
+set(EMIT_DEBUG_ARTIFACTS OFF CACHE BOOL "Keep ELF/MAP/LST next to firmware.bin" FORCE)
 
-# Optional: host logs without Escape32 bridging by default.
-set(ESC_ENABLE_ESCAPE32_LOG OFF CACHE BOOL "Enable Escape32 log adapter" FORCE)
-
-# Optional: keep artifacts light for local host builds.
-set(EMIT_DEBUG_ARTIFACTS OFF CACHE BOOL "Emit extra debug maps on host builds" FORCE)
+# Default pipeline selection for host runs (can be overridden per profile).
+set(INF_ESC_PIPELINE "motor" CACHE STRING "Core pipeline selection (motor)" FORCE)
+set(INF_ESC_INPUT_BACKEND "dshot" CACHE STRING "Motor input backend (dshot|pwm|can)" FORCE)
+set(INF_ESC_DSHOT_RATE "600" CACHE STRING "DShot rate for dshot backend (300|600)" FORCE)
