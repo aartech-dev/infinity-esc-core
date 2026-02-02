@@ -1,0 +1,66 @@
+#pragma once
+/*
+ * @file api_sensors.hpp
+ * @brief Internal unified sensors API for the motor pipeline (Core).
+ *
+ * This header provides a stable internal contract for motor pipeline sensors.
+ * The actual backend is selected at build time by CMake by linking exactly one
+ * backend translation unit that provides the required unified C symbols.
+ *
+ * Core 6-step requires only the electrical sector in range [0..5].
+ *
+ * [placeholder-version: api_sensors.hpp v1]
+ */
+
+#include <inf_esc_core/base/types.hpp>
+#include <inf_esc_core/loop/inner/pipeline/motor/api/api_motor.hpp>
+
+namespace inf_esc_core::loop::inner::pipeline::motor::api::sensors {
+
+  using base::u8;
+  using base::u16;
+
+  namespace detail {
+
+    extern "C" {
+
+    // Link-time API revision gate for this header contract.
+    // Backend TU must define this exact symbol.
+    void inf_esc_core_motor_sensors_api_rev_1() noexcept;
+
+    // Backend lifecycle.
+    void inf_esc_core_motor_sensors_init() noexcept;
+
+    // Electrical sector in range [0..5]. Producer must normalize.
+    u8 inf_esc_core_motor_sensors_sector_0_5() noexcept;
+
+    // Backend flags (bitmask), kept as u16 for packed snapshot efficiency.
+    u16 inf_esc_core_motor_sensors_flags() noexcept;
+
+    } // extern "C"
+
+  } // namespace detail
+
+  inline void init() noexcept {
+    // Strong reference to the revision symbol without branches in the hot path.
+    volatile void (*rev)() noexcept = &detail::inf_esc_core_motor_sensors_api_rev_1;
+    (void)rev;
+
+    detail::inf_esc_core_motor_sensors_init();
+  }
+
+  inline u8 sector_0_5() noexcept {
+    return detail::inf_esc_core_motor_sensors_sector_0_5();
+  }
+
+  inline u16 flags() noexcept {
+    return detail::inf_esc_core_motor_sensors_flags();
+  }
+
+  inline void make_snapshot(inf_esc_core::loop::inner::pipeline::motor::api::SensorsSnapshot& out) noexcept {
+    out.sector_0_5 = sector_0_5();
+    out.flags = static_cast<inf_esc_core::base::u8>(flags() & 0xFFu);
+    out._reserved0 = 0;
+  }
+
+} // namespace inf_esc_core::loop::inner::pipeline::motor::api::sensors
