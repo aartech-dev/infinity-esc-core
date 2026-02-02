@@ -4,10 +4,10 @@
  *
  * This file is compiled only when INFINITY_BUILD_MCU=OFF.
  *
- * [placeholder-version: board_apply_actuation_host_stub.cpp v1]
+ * [placeholder-version: board_apply_actuation_host_stub.cpp v2]
  */
 
-#include <inf_esc_core/loop/inner/api/api_apply_actuation.hpp>
+#include <inf_esc_core/loop/inner/pipeline/motor/api/api_apply_actuation.hpp>
 
 extern "C" {
 
