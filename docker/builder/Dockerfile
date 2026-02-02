@@ -105,9 +105,9 @@ ENV REPO_URL="https://gitlab.com/slotracing/infinity-racing/infinity-esc/infinit
     CMAKE_TOOLCHAIN_FILE="/usr/local/share/cmake/toolchains/arm-none-eabi-gcc.cmake"
 
 # Add scripts from repo
-COPY docker/preflight.sh  /usr/local/bin/preflight.sh
-COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
-COPY docker/postbuild-clean.sh /usr/local/bin/postbuild-clean.sh
+COPY preflight.sh  /usr/local/bin/preflight.sh
+COPY entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY postbuild-clean.sh /usr/local/bin/postbuild-clean.sh
 RUN chmod +x /usr/local/bin/preflight.sh /usr/local/bin/entrypoint.sh /usr/local/bin/postbuild-clean.sh
 
 # Ensure line-endings are LF (helpful if built on Windows)
