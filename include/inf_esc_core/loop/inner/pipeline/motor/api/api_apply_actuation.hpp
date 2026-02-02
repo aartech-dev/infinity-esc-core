@@ -5,10 +5,10 @@
  *
  * Implemented by board/MCU repos. Core does not include HAL or registers.
  *
- * [placeholder-version: api_apply_actuation.hpp v1]
+ * [placeholder-version: api_apply_actuation.hpp v2]
  */
 
-#include <inf_esc_core/loop/inner/pipeline/motor/api/api_motor.hpp>
+#include <inf_esc_core/loop/inner/pipeline/motor/api/api_actuation.hpp>
 
 namespace inf_esc_core::loop::inner::api {
 
