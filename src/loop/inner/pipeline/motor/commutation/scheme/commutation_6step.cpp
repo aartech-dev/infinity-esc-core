@@ -1,3 +1,4 @@
+#pragma once
 /*
  * @file commutation_6step.cpp
  * @brief Core 6-step commutation scheme producing PhaseState only.
@@ -7,9 +8,9 @@
  * Contract:
  * - Commutation decides phase state from SensorsSnapshot (sector_0_5).
  * - It does NOT compute duties and does NOT implement braking.
- * - Modulation layer maps ControlSnapshot + intents into duties and ActuationMode.
+ * - Modulation layer maps ControlSnapshot + intents into duty and ActuationMode.
  *
- * [placeholder-version: commutation_6step.cpp v1]
+ * [placeholder-version: commutation_6step.cpp v2]
  */
 
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_motor.hpp>
@@ -42,31 +43,29 @@ static inline motor_api::PhaseState make_phase(
  * sector 5: C+ B-
  */
 static inline motor_api::PhaseState phase_for_sector(motor_api::u8 sector_0_5) noexcept {
+  // Producer guarantees [0..5]. Default remains safe if violated.
   switch (sector_0_5) {
-    case 0: return make_phase(motor_api::PhaseDrive::high, motor_api::PhaseDrive::low,  motor_api::PhaseDrive::floating);
+    case 0: return make_phase(motor_api::PhaseDrive::high, motor_api::PhaseDrive::low,      motor_api::PhaseDrive::floating);
     case 1: return make_phase(motor_api::PhaseDrive::high, motor_api::PhaseDrive::floating, motor_api::PhaseDrive::low);
     case 2: return make_phase(motor_api::PhaseDrive::floating, motor_api::PhaseDrive::high, motor_api::PhaseDrive::low);
-    case 3: return make_phase(motor_api::PhaseDrive::low,  motor_api::PhaseDrive::high, motor_api::PhaseDrive::floating);
+    case 3: return make_phase(motor_api::PhaseDrive::low,  motor_api::PhaseDrive::high,     motor_api::PhaseDrive::floating);
     case 4: return make_phase(motor_api::PhaseDrive::low,  motor_api::PhaseDrive::floating, motor_api::PhaseDrive::high);
-    default: return make_phase(motor_api::PhaseDrive::floating, motor_api::PhaseDrive::low,  motor_api::PhaseDrive::high);
+    default: return make_phase(motor_api::PhaseDrive::floating, motor_api::PhaseDrive::low, motor_api::PhaseDrive::high);
   }
 }
 
 static inline void fill_safe_default(motor_api::ActuationFrame& out) noexcept {
-  out.mode = motor_api::ActuationMode::phase_state;
-  out._reserved0 = 0;
-  out._reserved1 = 0;
+  out = motor_api::ActuationFrame{};
+
+  out.mode = motor_api::ActuationMode::floating;
 
   out.phase.a = motor_api::PhaseDrive::floating;
   out.phase.b = motor_api::PhaseDrive::floating;
   out.phase.c = motor_api::PhaseDrive::floating;
   out.phase._reserved0 = 0;
 
-  out.duty_a_q15 = 0;
-  out.duty_b_q15 = 0;
-  out.duty_c_q15 = 0;
-  out._reserved2 = 0;
-
+  out.duty_q15 = 0;
+  out._reserved = 0;
   out.flags = 0;
 }
 
@@ -98,13 +97,10 @@ void inf_esc_core_motor_scheme_step(
     return;
   }
 
-  const motor_api::PhaseState ps =
-      inf_esc_core::loop::inner::pipeline::motor::commutation::phase_for_sector(s->sector_0_5);
+  // Commutation selects phase state only.
+  // Modulation will override mode and duty based on drive and brake intent.
+  f.phase = inf_esc_core::loop::inner::pipeline::motor::commutation::phase_for_sector(s->sector_0_5);
 
-  f.phase = ps;
-
-  // Duties are intentionally left as zero here.
-  // Modulation layer is responsible for mapping drive/brake to duty and mode.
   *out_frame = f;
 }
 
