@@ -1,0 +1,33 @@
+#pragma once
+/*
+ * @file api_platform_faults.hpp
+ * @brief Board-level hardware fault signals (Core platform ABI).
+ *
+ * This header defines a minimal C ABI for fast hardware "trip" signals.
+ * Implementations are provided by the board/MCU repo (platform layer).
+ *
+ * [placeholder-version: api_platform_faults.hpp v1]
+ */
+
+#include <inf_esc_core/base/types.hpp>
+
+extern "C" {
+
+/**
+ * @brief Link-time revision gate for platform faults ABI rev 1.
+ *
+ * The board/MCU repo must define this symbol.
+ */
+void inf_esc_platform_faults_api_rev_1() noexcept;
+
+/**
+ * @brief Returns 1 if hardware PWM break (BKIN) is latched, otherwise 0.
+ */
+inf_esc_core::base::u8 inf_esc_platform_fault_bkin_latched() noexcept;
+
+/**
+ * @brief Returns 1 if gate driver nFAULT pin is active, otherwise 0.
+ */
+inf_esc_core::base::u8 inf_esc_platform_fault_gate_active() noexcept;
+
+} // extern "C"
