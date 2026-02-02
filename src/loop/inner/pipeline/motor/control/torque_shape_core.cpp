@@ -5,11 +5,12 @@
  * Produces torque_limit_q15 in range [0..32767] based on vbus_raw.
  * Intended to make startup and low-voltage handling predictable.
  *
- * [placeholder-version: torque_shape_core.cpp v1]
+ * [placeholder-version: torque_shape_core.cpp v3]
  */
 
 #include <inf_esc_core/base/types.hpp>
 #include <inf_esc_core/loop/common/adc/api_adc_input.hpp>
+#include <inf_esc_core/loop/inner/pipeline/motor/api/api_pipeline_snapshots.hpp>
 
 namespace {
   using inf_esc_core::base::u16;
@@ -52,6 +53,7 @@ namespace {
 
 extern "C" {
 
+// Legacy ABI entrypoint kept intact to avoid breaking existing motor_pipeline.cpp.
 void inf_esc_core_motor_torque_shape_eval(
     const inf_esc_core::loop::common::adc::input::api::AdcInputSnapshot* adc_sn,
     u16* torque_limit_q15_out) noexcept {
@@ -81,6 +83,46 @@ void inf_esc_core_motor_torque_shape_eval(
 
   const u16 lim = lin_map_q15(vbus, v0, v1);
   *torque_limit_q15_out = clamp_u16(lim, 0, kMaxQ15);
+#endif
+}
+
+// Snapshot ABI entrypoint (new): reads cfg, writes state.
+// This is NOT used unless motor_pipeline.cpp is updated to call it.
+void inf_esc_core_motor_torque_shape_eval_snap(
+    const inf_esc_core::loop::inner::pipeline::motor::api::PipelineConfigSnapshot* cfg,
+    inf_esc_core::loop::inner::pipeline::motor::api::PipelineStateSnapshot* state) noexcept {
+
+  using motor_api = inf_esc_core::loop::inner::pipeline::motor::api;
+
+  if (!state) {
+    return;
+  }
+
+#if (INF_ESC_CORE_TORQUE_SHAPE_ENABLED == 0)
+  (void)cfg;
+  state->torque_limit_q15 = kMaxQ15;
+  return;
+#else
+  const motor_api::PipelineConfigSnapshot default_cfg{};
+  const motor_api::PipelineConfigSnapshot* c = cfg ? cfg : &default_cfg;
+
+  const bool enabled = (c->flags & motor_api::kCfgFlagEnableTorqueShape) != 0u;
+  if (!enabled) {
+    state->torque_limit_q15 = kMaxQ15;
+    return;
+  }
+
+  const u16 vbus = state->adc.vbus_raw;
+  const u16 v0 = c->vbus_start_raw;
+  const u16 v1 = c->vbus_full_raw;
+
+  if (v1 <= v0) {
+    state->torque_limit_q15 = kMaxQ15;
+    return;
+  }
+
+  const u16 lim = lin_map_q15(vbus, v0, v1);
+  state->torque_limit_q15 = clamp_u16(lim, 0, kMaxQ15);
 #endif
 }
 
