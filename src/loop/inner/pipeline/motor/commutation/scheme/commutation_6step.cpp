@@ -1,17 +1,20 @@
 /*
- * @file motor_scheme_6step.cpp
- * @brief Core 6-step commutation scheme producing PhaseState-based ActuationFrame.
+ * @file commutation_6step.cpp
+ * @brief Core 6-step commutation scheme producing PhaseState only.
  *
  * This TU is selected compile-time. It must remain minimal and deterministic.
  *
- * Forward-only: drive magnitude is unsigned Q15 [0..32767].
+ * Contract:
+ * - Commutation decides phase state from SensorsSnapshot (sector_0_5).
+ * - It does NOT compute duties and does NOT implement braking.
+ * - Modulation layer maps ControlSnapshot + intents into duties and ActuationMode.
  *
- * [placeholder-version: motor_scheme_6step.cpp v3]
+ * [placeholder-version: commutation_6step.cpp v1]
  */
 
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_motor.hpp>
 
-namespace inf_esc_core::loop::inner::pipeline::motor::scheme {
+namespace inf_esc_core::loop::inner::pipeline::motor::commutation {
 
 namespace motor_api = inf_esc_core::loop::inner::pipeline::motor::api;
 
@@ -39,7 +42,6 @@ static inline motor_api::PhaseState make_phase(
  * sector 5: C+ B-
  */
 static inline motor_api::PhaseState phase_for_sector(motor_api::u8 sector_0_5) noexcept {
-  // Producer guarantees [0..5]. Default is still safe if violated.
   switch (sector_0_5) {
     case 0: return make_phase(motor_api::PhaseDrive::high, motor_api::PhaseDrive::low,  motor_api::PhaseDrive::floating);
     case 1: return make_phase(motor_api::PhaseDrive::high, motor_api::PhaseDrive::floating, motor_api::PhaseDrive::low);
@@ -48,17 +50,6 @@ static inline motor_api::PhaseState phase_for_sector(motor_api::u8 sector_0_5) n
     case 4: return make_phase(motor_api::PhaseDrive::low,  motor_api::PhaseDrive::floating, motor_api::PhaseDrive::high);
     default: return make_phase(motor_api::PhaseDrive::floating, motor_api::PhaseDrive::low,  motor_api::PhaseDrive::high);
   }
-}
-
-static inline void fill_phase_state_duties(
-    const motor_api::PhaseState& ps,
-    motor_api::u16 magnitude_q15,
-    motor_api::ActuationFrame& out) noexcept {
-
-  out.duty_a_q15 = (ps.a == motor_api::PhaseDrive::high) ? magnitude_q15 : 0U;
-  out.duty_b_q15 = (ps.b == motor_api::PhaseDrive::high) ? magnitude_q15 : 0U;
-  out.duty_c_q15 = (ps.c == motor_api::PhaseDrive::high) ? magnitude_q15 : 0U;
-  out._reserved2 = 0;
 }
 
 static inline void fill_safe_default(motor_api::ActuationFrame& out) noexcept {
@@ -79,18 +70,18 @@ static inline void fill_safe_default(motor_api::ActuationFrame& out) noexcept {
   out.flags = 0;
 }
 
-} // namespace inf_esc_core::loop::inner::pipeline::motor::scheme
+} // namespace inf_esc_core::loop::inner::pipeline::motor::commutation
 
 extern "C" {
 
 void inf_esc_core_motor_scheme_init() noexcept {
-  // No persistent state in Core 6-step for now.
+  // No persistent state in Core 6-step commutation.
 }
 
 void inf_esc_core_motor_scheme_step(
-    const inf_esc_core::loop::inner::pipeline::motor::api::InputSnapshot* in,
+    const inf_esc_core::loop::inner::pipeline::motor::api::InputSnapshot* /*in*/,
     const inf_esc_core::loop::inner::pipeline::motor::api::SensorsSnapshot* s,
-    const inf_esc_core::loop::inner::pipeline::motor::api::ControlSnapshot* c,
+    const inf_esc_core::loop::inner::pipeline::motor::api::ControlSnapshot* /*c*/,
     inf_esc_core::loop::inner::pipeline::motor::api::ActuationFrame* out_frame) noexcept {
 
   using motor_api = inf_esc_core::loop::inner::pipeline::motor::api;
@@ -100,24 +91,20 @@ void inf_esc_core_motor_scheme_step(
   }
 
   motor_api::ActuationFrame f{};
+  inf_esc_core::loop::inner::pipeline::motor::commutation::fill_safe_default(f);
 
-  // Safe default if snapshots are missing or drive is zero: float all phases and zero duty.
-  if (!in || !s || !c || (c->drive_q15 == 0)) {
-    inf_esc_core::loop::inner::pipeline::motor::scheme::fill_safe_default(f);
+  if (!s) {
     *out_frame = f;
     return;
   }
 
-  const motor_api::PhaseState ps = inf_esc_core::loop::inner::pipeline::motor::scheme::phase_for_sector(s->sector_0_5);
+  const motor_api::PhaseState ps =
+      inf_esc_core::loop::inner::pipeline::motor::commutation::phase_for_sector(s->sector_0_5);
 
-  f.mode = motor_api::ActuationMode::phase_state;
-  f._reserved0 = 0;
-  f._reserved1 = 0;
   f.phase = ps;
 
-  inf_esc_core::loop::inner::pipeline::motor::scheme::fill_phase_state_duties(ps, c->drive_q15, f);
-
-  f.flags = 0;
+  // Duties are intentionally left as zero here.
+  // Modulation layer is responsible for mapping drive/brake to duty and mode.
   *out_frame = f;
 }
 
