@@ -1,7 +1,7 @@
 # Top-level CMake for Infinity-ESC Core (modular board structure)
 # All comments are in English (per project rules).
 #
-# [placeholder-version: CMakeLists.txt v4]
+# [placeholder-version: CMakeLists.txt v5]
 
 cmake_minimum_required(VERSION 3.27)
 
@@ -103,6 +103,17 @@ if(INF_ESC_PIPELINE STREQUAL "motor")
 else()
     message(FATAL_ERROR "Unsupported INF_ESC_PIPELINE for Core: ${INF_ESC_PIPELINE}")
 endif()
+
+# -----------------------------
+# Inner loop composition
+# -----------------------------
+add_subdirectory(src/loop/inner)
+
+# Inner loop must provide:
+# - inf_esc_core_inner_loop_obj
+target_sources(inf_esc_core PRIVATE
+        $<TARGET_OBJECTS:inf_esc_core_inner_loop_obj>
+)
 
 # -----------------------------
 # Diagnostics
