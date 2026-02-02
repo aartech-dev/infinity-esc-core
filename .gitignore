@@ -3,6 +3,8 @@
 /out/
 /dist/
 CMakeFiles/
+/legacy
+/boards
 CMakeCache.txt
 cmake-build-*/
 compile_commands.json
