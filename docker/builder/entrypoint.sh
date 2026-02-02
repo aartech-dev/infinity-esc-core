@@ -138,11 +138,24 @@ touch "$OUTPUT_DIR/.wtest" && rm -f "$OUTPUT_DIR/.wtest" || { log "[entrypoint] 
 
 TARGETS="$(echo "$TARGETS" | tr ',' ' ')"
 
-# ----- Build --------------------------------------------------------------------
+# ----- Build Matrix -------------------------------------------------------------
+# If no boards are defined, use a generic fallback to allow free-flag builds
+if [[ ${#BOARDS_ARR[@]} -eq 0 ]]; then
+  log "[entrypoint] No board defined. Using generic profile."
+  BOARDS_ARR=("generic/none")
+fi
+
 for BOARD in "${BOARDS_ARR[@]:-}"; do
-  BOARD_TOKEN="$(basename "$BOARD")"               # v10 / v12 / v20 / ...
-  BOARD_FAMILY="$(basename "$(dirname "$BOARD")")" # remora / <family> / ...
-  BOARD_LAST="${BOARD_FAMILY}_${BOARD_TOKEN}"      # canonical id: remora_v10
+  # Parse board info or use defaults if generic
+  if [[ "$BOARD" == "generic/none" ]]; then
+    BOARD_TOKEN="none"
+    BOARD_FAMILY="generic"
+    BOARD_LAST="none"
+  else
+    BOARD_TOKEN="$(basename "$BOARD")"               # v10 / v12 / v20 / ...
+    BOARD_FAMILY="$(basename "$(dirname "$BOARD")")" # remora / <family> / ...
+    BOARD_LAST="${BOARD_FAMILY}_${BOARD_TOKEN}"      # canonical id: remora_v10
+  fi
 
   for MODE in "${MODES_ARR[@]}"; do
     log "[build] board=${BOARD_LAST} mode=${MODE}"
@@ -150,6 +163,7 @@ for BOARD in "${BOARDS_ARR[@]:-}"; do
     rm -rf "$BUILD_DIR"
     mkdir -p "$BUILD_DIR"
 
+    # Configure CMake with hardcoded defaults + free-form EXTRA_CMAKE_ARGS
     "${NICE_PREFIX[@]}" "${IONICE_PREFIX[@]}" \
     cmake -S /work/src -B "$BUILD_DIR" -G "$CMAKE_GENERATOR" \
       -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
@@ -158,12 +172,32 @@ for BOARD in "${BOARDS_ARR[@]:-}"; do
       -DINFINITY_BUILD_MCU=ON \
       -DINFINITY_ENABLE_TESTS=OFF \
       -DINFINITY_BUILD_EXAMPLES=OFF \
-      -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY
+      -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
+      "${EXTRA_CMAKE_ARGS:-}" # <--- Inject free-form flags here
 
+    # Execute build for specified targets
     for tgt in $TARGETS; do
+      log "[build] compiling target: $tgt"
       "${NICE_PREFIX[@]}" "${IONICE_PREFIX[@]}" cmake --build "$BUILD_DIR" --target "$tgt" -j "$BUILD_JOBS"
     done
 
+    # --- Post-build Binary Analysis ---
+    log "[build] checking binary sizes for $BOARD_LAST..."
+
+    # Locate ELF files to determine true logical size (Flash/RAM)
+    mapfile -t ELFS < <(find "$BUILD_DIR" -type f -name "*.elf")
+    if [[ ${#ELFS[@]} -gt 0 ]]; then
+      for elf in "${ELFS[@]}"; do
+        log "--- Size Report: $(basename "$elf") ---"
+        arm-none-eabi-size "$elf"
+        # Placeholder for future custom size validation logic:
+        # e.g., if [[ $(get_size "$elf") -gt 55000 ]]; then log "ERROR: Over 55K"; fi
+      done
+    else
+      log "[warning] no .elf files found, size check skipped"
+    fi
+
+    # Finalize artifacts
     OUT_DIR="${OUTPUT_DIR}/boards/${BOARD_FAMILY}/${BOARD_TOKEN}/${MODE}"
     rm -rf "${OUT_DIR}"
     mkdir -p "${OUT_DIR}"
