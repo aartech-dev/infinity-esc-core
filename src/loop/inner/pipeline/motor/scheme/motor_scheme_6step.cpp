@@ -1,134 +1,95 @@
 /*
  * @file motor_scheme_6step.cpp
- * @brief Core 6-step commutation scheme producing ActuationFrame (PhaseState mode).
+ * @brief Core 6-step commutation scheme producing PhaseState-based ActuationFrame.
  *
- * Safety defaults:
- * - If sector is invalid or magnitude is zero, output floats all phases.
+ * This TU is selected compile-time. It must remain minimal and deterministic.
  *
- * Live path:
- * - ControlSnapshot::drive_q15 is treated as live every tick.
- *
- * [placeholder-version: motor_scheme_6step.cpp v3]
+ * [placeholder-version: motor_scheme_6step.cpp v1]
  */
 
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_motor.hpp>
 
-namespace {
+namespace inf_esc_core::loop::inner::pipeline::motor::scheme {
 
-namespace api = inf_esc_core::loop::inner::pipeline::motor::api;
+using api = inf_esc_core::loop::inner::pipeline::motor::api;
+using base::u8;
+using base::u16;
 
-static inline api::PhaseState float_all() noexcept {
+static inline api::PhaseState make_phase(u8 a, u8 b, u8 c) noexcept {
   api::PhaseState ps{};
-  ps.a = api::PhaseDrive::floating;
-  ps.b = api::PhaseDrive::floating;
-  ps.c = api::PhaseDrive::floating;
+  ps.a = a;
+  ps.b = b;
+  ps.c = c;
   return ps;
 }
 
-static inline api::PhaseState sector_to_phase_state(api::u8 sector) noexcept {
-  // 6-step standard table (A,B,C):
-  // 0: A+ B- C float
-  // 1: A+ C- B float
-  // 2: B+ C- A float
-  // 3: B+ A- C float
-  // 4: C+ A- B float
-  // 5: C+ B- A float
-  api::PhaseState ps = float_all();
+/*
+ * 6-step table (two phases active, one floating).
+ * State encoding: 0=float, 1=low, 2=high.
+ *
+ * Typical BLDC sequence (one common convention):
+ * sector 0: A+ B-
+ * sector 1: A+ C-
+ * sector 2: B+ C-
+ * sector 3: B+ A-
+ * sector 4: C+ A-
+ * sector 5: C+ B-
+ */
+static inline api::PhaseState phase_for_sector(u8 sector_0_5) noexcept {
+  const u8 s = static_cast<u8>(sector_0_5 % 6U);
 
-  switch (sector) {
-    case 0:
-      ps.a = api::PhaseDrive::high;
-      ps.b = api::PhaseDrive::low;
-      ps.c = api::PhaseDrive::floating;
-      break;
-    case 1:
-      ps.a = api::PhaseDrive::high;
-      ps.c = api::PhaseDrive::low;
-      ps.b = api::PhaseDrive::floating;
-      break;
-    case 2:
-      ps.b = api::PhaseDrive::high;
-      ps.c = api::PhaseDrive::low;
-      ps.a = api::PhaseDrive::floating;
-      break;
-    case 3:
-      ps.b = api::PhaseDrive::high;
-      ps.a = api::PhaseDrive::low;
-      ps.c = api::PhaseDrive::floating;
-      break;
-    case 4:
-      ps.c = api::PhaseDrive::high;
-      ps.a = api::PhaseDrive::low;
-      ps.b = api::PhaseDrive::floating;
-      break;
-    case 5:
-      ps.c = api::PhaseDrive::high;
-      ps.b = api::PhaseDrive::low;
-      ps.a = api::PhaseDrive::floating;
-      break;
-    default:
-      break;
+  switch (s) {
+    case 0: return make_phase(2, 1, 0);
+    case 1: return make_phase(2, 0, 1);
+    case 2: return make_phase(0, 2, 1);
+    case 3: return make_phase(1, 2, 0);
+    case 4: return make_phase(1, 0, 2);
+    default: return make_phase(0, 1, 2);
   }
-
-  return ps;
 }
 
-static inline api::u16 clamp_q15_nonneg(api::i16 v) noexcept {
-  if (v <= 0) return 0;
-  if (v >= 32767) return 32767;
-  return static_cast<api::u16>(v);
-}
-
-} // namespace
+} // namespace inf_esc_core::loop::inner::pipeline::motor::scheme
 
 extern "C" {
 
 void inf_esc_core_motor_scheme_init() noexcept {
-  // No persistent state in Core 6-step scheme yet.
+  // No persistent state in Core 6-step for now.
 }
 
 void inf_esc_core_motor_scheme_step(
-    const api::InputSnapshot* in,
-    const api::SensorsSnapshot* s,
-    const api::ControlSnapshot* c,
-    api::ActuationFrame* out) noexcept {
+    const inf_esc_core::loop::inner::pipeline::motor::api::InputSnapshot* in,
+    const inf_esc_core::loop::inner::pipeline::motor::api::SensorsSnapshot* s,
+    const inf_esc_core::loop::inner::pipeline::motor::api::ControlSnapshot* c,
+    inf_esc_core::loop::inner::pipeline::motor::api::ActuationFrame* out_frame) noexcept {
 
-  if (!out) return;
+  using api = inf_esc_core::loop::inner::pipeline::motor::api;
 
-  // Default safe output.
-  out->mode = api::ActuationMode::phase_state;
-  out->phase = float_all();
-  out->duty = {};
-  out->magnitude_q15 = 0;
-  out->flags = 0;
+  if (!out_frame) {
+    return;
+  }
 
+  api::ActuationFrame f{};
+
+  // Safe default if any snapshot is missing: float all phases.
   if (!in || !s || !c) {
-    out->flags |= 0x00000001u; // null snapshot pointer(s)
+    f.mode = api::ActuationMode::phase_state;
+    f.magnitude_q15 = 0;
+    f.u.phase = api::PhaseState{0, 0, 0};
+    f.flags = 0;
+    *out_frame = f;
     return;
   }
 
-  // Live magnitude (every tick).
-  const api::u16 mag = clamp_q15_nonneg(c->drive_q15.v);
-  out->magnitude_q15 = mag;
+  // Live magnitude is owned by the inner-loop prepared control snapshot.
+  // Input snapshot is available for future gating/validation if desired.
+  const api::PhaseState ps = inf_esc_core::loop::inner::pipeline::motor::scheme::phase_for_sector(s->sector_0_5);
 
-  // If no drive requested, keep floats (safe).
-  if (mag == 0) {
-    return;
-  }
+  f.mode = api::ActuationMode::phase_state;
+  f.magnitude_q15 = c->drive_q15;
+  f.u.phase = ps;
+  f.flags = 0;
 
-  // Validate sector.
-  const api::u8 sector = s->sector_6step;
-  if (sector > 5) {
-    out->flags |= 0x00000002u; // invalid sector
-    out->phase = float_all();
-    return;
-  }
-
-  // Produce PhaseState for this sector.
-  out->phase = sector_to_phase_state(sector);
-
-  // Optionally, propagate input flags for diagnostics (upper bits reserved for now).
-  out->flags |= (in->flags & 0xFFFF0000u);
+  *out_frame = f;
 }
 
 } // extern "C"
