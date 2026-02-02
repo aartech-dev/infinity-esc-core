@@ -1,10 +1,11 @@
 # Motor pipeline scheme selection (OBJECT library).
 # All comments are in English (per project rules).
 #
-# [placeholder-version: src/loop/inner/pipeline/motor/scheme/CMakeLists.txt v1]
+# [placeholder-version: src/loop/inner/pipeline/motor/scheme/CMakeLists.txt v2]
 
 add_library(inf_esc_core_motor_scheme_obj OBJECT)
 
+# Keep include visibility minimal: motor scheme should only see public headers.
 target_include_directories(inf_esc_core_motor_scheme_obj
         PRIVATE
         ${PROJECT_SOURCE_DIR}/include
