@@ -4,8 +4,8 @@ services:
   esc-builder:
     image: infinity-esc-core-builder:debian
     build:
-      context: ..
-      dockerfile: docker/Dockerfile
+      context: .
+      dockerfile: Dockerfile
     container_name: infinity-esc-builder
     restart: "no"
 
