@@ -1,12 +1,9 @@
 #pragma once
 /*
  * @file api_motor.hpp
- * @brief Motor pipeline ABI contract for inner loop and motor scheme.
+ * @brief Motor pipeline API: snapshots, actuation, and motor scheme ABI.
  *
- * Notes:
- * - ABI symbols are exported with extern "C" but use C++ types for safety.
- * - Core uses PhaseState mode for 6-step commutation.
- * - Engine may generate duty_abc_q15 directly (e.g. SVPWM/FOC) and bypass PhaseState.
+ * This header is intentionally minimal and avoids standard library includes.
  *
  * [placeholder-version: api_motor.hpp v1]
  */
@@ -20,100 +17,104 @@ using base::u16;
 using base::u32;
 using base::i16;
 
-// -----------------------------
-// Fixed-point conventions
-// -----------------------------
-struct Q15 {
-  i16 v = 0;
+/**
+ * @brief Compact per-phase state for 3-phase BLDC commutation.
+ *
+ * Encoding: 2 bits per phase
+ * - 0: float
+ * - 1: low
+ * - 2: high
+ */
+struct PhaseState {
+  u8 a = 0;
+  u8 b = 0;
+  u8 c = 0;
 };
 
-// -----------------------------
-// Snapshots (inner loop inputs)
-// -----------------------------
-struct InputSnapshot {
-  // Driver request magnitude (live, every tick).
-  // 0..32767 (Q15)
-  Q15 throttle_q15{0};
-
-  // Input/backend flags (live).
-  u32 flags = 0;
-};
-
-struct SensorsSnapshot {
-  // 6-step sector index (0..5). 0xFF means "invalid/unknown".
-  u8 sector_6step = 0xFF;
-
-  // Reserved for later.
-  u8 reserved0 = 0;
-  u16 reserved1 = 0;
-};
-
-struct ControlSnapshot {
-  // Live magnitude (every tick).
-  Q15 drive_q15{0};
-
-  // Committed parameters that must change only at commit point.
-  // Core may ignore these until advance logic is introduced.
-  u16 advance_deg_q8 = 0;
-
-  // Reserved for future fast-path control flags.
-  u32 flags = 0;
-};
-
-// -----------------------------
-// Actuation (scheme output)
-// -----------------------------
 enum class ActuationMode : u8 {
   phase_state = 0,
-  duty_abc_q15 = 1
+  duty_abc_q15 = 1,
 };
 
-enum class PhaseDrive : u8 {
-  floating = 0,
-  high = 1,
-  low = 2
-};
-
-struct PhaseState {
-  PhaseDrive a = PhaseDrive::floating;
-  PhaseDrive b = PhaseDrive::floating;
-  PhaseDrive c = PhaseDrive::floating;
-};
-
-struct DutyABC {
-  u16 a_q15 = 0;
-  u16 b_q15 = 0;
-  u16 c_q15 = 0;
-};
-
+/**
+ * @brief Output of motor scheme and optional modulation stages.
+ *
+ * magnitude_q15 is typically a live value (tick-level).
+ * The selected mode defines which union payload is valid.
+ */
 struct ActuationFrame {
   ActuationMode mode = ActuationMode::phase_state;
 
-  // PhaseState mode:
-  PhaseState phase{};
-
-  // DutyABC mode:
-  DutyABC duty{};
-
-  // Live magnitude (every tick).
   u16 magnitude_q15 = 0;
+  u16 reserved0 = 0;
 
-  // Flags produced by scheme.
+  union {
+    PhaseState phase;
+    struct {
+      u16 duty_a_q15;
+      u16 duty_b_q15;
+      u16 duty_c_q15;
+    } duty;
+  } u;
+
   u32 flags = 0;
 };
 
-// -----------------------------
-// Scheme ABI (called by inner loop)
-// -----------------------------
+/**
+ * @brief Input snapshot (already normalized by selected input backend).
+ */
+struct InputSnapshot {
+  u16 throttle_q15 = 0;
+  u16 reserved0 = 0;
+  u32 flags = 0;
+};
+
+/**
+ * @brief Fast sensors snapshot used by commutation schemes.
+ *
+ * For Core 6-step, sector_0_5 is the only mandatory field.
+ */
+struct SensorsSnapshot {
+  u8  sector_0_5 = 0;
+  u8  reserved0 = 0;
+  u16 reserved1 = 0;
+
+  u32 flags = 0;
+};
+
+/**
+ * @brief Control snapshot prepared for the inner loop.
+ *
+ * drive_q15 is the live magnitude that must react immediately (tick-level).
+ * The rest are placeholders for committed parameters (advance, ramps, etc.).
+ */
+struct ControlSnapshot {
+  u16 drive_q15 = 0;
+  u16 reserved0 = 0;
+
+  i16 advance_deg = 0;
+  i16 reserved1 = 0;
+
+  u32 flags = 0;
+};
+
 extern "C" {
 
+/**
+ * @brief Initialize the selected motor scheme.
+ */
 void inf_esc_core_motor_scheme_init() noexcept;
 
+/**
+ * @brief One deterministic step of the selected motor scheme.
+ *
+ * Must not allocate, must be real-time safe, and must not call slow services.
+ */
 void inf_esc_core_motor_scheme_step(
     const InputSnapshot* in,
     const SensorsSnapshot* s,
     const ControlSnapshot* c,
-    ActuationFrame* out) noexcept;
+    ActuationFrame* out_frame) noexcept;
 
 } // extern "C"
 
