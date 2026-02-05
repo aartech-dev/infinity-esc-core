@@ -7,13 +7,15 @@
  * - Else: torque_limit_q15 = clamp((vbus_raw - vbus_start_raw) * vbus_slope_q15, 0..32767)
  *
  * Notes:
- * - vbus_slope_q15 is expected to be precomputed by the publisher side (Outer) or by the publish wrapper.
+ * - vbus_slope_q15 is expected to be precomputed by the publisher side (Outer) or by the publication wrapper.
  *
- * [placeholder-version: torque_shape_core.cpp v4]
+ * [placeholder-version: torque_shape_core.cpp v5]
  */
 
 #include <inf_esc_core/base/types.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_pipeline_snapshots.hpp>
+
+namespace motor_api = inf_esc_core::loop::inner::pipeline::motor::api;
 
 namespace {
   using inf_esc_core::base::u16;
@@ -31,8 +33,6 @@ extern "C" {
 void inf_esc_core_motor_torque_shape_eval(
     const inf_esc_core::loop::inner::pipeline::motor::api::PipelineConfigSnapshot* cfg,
     inf_esc_core::loop::inner::pipeline::motor::api::PipelineStateSnapshot* state) noexcept {
-
-  using motor_api = inf_esc_core::loop::inner::pipeline::motor::api;
 
   if (!state) {
     return;
