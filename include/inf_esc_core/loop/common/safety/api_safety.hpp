@@ -6,7 +6,7 @@
  * Safety produces events into a ring buffer and maintains a latched safety state.
  * Watchdog consumes events and state in the outer loop and decides logging policy.
  *
- * [placeholder-version: api_safety.hpp v2]
+ * [placeholder-version: api_safety.hpp v3]
  */
 
 #include <inf_esc_core/base/types.hpp>
@@ -96,7 +96,7 @@ namespace inf_esc_core::loop::common::safety::api {
   } // namespace detail
 
   inline void init() noexcept {
-    volatile void (*rev)() noexcept = &detail::inf_esc_core_safety_api_rev_1;
+    void (*volatile rev)() noexcept = &detail::inf_esc_core_safety_api_rev_1;
     (void)rev;
     detail::inf_esc_core_safety_init();
   }
