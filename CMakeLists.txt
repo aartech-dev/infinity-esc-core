@@ -1,7 +1,7 @@
 # Top-level CMake for Infinity-ESC Core (modular board structure)
 # All comments are in English (per project rules).
 #
-# [placeholder-version: CMakeLists.txt v5]
+# [placeholder-version: CMakeLists.txt v6]
 
 cmake_minimum_required(VERSION 3.27)
 
@@ -39,12 +39,16 @@ set(INF_ESC_PIPELINE "motor" CACHE STRING "Core pipeline selection (motor)")
 # - Host build: must not depend on board/MCU ABI (default: host_stub)
 if(INFINITY_BUILD_MCU)
     set(_inf_esc_default_input_backend "dshot")
+    set(_inf_esc_default_adc_input_backend "platform")
 else()
     set(_inf_esc_default_input_backend "host_stub")
+    set(_inf_esc_default_adc_input_backend "host_stub")
 endif()
 
 set(INF_ESC_INPUT_BACKEND "${_inf_esc_default_input_backend}" CACHE STRING "Motor input backend (dshot|pwm|can|host_stub)")
 set(INF_ESC_DSHOT_RATE "600" CACHE STRING "DShot rate for dshot backend (150|300|600)")
+set(INF_ESC_ADC_INPUT_BACKEND "${_inf_esc_default_adc_input_backend}" CACHE STRING "ADC input backend (platform|host_stub)")
+set(INF_ESC_SAFETY_BACKEND "enabled" CACHE STRING "Safety backend (enabled|noop)")
 
 # Motor commutation / scheme selection.
 # Core provides 6-step. Engine may extend via the extension hook.
@@ -56,7 +60,13 @@ if(NOT INFINITY_BUILD_MCU AND INF_ESC_INPUT_BACKEND STREQUAL "dshot")
     set(INF_ESC_INPUT_BACKEND "host_stub" CACHE STRING "Motor input backend (dshot|pwm|can|host_stub)" FORCE)
 endif()
 
+if(NOT INFINITY_BUILD_MCU AND INF_ESC_ADC_INPUT_BACKEND STREQUAL "platform")
+    message(STATUS "INFINITY_BUILD_MCU=OFF: forcing INF_ESC_ADC_INPUT_BACKEND=host_stub to avoid board/MCU ABI dependency.")
+    set(INF_ESC_ADC_INPUT_BACKEND "host_stub" CACHE STRING "ADC input backend (platform|host_stub)" FORCE)
+endif()
+
 unset(_inf_esc_default_input_backend)
+unset(_inf_esc_default_adc_input_backend)
 
 # -----------------------------
 # Core library target
@@ -105,6 +115,17 @@ else()
 endif()
 
 # -----------------------------
+# Common infra selection
+# -----------------------------
+add_subdirectory(src/loop/common/adc/input)
+add_subdirectory(src/loop/common/safety)
+
+target_sources(inf_esc_core PRIVATE
+        $<TARGET_OBJECTS:inf_esc_core_adc_input_obj>
+        $<TARGET_OBJECTS:inf_esc_core_safety_obj>
+)
+
+# -----------------------------
 # Inner loop composition
 # -----------------------------
 add_subdirectory(src/loop/inner)
@@ -121,6 +142,8 @@ target_sources(inf_esc_core PRIVATE
 message(STATUS "INF_ESC_PIPELINE      = ${INF_ESC_PIPELINE}")
 message(STATUS "INF_ESC_INPUT_BACKEND = ${INF_ESC_INPUT_BACKEND}")
 message(STATUS "INF_ESC_DSHOT_RATE    = ${INF_ESC_DSHOT_RATE}")
+message(STATUS "INF_ESC_ADC_INPUT_BACKEND = ${INF_ESC_ADC_INPUT_BACKEND}")
+message(STATUS "INF_ESC_SAFETY_BACKEND    = ${INF_ESC_SAFETY_BACKEND}")
 message(STATUS "INF_ESC_MOTOR_SCHEME  = ${INF_ESC_MOTOR_SCHEME}")
 message(STATUS "INFINITY_BUILD_MCU    = ${INFINITY_BUILD_MCU}")
 message(STATUS "EMIT_DEBUG_ARTIFACTS  = ${EMIT_DEBUG_ARTIFACTS}")
