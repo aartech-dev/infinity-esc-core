@@ -1,7 +1,7 @@
 # Inner loop composition (OBJECT library).
 # All comments are in English (per project rules).
 #
-# [placeholder-version: src/loop/inner/CMakeLists.txt v1]
+# [placeholder-version: src/loop/inner/CMakeLists.txt v3]
 
 add_library(inf_esc_core_inner_loop_obj OBJECT)
 
@@ -11,7 +11,7 @@ target_include_directories(inf_esc_core_inner_loop_obj
 )
 
 target_sources(inf_esc_core_inner_loop_obj PRIVATE
-        inner_loop.cpp
+        inner_orchestrator.cpp
 )
 
 # Host builds must not require board/MCU repos.
