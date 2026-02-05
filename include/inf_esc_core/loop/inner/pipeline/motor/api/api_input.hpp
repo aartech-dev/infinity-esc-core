@@ -9,7 +9,7 @@
  *
  * Forward-only: command is unsigned Q15 [0..32767].
  *
- * [placeholder-version: api_input.hpp v4]
+ * [placeholder-version: api_input.hpp v5]
  */
 
 #include <inf_esc_core/base/types.hpp>
@@ -42,7 +42,7 @@ namespace inf_esc_core::loop::inner::pipeline::motor::api::input {
 
     inline void init() noexcept {
         // Strong reference to the revision symbol without branches in the hot path.
-        volatile void (*rev)() noexcept = &detail::inf_esc_core_motor_input_api_rev_1;
+        void (*volatile rev)() noexcept = &detail::inf_esc_core_motor_input_api_rev_1;
         (void)rev;
 
         detail::inf_esc_core_motor_input_init();
