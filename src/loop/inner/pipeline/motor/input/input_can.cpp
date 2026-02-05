@@ -12,7 +12,7 @@
  * - inf_esc_platform_can_throttle_q15()
  * - inf_esc_platform_can_flags()
  *
- * [placeholder-version: input_can.cpp v3]
+ * [placeholder-version: input_can.cpp v4]
  */
 
 #include <inf_esc_core/base/types.hpp>
@@ -28,8 +28,9 @@ inf_esc_core::base::u16 inf_esc_core_motor_input_throttle_q15() noexcept {
     return inf_esc_core::loop::inner::pipeline::motor::input::detail::inf_esc_platform_can_throttle_q15();
 }
 
-inf_esc_core::base::u32 inf_esc_core_motor_input_flags() noexcept {
-    return inf_esc_core::loop::inner::pipeline::motor::input::detail::inf_esc_platform_can_flags();
+inf_esc_core::base::u16 inf_esc_core_motor_input_flags() noexcept {
+    return static_cast<inf_esc_core::base::u16>(
+        inf_esc_core::loop::inner::pipeline::motor::input::detail::inf_esc_platform_can_flags());
 }
 
 } // extern "C"
