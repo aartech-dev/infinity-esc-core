@@ -3,22 +3,22 @@
  * @brief Core motor pipeline execution (Orchestrator) using snapshots.
  *
  * Flow:
- * - Acquire shared config view at tick start (RCU/double-buffer pointer).
+ * - Acquire a shared config view at tick start (RCU/double-buffer pointer).
  * - Populate per-tick state snapshot (Input, Sensors, ADC).
  * - Run control modules writing into state (TorqueShape, BrakeIntent).
  * - Commutation writes PhaseState into ActuationFrame (no duty, no brake).
  * - Modulation writes ActuationMode + duty_q15 based on state.
- * - Apply actuation and commit safety.
+ * - Apply actuation (safety commit is handled by orchestrator).
  *
- * [placeholder-version: motor_pipeline.cpp v5]
+ * [placeholder-version: motor_pipeline.cpp v6]
  */
 
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_pipeline_snapshots.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_input.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_sensors.hpp>
-#include <inf_esc_core/loop/common/adc/api_adc_input.hpp>
+#include <inf_esc_core/loop/common/adc/input/api_adc_input.hpp>
 #include <inf_esc_core/loop/common/safety/api_safety.hpp>
-#include <inf_esc_core/loop/inner/api/api_apply_actuation.hpp>
+#include <inf_esc_core/loop/inner/pipeline/motor/api/api_apply_actuation.hpp>
 
 namespace motor_api = inf_esc_core::loop::inner::pipeline::motor::api;
 namespace adc_api = inf_esc_core::loop::common::adc::input::api;
@@ -77,17 +77,21 @@ static inline void fill_cutoff_frame(motor_api::ActuationFrame& f) noexcept {
 
 extern "C" {
 
-void inf_esc_core_motor_pipeline_tick() noexcept {
+void inf_esc_core_motor_pipeline_tick(
+    const adc_api::AdcInputSnapshot* adc_sn,
+    inf_esc_core::base::u8 safety_action_raw) noexcept {
 
-  // 1) SAFETY PRE-CHECK (latched action)
-  const safety_api::SafetyAction action = safety_api::inner_action();
+  // 1) SAFETY PRE-CHECK (latched action provided by orchestrator)
+  safety_api::SafetyAction action = safety_api::SafetyAction::allow;
+  if (safety_action_raw <= static_cast<inf_esc_core::base::u8>(safety_api::SafetyAction::cutoff)) {
+    action = static_cast<safety_api::SafetyAction>(safety_action_raw);
+  }
 
   if (action == safety_api::SafetyAction::cutoff) {
     motor_api::ActuationFrame cutoff_frame{};
     fill_cutoff_frame(cutoff_frame);
 
     inner_api::inf_esc_board_apply_actuation(&cutoff_frame);
-    safety_api::inner_commit(safety_api::SafetyAction::cutoff);
     return;
   }
 
@@ -105,7 +109,11 @@ void inf_esc_core_motor_pipeline_tick() noexcept {
 
   motor_api::input::make_snapshot(st.input);
   motor_api::sensors::make_snapshot(st.sensors);
-  adc_api::make_snapshot(st.adc);
+  if (adc_sn) {
+    st.adc = *adc_sn;
+  } else {
+    adc_api::make_snapshot(st.adc);
+  }
 
   // 4) CONTROL: TORQUE SHAPING
   inf_esc_core_motor_torque_shape_eval(cfg, &st);
@@ -130,8 +138,7 @@ void inf_esc_core_motor_pipeline_tick() noexcept {
   // 8) APPLY ACTUATION
   inner_api::inf_esc_board_apply_actuation(&frame);
 
-  // 9) SAFETY COMMIT
-  safety_api::inner_commit(action);
+  // 9) SAFETY COMMIT (handled by orchestrator)
 }
 
 } // extern "C"
