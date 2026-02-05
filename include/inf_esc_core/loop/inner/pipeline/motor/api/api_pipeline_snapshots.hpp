@@ -15,7 +15,7 @@
 
 #include <inf_esc_core/base/types.hpp>
 #include <inf_esc_core/loop/inner/pipeline/api/api_pipeline_config.hpp>
-#include <inf_esc_core/loop/common/adc/api_adc_input.hpp>
+#include <inf_esc_core/loop/common/adc/input/api_adc_input.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_motor.hpp>
 
 namespace inf_esc_core::loop::inner::pipeline::motor::api {
