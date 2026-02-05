@@ -71,7 +71,7 @@ namespace inf_esc_core::loop::inner::pipeline::api {
         extern "C" {
 
         // Producer publishes a new config view.
-        // NOTE: symbol name is currently motor-oriented, but the payload is the shared pipeline config.
+        // NOTE: the symbol name is currently motor-oriented, but the payload is the shared pipeline config.
         void inf_esc_core_motor_pipeline_config_publish(const PipelineConfigSnapshot* cfg) noexcept;
 
         // Consumer acquires the active config pointer for the duration of the tick.
