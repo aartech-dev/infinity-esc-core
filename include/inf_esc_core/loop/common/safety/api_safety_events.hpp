@@ -24,7 +24,7 @@ namespace inf_esc_core::loop::common::safety::api {
 #define INF_ESC_SAFETY_EVENT_QUEUE_CAPACITY 64
 #endif
 
-    // Returns 1 if queue is enabled, 0 if noop build.
+    // Returns 1 if the queue is enabled, 0 if noop build.
     // This is a compile-time constant in the selected TU.
     u8 events_enabled() noexcept;
 
