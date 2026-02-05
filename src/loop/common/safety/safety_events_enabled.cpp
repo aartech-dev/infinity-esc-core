@@ -8,71 +8,169 @@
  * - Single producer (inner loop) and single consumer (outer loop).
  * - Non-blocking. On overflow, the new event is dropped.
  *
- * [placeholder-version: safety_events_enabled.cpp v1]
+ * [placeholder-version: safety_events_enabled.cpp v5]
  */
 
 #include <inf_esc_core/base/types.hpp>
 #include <inf_esc_core/loop/common/safety/api_safety.hpp>
 #include <inf_esc_core/loop/common/safety/api_safety_events.hpp>
 
+#if defined(__GNUC__) || defined(__clang__)
+#define INF_ESC_CORE_HAS_GNU_ATOMICS 1
+#else
+#define INF_ESC_CORE_HAS_GNU_ATOMICS 0
+#endif
+
+#if !INF_ESC_CORE_HAS_GNU_ATOMICS
+#include <atomic>
+#endif
+
+namespace base = inf_esc_core::base;
+namespace safety_api = inf_esc_core::loop::common::safety::api;
+
 namespace {
 
-  using u8 = inf_esc_core::base::u8;
-  using u16 = inf_esc_core::base::u16;
-  using u32 = inf_esc_core::base::u32;
+  static constexpr base::u16 kCapacity =
+      static_cast<base::u16>(INF_ESC_SAFETY_EVENT_QUEUE_CAPACITY);
 
-  using SafetyEvent = inf_esc_core::loop::common::safety::api::SafetyEvent;
-  using SafetyState = inf_esc_core::loop::common::safety::api::SafetyState;
-  using SafetyMode = inf_esc_core::loop::common::safety::api::SafetyMode;
-  using Severity = inf_esc_core::loop::common::safety::api::Severity;
-  using SafetyAction = inf_esc_core::loop::common::safety::api::SafetyAction;
+  static safety_api::SafetyEvent g_events[kCapacity]{};
 
-  static constexpr u16 kCapacity = static_cast<u16>(INF_ESC_SAFETY_EVENT_QUEUE_CAPACITY);
+#if INF_ESC_CORE_HAS_GNU_ATOMICS
+  static base::u16 g_head = 0;
+  static base::u16 g_tail = 0;
 
-  static SafetyEvent g_events[kCapacity]{};
-  static volatile u16 g_head = 0;
-  static volatile u16 g_tail = 0;
-
-  static SafetyState g_state{};
-
-  static inline u16 next_index(u16 v) noexcept {
-    const u16 n = static_cast<u16>(v + 1u);
-    return static_cast<u16>((n >= kCapacity) ? 0u : n);
+  static inline base::u16 load_head() noexcept {
+    return __atomic_load_n(&g_head, __ATOMIC_ACQUIRE);
   }
 
-  static inline u8 severity_to_u8(Severity s) noexcept {
-    return static_cast<u8>(s);
+  static inline base::u16 load_tail() noexcept {
+    return __atomic_load_n(&g_tail, __ATOMIC_ACQUIRE);
   }
 
-  static inline void update_latch(const SafetyEvent& e) noexcept {
-    g_state.last_code = e.code;
-    g_state.last_severity = severity_to_u8(e.severity);
-    g_state.last_timestamp = e.timestamp;
+  static inline void store_head(base::u16 v) noexcept {
+    __atomic_store_n(&g_head, v, __ATOMIC_RELEASE);
+  }
 
-    if (e.severity == Severity::fatal) {
-      g_state.mode = SafetyMode::cutoff;
-    } else if (e.severity == Severity::critical) {
-      if (g_state.mode != SafetyMode::cutoff) {
-        g_state.mode = SafetyMode::derate;
+  static inline void store_tail(base::u16 v) noexcept {
+    __atomic_store_n(&g_tail, v, __ATOMIC_RELEASE);
+  }
+
+  static base::u32 g_state_version = 0;
+
+  static inline base::u32 load_state_version() noexcept {
+    return __atomic_load_n(&g_state_version, __ATOMIC_ACQUIRE);
+  }
+
+  static inline void store_state_version(base::u32 v) noexcept {
+    __atomic_store_n(&g_state_version, v, __ATOMIC_RELEASE);
+  }
+
+  static inline void begin_state_write() noexcept {
+    const base::u32 v = __atomic_load_n(&g_state_version, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_state_version, static_cast<base::u32>(v + 1u), __ATOMIC_RELEASE);
+  }
+
+  static inline void end_state_write() noexcept {
+    const base::u32 v = __atomic_load_n(&g_state_version, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_state_version, static_cast<base::u32>(v + 1u), __ATOMIC_RELEASE);
+  }
+#else
+  static std::atomic<base::u16> g_head{0};
+  static std::atomic<base::u16> g_tail{0};
+
+  static inline base::u16 load_head() noexcept {
+    return g_head.load(std::memory_order_acquire);
+  }
+
+  static inline base::u16 load_tail() noexcept {
+    return g_tail.load(std::memory_order_acquire);
+  }
+
+  static inline void store_head(base::u16 v) noexcept {
+    g_head.store(v, std::memory_order_release);
+  }
+
+  static inline void store_tail(base::u16 v) noexcept {
+    g_tail.store(v, std::memory_order_release);
+  }
+
+  static std::atomic<base::u32> g_state_version{0};
+
+  static inline base::u32 load_state_version() noexcept {
+    return g_state_version.load(std::memory_order_acquire);
+  }
+
+  static inline void store_state_version(base::u32 v) noexcept {
+    g_state_version.store(v, std::memory_order_release);
+  }
+
+  static inline void begin_state_write() noexcept {
+    g_state_version.fetch_add(1u, std::memory_order_release);
+  }
+
+  static inline void end_state_write() noexcept {
+    g_state_version.fetch_add(1u, std::memory_order_release);
+  }
+#endif
+
+  static safety_api::SafetyState g_state{};
+
+  static inline base::u16 next_index(base::u16 v) noexcept {
+    const base::u16 n = static_cast<base::u16>(v + 1u);
+    return static_cast<base::u16>((n >= kCapacity) ? 0u : n);
+  }
+
+  static inline base::u8 severity_to_u8(safety_api::Severity s) noexcept {
+    return static_cast<base::u8>(s);
+  }
+
+  static inline void copy_state(safety_api::SafetyState& out) noexcept {
+    while (true) {
+      const base::u32 v1 = load_state_version();
+      if ((v1 & 1u) != 0u) {
+        continue;
+      }
+      out = g_state;
+      const base::u32 v2 = load_state_version();
+      if (v1 == v2) {
+        return;
       }
     }
   }
 
-  static inline SafetyAction mode_to_action(SafetyMode m) noexcept {
-    if (m == SafetyMode::cutoff) {
-      return SafetyAction::cutoff;
+  static inline void update_latch(const safety_api::SafetyEvent& e) noexcept {
+    begin_state_write();
+
+    g_state.last_code = e.code;
+    g_state.last_severity = severity_to_u8(e.severity);
+    g_state.last_timestamp = e.timestamp;
+
+    if (e.severity == safety_api::Severity::fatal) {
+      g_state.mode = safety_api::SafetyMode::cutoff;
+    } else if (e.severity == safety_api::Severity::critical) {
+      if (g_state.mode != safety_api::SafetyMode::cutoff) {
+        g_state.mode = safety_api::SafetyMode::derate;
+      }
     }
-    if (m == SafetyMode::derate) {
-      return SafetyAction::derate;
+
+    end_state_write();
+  }
+
+  static inline safety_api::SafetyAction mode_to_action(safety_api::SafetyMode m) noexcept {
+    if (m == safety_api::SafetyMode::cutoff) {
+      return safety_api::SafetyAction::cutoff;
     }
-    return SafetyAction::allow;
+    if (m == safety_api::SafetyMode::derate) {
+      return safety_api::SafetyAction::derate;
+    }
+    return safety_api::SafetyAction::allow;
   }
 
 } // namespace
 
 namespace inf_esc_core::loop::common::safety::api {
 
-  u8 events_enabled() noexcept {
+  base::u8 events_enabled() noexcept {
     return 1;
   }
 
@@ -83,62 +181,70 @@ extern "C" {
 void inf_esc_core_safety_api_rev_1() noexcept {}
 
 void inf_esc_core_safety_init() noexcept {
-  g_head = 0;
-  g_tail = 0;
+  store_head(0);
+  store_tail(0);
+  store_state_version(0);
 
+  begin_state_write();
   g_state.active_faults = 0;
-  g_state.mode = inf_esc_core::loop::common::safety::api::SafetyMode::ok;
-  g_state.last_severity = static_cast<inf_esc_core::base::u8>(inf_esc_core::loop::common::safety::api::Severity::info);
+  g_state.mode = safety_api::SafetyMode::ok;
+  g_state.last_severity = static_cast<base::u8>(safety_api::Severity::info);
   g_state.last_code = 0;
   g_state.last_timestamp = 0;
+  end_state_write();
 }
 
-void inf_esc_core_safety_publish(const SafetyEvent* event) noexcept {
+void inf_esc_core_safety_publish(
+    const inf_esc_core::loop::common::safety::api::SafetyEvent* event) noexcept {
   if (!event) {
     return;
   }
 
-  const u16 head = static_cast<u16>(g_head);
-  const u16 next = next_index(head);
+  const base::u16 head = load_head();
+  const base::u16 next = next_index(head);
 
-  if (next == static_cast<u16>(g_tail)) {
+  if (next == load_tail()) {
     // Full: drop newest event.
     return;
   }
 
   g_events[head] = *event;
-  g_head = next;
+  store_head(next);
 
   update_latch(*event);
 }
 
-u8 inf_esc_core_safety_pop_event(SafetyEvent* out_event) noexcept {
+base::u8 inf_esc_core_safety_pop_event(
+    inf_esc_core::loop::common::safety::api::SafetyEvent* out_event) noexcept {
   if (!out_event) {
     return 0;
   }
 
-  const u16 tail = static_cast<u16>(g_tail);
-  if (tail == static_cast<u16>(g_head)) {
+  const base::u16 tail = load_tail();
+  if (tail == load_head()) {
     return 0;
   }
 
   *out_event = g_events[tail];
-  g_tail = next_index(tail);
+  store_tail(next_index(tail));
   return 1;
 }
 
-void inf_esc_core_safety_get_state(SafetyState* out_state) noexcept {
+void inf_esc_core_safety_get_state(
+    inf_esc_core::loop::common::safety::api::SafetyState* out_state) noexcept {
   if (!out_state) {
     return;
   }
-  *out_state = g_state;
+  copy_state(*out_state);
 }
 
-u8 inf_esc_core_safety_inner_action() noexcept {
-  return static_cast<u8>(mode_to_action(g_state.mode));
+base::u8 inf_esc_core_safety_inner_action() noexcept {
+  safety_api::SafetyState state{};
+  copy_state(state);
+  return static_cast<base::u8>(mode_to_action(state.mode));
 }
 
-void inf_esc_core_safety_inner_commit(u8 /*applied_action*/) noexcept {
+void inf_esc_core_safety_inner_commit(base::u8 /*applied_action*/) noexcept {
   // Optional: accumulate counters, timing, etc. Keep it minimal.
 }
 
