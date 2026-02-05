@@ -3,7 +3,7 @@
  * @brief DShot motor input backend implementation (Core).
  *
  * This TU implements the unified motor input C symbols.
- * The specific rate (e.g. 600) is abstracted by the platform ABI calls.
+ * The specific rate (e.g., 600) is abstracted by the platform ABI calls.
  * The Board/MCU repo provides the implementation for the selected rate.
  *
  * [placeholder-version: input_dshot_rate600.cpp v6]
