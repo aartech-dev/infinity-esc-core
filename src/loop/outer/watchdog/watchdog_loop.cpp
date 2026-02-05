@@ -6,7 +6,7 @@
  * - Drain events from Safety and push to the selected sink.
  * - Push latched SafetyState to the sink.
  *
- * [placeholder-version: watchdog_loop.cpp v1]
+* [placeholder-version: watchdog_loop.cpp v2]
  */
 
 #include <inf_esc_core/loop/outer/watchdog/api_watchdog.hpp>
@@ -19,7 +19,7 @@ extern "C" {
 
 void inf_esc_core_watchdog_init() noexcept {
     // Strong reference to the sink revision symbol.
-    volatile void (*rev)() noexcept = &watchdog_api::detail::inf_esc_core_watchdog_sink_api_rev_1;
+    void (*volatile rev)() noexcept = &watchdog_api::detail::inf_esc_core_watchdog_sink_api_rev_1;
     (void)rev;
 
     watchdog_api::detail::inf_esc_core_watchdog_sink_init();
