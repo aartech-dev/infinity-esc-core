@@ -13,7 +13,7 @@
  *
  * This header is intentionally POD-like and avoids standard library types.
  *
- * [placeholder-version: api_adc_input.hpp v1]
+ * [placeholder-version: api_adc_input.hpp v2]
  */
 
 #include <inf_esc_core/base/types.hpp>
@@ -55,7 +55,7 @@ namespace inf_esc_core::loop::common::adc::input::api {
 
     inline void init() noexcept {
         // Strong reference to the revision symbol without runtime branches.
-        volatile void (*rev)() noexcept = &detail::inf_esc_core_adc_input_api_rev_1;
+        void (*volatile rev)() noexcept = &detail::inf_esc_core_adc_input_api_rev_1;
         (void)rev;
 
         detail::inf_esc_core_adc_input_init();
