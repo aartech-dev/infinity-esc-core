@@ -4,7 +4,7 @@
  *
  * This TU collects common raw snapshots and calls selected pipelines.
  *
- * [placeholder-version: inner_orchestrator.cpp v1]
+ * [placeholder-version: inner_orchestrator.cpp v2]
  */
 
 #include <inf_esc_core/base/types.hpp>
@@ -40,12 +40,8 @@ namespace {
     // Motor pipeline inner tick.
     // Implemented by motor pipeline orchestrator TU.
     void inf_esc_core_motor_pipeline_tick(
-        const adc_in_api::AdcInputSnapshot* adc_sn
-#if INF_ESC_ENABLE_SAFETY
-        ,
-        u8 safety_action
-#endif
-    ) noexcept;
+        const adc_in_api::AdcInputSnapshot* adc_sn,
+        u8 safety_action) noexcept;
   }
 
 } // namespace
@@ -65,19 +61,14 @@ void inf_esc_core_inner_orchestrator_tick() noexcept {
   adc_in_api::AdcInputSnapshot adc_sn{};
   adc_in_api::make_snapshot(adc_sn);
 
-#if INF_ESC_ENABLE_SAFETY
   // 2) SAFETY PRE-CHECK
-  const u8 action = inf_esc_core_safety_inner_action();
+  u8 action = 0;
+#if INF_ESC_ENABLE_SAFETY
+  action = inf_esc_core_safety_inner_action();
 #endif
 
   // 3) MOTOR PIPELINE
-  inf_esc_core_motor_pipeline_tick(
-      &adc_sn
-#if INF_ESC_ENABLE_SAFETY
-      ,
-      action
-#endif
-  );
+  inf_esc_core_motor_pipeline_tick(&adc_sn, action);
 
 #if INF_ESC_ENABLE_ADC_OUTPUT_PIPELINE
   // 4) ADC OUTPUT PIPELINE (Core stub or Engine)
@@ -92,8 +83,8 @@ void inf_esc_core_inner_orchestrator_tick() noexcept {
   inf_esc_board_apply_adc_actuation(&out);
 #endif
 
-#if INF_ESC_ENABLE_SAFETY
   // 6) SAFETY COMMIT
+#if INF_ESC_ENABLE_SAFETY
   inf_esc_core_safety_inner_commit(action);
 #endif
 }
