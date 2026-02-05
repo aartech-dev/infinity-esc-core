@@ -4,7 +4,7 @@
  *
  * Implements Core unified adc/input C symbols by calling platform ADC ABI.
  *
- * [placeholder-version: adc_input_platform.cpp v1]
+* [placeholder-version: adc_input_platform.cpp v2]
  */
 
 #include <inf_esc_core/loop/common/adc/input/api_adc_input.hpp>
@@ -16,7 +16,7 @@ void inf_esc_core_adc_input_api_rev_1() noexcept {}
 
 void inf_esc_core_adc_input_init() noexcept {
     // Strong reference to platform ABI revision gate.
-    volatile void (*rev)() noexcept = &inf_esc_platform_adc_api_rev_1;
+    void (*volatile rev)() noexcept = &inf_esc_platform_adc_api_rev_1;
     (void)rev;
 
     inf_esc_platform_adc_init();
