@@ -3,15 +3,17 @@
  * @brief Brake intent detection with persistent state (re-entrant, multi-instance safe).
  *
  * Logic:
- * - Detect drop (prev - current > drop_th) OR current < low_threshold -> ramp up brake
+ * - Detect a drop (prev - current > drop_th) OR current < low_threshold -> ramp up brake
  * - Detect release (current > prev + release_th) OR current > high_threshold -> clear brake
  * - Ramp uses precomputed brake_ramp_step_q15 (no division in inner loop)
  *
- * [placeholder-version: brake_intent_core.cpp v4]
+ * [placeholder-version: brake_intent_core.cpp v5]
  */
 
 #include <inf_esc_core/base/types.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_pipeline_snapshots.hpp>
+
+namespace motor_api = inf_esc_core::loop::inner::pipeline::motor::api;
 
 namespace {
     using inf_esc_core::base::u16;
@@ -30,8 +32,6 @@ void inf_esc_core_motor_brake_intent_update(
     const inf_esc_core::loop::inner::pipeline::motor::api::PipelineConfigSnapshot* cfg,
     inf_esc_core::loop::inner::pipeline::motor::api::PipelinePersistentState* rt,
     inf_esc_core::loop::inner::pipeline::motor::api::PipelineStateSnapshot* state) noexcept {
-
-    using motor_api = inf_esc_core::loop::inner::pipeline::motor::api;
 
     if (!rt || !state) {
         return;
