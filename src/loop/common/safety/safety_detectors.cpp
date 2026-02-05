@@ -6,7 +6,7 @@
  * No atomics are used: these run in the inner loop context and update the Safety latch
  * via Safety publish/commit primitives.
  *
- * [placeholder-version: safety_detectors.cpp v1]
+ * [placeholder-version: safety_detectors.cpp v2]
  */
 
 #include <inf_esc_core/loop/common/safety/api_safety.hpp>
@@ -86,7 +86,7 @@ namespace inf_esc_core::loop::common::safety {
 
 void detector_vbus_update(u16 vbus_raw, u32 timestamp) noexcept {
   // Revision gate for platform faults ABI (strong reference, no runtime branch).
-  volatile void (*rev)() noexcept = &inf_esc_platform_faults_api_rev_1;
+  void (*volatile rev)() noexcept = &inf_esc_platform_faults_api_rev_1;
   (void)rev;
 
   // ADC sanity (raw range guard).
@@ -147,7 +147,7 @@ void detector_vbus_update(u16 vbus_raw, u32 timestamp) noexcept {
 
 void detector_hardware_trips(u32 timestamp) noexcept {
   // Strong reference to platform faults ABI revision.
-  volatile void (*rev)() noexcept = &inf_esc_platform_faults_api_rev_1;
+  void (*volatile rev)() noexcept = &inf_esc_platform_faults_api_rev_1;
   (void)rev;
 
   if (inf_esc_platform_fault_bkin_latched() != 0u) {
