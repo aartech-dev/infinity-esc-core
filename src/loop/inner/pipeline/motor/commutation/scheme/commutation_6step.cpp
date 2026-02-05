@@ -9,10 +9,12 @@
  * - It does NOT compute duties and does NOT implement braking.
  * - Modulation layer maps ControlSnapshot + intents into duty and ActuationMode.
  *
- * [placeholder-version: commutation_6step.cpp v4]
+ * [placeholder-version: commutation_6step.cpp v5]
  */
 
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_motor.hpp>
+
+namespace motor_api = inf_esc_core::loop::inner::pipeline::motor::api;
 
 namespace inf_esc_core::loop::inner::pipeline::motor::commutation {
 
@@ -81,8 +83,6 @@ void inf_esc_core_motor_scheme_step(
     const inf_esc_core::loop::inner::pipeline::motor::api::SensorsSnapshot* s,
     const inf_esc_core::loop::inner::pipeline::motor::api::ControlSnapshot* /*c*/,
     inf_esc_core::loop::inner::pipeline::motor::api::ActuationFrame* out_frame) noexcept {
-
-  using motor_api = inf_esc_core::loop::inner::pipeline::motor::api;
 
   if (!out_frame) {
     return;
