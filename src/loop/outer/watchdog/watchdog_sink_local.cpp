@@ -5,19 +5,19 @@
  * This TU delegates storage to a platform ABI implemented by the board/MCU repo.
  * No standard library types are used.
  *
- * [placeholder-version: watchdog_sink_local.cpp v1]
+ * [placeholder-version: watchdog_sink_local.cpp v2]
  */
 
 #include <inf_esc_core/loop/outer/watchdog/api_watchdog.hpp>
 
 // Platform ABI for storage (Implemented by board/MCU repo).
 extern "C" {
-void inf_esc_platform_watchdog_init() noexcept;
+void inf_esc_core_hal_watchdog_init() noexcept;
 
-void inf_esc_platform_watchdog_store_event(
+void inf_esc_core_hal_watchdog_store_event(
     const inf_esc_core::loop::common::safety::api::SafetyEvent* e) noexcept;
 
-void inf_esc_platform_watchdog_store_state(
+void inf_esc_core_hal_watchdog_store_state(
     const inf_esc_core::loop::common::safety::api::SafetyState* s) noexcept;
 }
 
@@ -26,7 +26,7 @@ extern "C" {
 void inf_esc_core_watchdog_sink_api_rev_1() noexcept {}
 
 void inf_esc_core_watchdog_sink_init() noexcept {
-    inf_esc_platform_watchdog_init();
+    inf_esc_core_hal_watchdog_init();
 }
 
 void inf_esc_core_watchdog_sink_on_event(
@@ -34,7 +34,7 @@ void inf_esc_core_watchdog_sink_on_event(
     if (!e) {
         return;
     }
-    inf_esc_platform_watchdog_store_event(e);
+    inf_esc_core_hal_watchdog_store_event(e);
 }
 
 void inf_esc_core_watchdog_sink_on_state(
@@ -42,7 +42,7 @@ void inf_esc_core_watchdog_sink_on_state(
     if (!s) {
         return;
     }
-    inf_esc_platform_watchdog_store_state(s);
+    inf_esc_core_hal_watchdog_store_state(s);
 }
 
 } // extern "C"
