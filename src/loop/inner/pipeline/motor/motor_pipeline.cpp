@@ -10,7 +10,7 @@
  * - Modulation writes ActuationMode + duty_q15 based on state.
  * - Apply actuation (safety commit is handled by orchestrator).
  *
- * [placeholder-version: motor_pipeline.cpp v6]
+ * [placeholder-version: motor_pipeline.cpp v7]
  */
 
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_pipeline_snapshots.hpp>
@@ -91,7 +91,7 @@ void inf_esc_core_motor_pipeline_tick(
     motor_api::ActuationFrame cutoff_frame{};
     fill_cutoff_frame(cutoff_frame);
 
-    inner_api::inf_esc_board_apply_actuation(&cutoff_frame);
+    inner_api::inf_esc_core_hal_apply_actuation(&cutoff_frame);
     return;
   }
 
@@ -136,7 +136,7 @@ void inf_esc_core_motor_pipeline_tick(
   inf_esc_core_motor_modulation_step(cfg, &st, &frame);
 
   // 8) APPLY ACTUATION
-  inner_api::inf_esc_board_apply_actuation(&frame);
+  inner_api::inf_esc_core_hal_apply_actuation(&frame);
 
   // 9) SAFETY COMMIT (handled by orchestrator)
 }
