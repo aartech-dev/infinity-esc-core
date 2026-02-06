@@ -1,7 +1,7 @@
 /*
  * @file test_board_api.cpp
  *
- * [placeholder-version: test_board_api.cpp v1]
+ * [placeholder-version: test_board_api.cpp v2]
  */
 
 #include <cassert>
@@ -19,6 +19,8 @@ int main() {
 
   const auto bi = info();
   assert(bi.pwm_freq_hz >= 0.0F);
+  assert(bi.board_name != nullptr);
+  assert(bi.mcu_family != nullptr);
 
   return 0;
 }
