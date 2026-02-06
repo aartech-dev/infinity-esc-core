@@ -1,7 +1,7 @@
 # Motor pipeline sensors selection (OBJECT library).
 # All comments are in English (per project rules).
 #
-# [placeholder-version: src/loop/inner/pipeline/motor/sensors/CMakeLists.txt v1]
+# [placeholder-version: src/loop/inner/pipeline/motor/sensors/CMakeLists.txt v3]
 
 add_library(inf_esc_core_motor_sensors_obj OBJECT)
 
@@ -22,12 +22,20 @@ if (NOT INF_ESC_MOTOR_SENSORS_OVERRIDE)
         target_sources(inf_esc_core_motor_sensors_obj PRIVATE
                 sensors_hall.cpp
         )
+    elseif (INF_ESC_SENSORS_BACKEND STREQUAL "observer_fast")
+        target_sources(inf_esc_core_motor_sensors_obj PRIVATE
+                sensors_observer_fast.cpp
+        )
+    elseif (INF_ESC_SENSORS_BACKEND STREQUAL "observer_libm")
+        target_sources(inf_esc_core_motor_sensors_obj PRIVATE
+                sensors_observer.cpp
+        )
     elseif (INF_ESC_SENSORS_BACKEND STREQUAL "observer_stub")
         target_sources(inf_esc_core_motor_sensors_obj PRIVATE
                 sensors_observer_stub.cpp
         )
     else ()
-        message(FATAL_ERROR "Unsupported INF_ESC_SENSORS_BACKEND: ${INF_ESC_SENSORS_BACKEND} (allowed: hall, observer_stub)")
+        message(FATAL_ERROR "Unsupported INF_ESC_SENSORS_BACKEND: ${INF_ESC_SENSORS_BACKEND} (allowed: hall, observer_fast, observer_libm, observer_stub)")
     endif ()
 
 endif ()
