@@ -10,7 +10,7 @@
  *
  * This header is POD-like and avoids the standard library.
  *
- * [placeholder-version: api_pipeline_snapshots.hpp v3]
+ * [placeholder-version: api_pipeline_snapshots.hpp v5]
  */
 
 #include <inf_esc_core/base/types.hpp>
@@ -29,13 +29,15 @@ namespace inf_esc_core::loop::inner::pipeline::motor::api {
     // Re-export motor feature flags.
     static constexpr u32 kCfgFlagEnableTorqueShape = inf_esc_core::loop::inner::pipeline::api::kMotorCfgFlagEnableTorqueShape;
     static constexpr u32 kCfgFlagEnableBrakeIntent = inf_esc_core::loop::inner::pipeline::api::kMotorCfgFlagEnableBrakeIntent;
+    static constexpr u32 kCfgFlagEnableObserverConfig = inf_esc_core::loop::inner::pipeline::api::kMotorCfgFlagEnableObserverConfig;
+    static constexpr u32 kCfgFlagEnablePoweroffBrake = inf_esc_core::loop::inner::pipeline::api::kMotorCfgFlagEnablePoweroffBrake;
 
     struct PipelinePersistentState {
         u16 brake_prev_command_q15 = 0;
         u16 brake_ramp_state_q15   = 0;
 
+        u16 poweroff_brake_active = 0;
         u16 _reserved0 = 0;
-        u16 _reserved1 = 0;
     };
 
     struct PipelineStateSnapshot {
