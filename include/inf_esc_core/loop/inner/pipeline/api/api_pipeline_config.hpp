@@ -11,7 +11,7 @@
  * - Expensive derivations are precomputed on the publisher side (Outer).
  * - Inner consumes precomputed values with constant-time math (mul + clamp).
  *
- * [placeholder-version: api_pipeline_config.hpp v1]
+ * [placeholder-version: api_pipeline_config.hpp v3]
  */
 
 #include <inf_esc_core/base/types.hpp>
@@ -24,6 +24,29 @@ namespace inf_esc_core::loop::inner::pipeline::api {
     // Motor feature flags (PipelineConfigSnapshot::motor.flags).
     static constexpr u32 kMotorCfgFlagEnableTorqueShape = (1u << 0);
     static constexpr u32 kMotorCfgFlagEnableBrakeIntent = (1u << 1);
+    static constexpr u32 kMotorCfgFlagEnableObserverConfig = (1u << 2);
+    static constexpr u32 kMotorCfgFlagEnablePoweroffBrake = (1u << 3);
+
+    struct MotorObserverConfig {
+        float Rs = 0.100f;
+        float Ld = 0.00006f;
+        float Lq = 0.00006f;
+        float Ke = 0.020f;
+        float pole_pairs = 1.0f;
+
+        float i_lpf_tau_s = 0.00005f;
+        float emf_lpf_tau_s = 0.00005f;
+
+        float pll_kp = 200.0f;
+        float pll_ki = 2000.0f;
+
+        float fe_min_hz = 0.0f;
+        float fe_max_hz = 1500.0f;
+
+        float vbus_min_enable = 3.0f;
+
+        u32 _reserved0 = 0;
+    };
 
     struct MotorConfig {
         // Defaults enable both shaping and brake intent.
@@ -45,7 +68,15 @@ namespace inf_esc_core::loop::inner::pipeline::api {
         u16 brake_ramp_ticks           = 24;
         u16 brake_ramp_step_q15        = 0;    // Precomputed: 32767 / brake_ramp_ticks
 
-        u16 _reserved0 = 0;
+        // Power-off brake policy (vbus-based, independent of input).
+        u16 poweroff_brake_enter_vbus_raw   = 0;
+        u16 poweroff_brake_release_vbus_raw = 0;
+        u16 poweroff_brake_strength_q15     = 0;
+        u16 poweroff_brake_itotal_min_raw   = 0;
+
+        MotorObserverConfig observer{};
+
+        u32 _reserved0 = 0;
     };
 
     struct AdcConfig {
