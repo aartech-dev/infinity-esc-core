@@ -8,7 +8,7 @@
  * - Single producer (inner loop) and single consumer (outer loop).
  * - Non-blocking. On overflow, the new event is dropped.
  *
- * [placeholder-version: safety_events_enabled.cpp v5]
+ * [placeholder-version: safety_events_enabled.cpp v6]
  */
 
 #include <inf_esc_core/base/types.hpp>
@@ -138,22 +138,27 @@ namespace {
     }
   }
 
-  static inline void update_latch(const safety_api::SafetyEvent& e) noexcept {
+  static inline void write_state(const safety_api::SafetyState& in) noexcept {
     begin_state_write();
+    g_state = in;
+    end_state_write();
+  }
 
-    g_state.last_code = e.code;
-    g_state.last_severity = severity_to_u8(e.severity);
-    g_state.last_timestamp = e.timestamp;
+  static inline void update_latch(const safety_api::SafetyEvent& e) noexcept {
+    safety_api::SafetyState next = g_state;
+    next.last_code = e.code;
+    next.last_severity = severity_to_u8(e.severity);
+    next.last_timestamp = e.timestamp;
 
     if (e.severity == safety_api::Severity::fatal) {
-      g_state.mode = safety_api::SafetyMode::cutoff;
+      next.mode = safety_api::SafetyMode::cutoff;
     } else if (e.severity == safety_api::Severity::critical) {
-      if (g_state.mode != safety_api::SafetyMode::cutoff) {
-        g_state.mode = safety_api::SafetyMode::derate;
+      if (next.mode != safety_api::SafetyMode::cutoff) {
+        next.mode = safety_api::SafetyMode::derate;
       }
     }
 
-    end_state_write();
+    write_state(next);
   }
 
   static inline safety_api::SafetyAction mode_to_action(safety_api::SafetyMode m) noexcept {
@@ -185,13 +190,13 @@ void inf_esc_core_safety_init() noexcept {
   store_tail(0);
   store_state_version(0);
 
-  begin_state_write();
-  g_state.active_faults = 0;
-  g_state.mode = safety_api::SafetyMode::ok;
-  g_state.last_severity = static_cast<base::u8>(safety_api::Severity::info);
-  g_state.last_code = 0;
-  g_state.last_timestamp = 0;
-  end_state_write();
+  safety_api::SafetyState init_state{};
+  init_state.active_faults = 0;
+  init_state.mode = safety_api::SafetyMode::ok;
+  init_state.last_severity = static_cast<base::u8>(safety_api::Severity::info);
+  init_state.last_code = 0;
+  init_state.last_timestamp = 0;
+  write_state(init_state);
 }
 
 void inf_esc_core_safety_publish(
