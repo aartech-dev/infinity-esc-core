@@ -5,10 +5,14 @@
  *
  * Implemented by board/MCU repos. Core does not include HAL or registers.
  *
- * [placeholder-version: api_apply_actuation.hpp v3]
+ * [placeholder-version: api_apply_actuation.hpp v5]
  */
 
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_actuation.hpp>
+
+#if !defined(INF_ESC_PLATFORM_HAL)
+#error "INF_ESC_PLATFORM_HAL must be defined for Core HAL ABI."
+#endif
 
 namespace inf_esc_core::loop::inner::api {
 
@@ -22,7 +26,7 @@ namespace inf_esc_core::loop::inner::api {
      * Board/MCU repo must implement this for firmware builds.
      * Host builds will use a Core-provided stub TU.
      */
-    void inf_esc_board_apply_actuation(const motor_api::ActuationFrame* frame) noexcept;
+    void inf_esc_core_hal_apply_actuation(const motor_api::ActuationFrame* frame) noexcept;
 
     } // extern "C"
 
