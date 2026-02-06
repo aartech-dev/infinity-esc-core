@@ -1,7 +1,7 @@
 # Host-only initial cache preset for CLion/Windows runs.
 # Use with: -C cmake/preset-host-tests.cmake
 #
-# [placeholder-version: preset-host-tests.cmake v2]
+# [placeholder-version: preset-host-tests.cmake v3]
 
 # Do not build MCU/cross targets on host presets.
 set(INFINITY_BUILD_MCU OFF CACHE BOOL "Build embedded firmware for MCU targets" FORCE)
@@ -20,5 +20,5 @@ set(INF_ESC_PIPELINE "motor" CACHE STRING "Core pipeline selection (motor)" FORC
 set(INF_ESC_INPUT_BACKEND "host_stub" CACHE STRING "Motor input backend (dshot|pwm|can|host_stub)" FORCE)
 set(INF_ESC_DSHOT_RATE "600" CACHE STRING "DShot rate for dshot backend (150|300|600)" FORCE)
 set(INF_ESC_ADC_INPUT_BACKEND "host_stub" CACHE STRING "ADC input backend (platform|host_stub)" FORCE)
-set(INF_ESC_SENSORS_BACKEND "observer_stub" CACHE STRING "Motor sensors backend (hall|observer_stub)" FORCE)
+set(INF_ESC_SENSORS_BACKEND "observer_stub" CACHE STRING "Motor sensors backend (hall|observer_fast|observer_libm|observer_stub)" FORCE)
 set(INF_ESC_BOARD_BACKEND "host_stub" CACHE STRING "Board backend (platform|host_stub)" FORCE)
