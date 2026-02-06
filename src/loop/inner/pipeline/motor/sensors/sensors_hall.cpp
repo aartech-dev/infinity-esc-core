@@ -7,7 +7,7 @@
  *
  * Producer must provide sector already normalized to [0..5].
  *
- * [placeholder-version: sensors_hall.cpp v2]
+ * [placeholder-version: sensors_hall.cpp v3]
  */
 
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_sensors.hpp>
@@ -25,6 +25,10 @@ void inf_esc_core_motor_sensors_api_rev_1() noexcept {}
 
 void inf_esc_core_motor_sensors_init() noexcept {
     inf_esc_core_hal_sensors_init();
+}
+
+void inf_esc_core_motor_sensors_configure(
+    const inf_esc_core::loop::inner::pipeline::api::PipelineConfigSnapshot* /*cfg*/) noexcept {
 }
 
 inf_esc_core::base::u8 inf_esc_core_motor_sensors_sector_0_5() noexcept {
