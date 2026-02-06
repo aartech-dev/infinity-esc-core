@@ -4,6 +4,7 @@
 /dist/
 CMakeFiles/
 /legacy
+/docs/internal
 /boards
 CMakeCache.txt
 cmake-build-*/
