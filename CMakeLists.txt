@@ -1,7 +1,7 @@
 # Top-level CMake for Infinity-ESC Core (modular board structure)
 # All comments are in English (per project rules).
 #
-# [placeholder-version: CMakeLists.txt v9]
+# [placeholder-version: CMakeLists.txt v10]
 
 cmake_minimum_required(VERSION 3.27)
 
@@ -59,7 +59,7 @@ endif()
 set(INF_ESC_INPUT_BACKEND "${_inf_esc_default_input_backend}" CACHE STRING "Motor input backend (dshot|pwm|can|host_stub)")
 set(INF_ESC_DSHOT_RATE "600" CACHE STRING "DShot rate for dshot backend (150|300|600)")
 set(INF_ESC_ADC_INPUT_BACKEND "${_inf_esc_default_adc_input_backend}" CACHE STRING "ADC input backend (platform|host_stub)")
-set(INF_ESC_SENSORS_BACKEND "${_inf_esc_default_sensors_backend}" CACHE STRING "Motor sensors backend (hall|observer_stub)")
+set(INF_ESC_SENSORS_BACKEND "${_inf_esc_default_sensors_backend}" CACHE STRING "Motor sensors backend (hall|observer_fast|observer_libm|observer_stub)")
 set(INF_ESC_BOARD_BACKEND "${_inf_esc_default_board_backend}" CACHE STRING "Board backend (platform|host_stub)")
 set(INF_ESC_SAFETY_BACKEND "enabled" CACHE STRING "Safety backend (enabled|noop)")
 
@@ -78,9 +78,9 @@ if(NOT INFINITY_BUILD_MCU AND INF_ESC_ADC_INPUT_BACKEND STREQUAL "platform")
     set(INF_ESC_ADC_INPUT_BACKEND "host_stub" CACHE STRING "ADC input backend (platform|host_stub)" FORCE)
 endif()
 
-if(NOT INFINITY_BUILD_MCU AND INF_ESC_SENSORS_BACKEND STREQUAL "hall")
+if(NOT INFINITY_BUILD_MCU AND NOT INF_ESC_SENSORS_BACKEND STREQUAL "observer_stub")
     message(STATUS "INFINITY_BUILD_MCU=OFF: forcing INF_ESC_SENSORS_BACKEND=observer_stub to avoid board/MCU ABI dependency.")
-    set(INF_ESC_SENSORS_BACKEND "observer_stub" CACHE STRING "Motor sensors backend (hall|observer_stub)" FORCE)
+    set(INF_ESC_SENSORS_BACKEND "observer_stub" CACHE STRING "Motor sensors backend (hall|observer_fast|observer_libm|observer_stub)" FORCE)
 endif()
 
 if(NOT INFINITY_BUILD_MCU AND INF_ESC_BOARD_BACKEND STREQUAL "platform")
