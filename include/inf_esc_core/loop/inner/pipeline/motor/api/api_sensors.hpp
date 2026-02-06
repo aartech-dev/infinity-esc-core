@@ -9,10 +9,11 @@
  *
  * Core 6-step requires only the electrical sector in range [0..5].
  *
- * [placeholder-version: api_sensors.hpp v2]
+ * [placeholder-version: api_sensors.hpp v3]
  */
 
 #include <inf_esc_core/base/types.hpp>
+#include <inf_esc_core/loop/inner/pipeline/api/api_pipeline_config.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_motor.hpp>
 
 namespace inf_esc_core::loop::inner::pipeline::motor::api::sensors {
@@ -31,6 +32,10 @@ namespace inf_esc_core::loop::inner::pipeline::motor::api::sensors {
     // Backend lifecycle.
     void inf_esc_core_motor_sensors_init() noexcept;
 
+    // Optional: configure backend based on the active pipeline config snapshot.
+    void inf_esc_core_motor_sensors_configure(
+        const inf_esc_core::loop::inner::pipeline::api::PipelineConfigSnapshot* cfg) noexcept;
+
     // Electrical sector in range [0..5]. Producer must normalize.
     u8 inf_esc_core_motor_sensors_sector_0_5() noexcept;
 
@@ -47,6 +52,10 @@ namespace inf_esc_core::loop::inner::pipeline::motor::api::sensors {
     (void)rev;
 
     detail::inf_esc_core_motor_sensors_init();
+  }
+
+  inline void configure(const inf_esc_core::loop::inner::pipeline::api::PipelineConfigSnapshot* cfg) noexcept {
+    detail::inf_esc_core_motor_sensors_configure(cfg);
   }
 
   inline u8 sector_0_5() noexcept {
