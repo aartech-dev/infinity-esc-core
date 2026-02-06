@@ -1,14 +1,14 @@
 /*
-* @file sensors_observer_stub.cpp
+ * @file sensors_observer_stub.cpp
  * @brief Observer stub sensors backend TU (Core).
  *
  * This backend is intended for host builds or bring-up when no hall/observer is available.
  * It always returns sector 0 and flags 0.
  *
- * [placeholder-version: sensors_observer_stub.cpp v2]
+ * [placeholder-version: sensors_observer_stub.cpp v3]
  */
 
-#include <inf_esc_core/base/types.hpp>
+#include <inf_esc_core/loop/inner/pipeline/motor/api/api_sensors.hpp>
 
 extern "C" {
 
