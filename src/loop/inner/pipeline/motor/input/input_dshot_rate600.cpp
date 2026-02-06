@@ -6,33 +6,28 @@
  * The specific rate (e.g., 600) is abstracted by the platform ABI calls.
  * The Board/MCU repo provides the implementation for the selected rate.
  *
- * [placeholder-version: input_dshot_rate600.cpp v6]
+ * [placeholder-version: input_dshot_rate600.cpp v7]
  */
 
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_input.hpp>
+#include <inf_esc_core/loop/inner/pipeline/motor/input/input_dshot_rate600.hpp>
 
-// Generic Platform DShot ABI (Implemented by board/MCU repo).
-// The rate-specific logic is encapsulated in the linked platform TU.
-extern "C" {
-void inf_esc_platform_dshot_init() noexcept;
-inf_esc_core::base::u16 inf_esc_platform_dshot_throttle_q15() noexcept;
-inf_esc_core::base::u16 inf_esc_platform_dshot_flags() noexcept;
-}
+namespace dshot_detail = inf_esc_core::loop::inner::pipeline::motor::input::detail;
 
 extern "C" {
 
 void inf_esc_core_motor_input_api_rev_1() noexcept {}
 
 void inf_esc_core_motor_input_init() noexcept {
-    inf_esc_platform_dshot_init();
+    dshot_detail::inf_esc_core_hal_dshot600_init();
 }
 
 inf_esc_core::base::u16 inf_esc_core_motor_input_throttle_q15() noexcept {
-    return inf_esc_platform_dshot_throttle_q15();
+    return dshot_detail::inf_esc_core_hal_dshot600_throttle_q15();
 }
 
 inf_esc_core::base::u16 inf_esc_core_motor_input_flags() noexcept {
-    return inf_esc_platform_dshot_flags();
+    return dshot_detail::inf_esc_core_hal_dshot600_flags();
 }
 
 } // extern "C"
