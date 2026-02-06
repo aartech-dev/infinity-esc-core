@@ -8,33 +8,28 @@
  * This TU provides the unified motor input C symbols consumed by
  * <inf_esc_core/loop/inner/pipeline/motor/api/api_input.hpp>.
  *
- * [placeholder-version: input_dshot_rate300.cpp v5]
+ * [placeholder-version: input_dshot_rate300.cpp v6]
  */
 
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_input.hpp>
+#include <inf_esc_core/loop/inner/pipeline/motor/input/input_dshot_rate300.hpp>
 
-// Generic Platform DShot ABI (Implemented by board/MCU repo).
-// The linked platform TU must match the selected Core rate.
-extern "C" {
-void inf_esc_platform_dshot_init() noexcept;
-inf_esc_core::base::u16 inf_esc_platform_dshot_throttle_q15() noexcept;
-inf_esc_core::base::u16 inf_esc_platform_dshot_flags() noexcept;
-}
+namespace dshot_detail = inf_esc_core::loop::inner::pipeline::motor::input::detail;
 
 extern "C" {
 
 void inf_esc_core_motor_input_api_rev_1() noexcept {}
 
 void inf_esc_core_motor_input_init() noexcept {
-    inf_esc_platform_dshot_init();
+    dshot_detail::inf_esc_core_hal_dshot300_init();
 }
 
 inf_esc_core::base::u16 inf_esc_core_motor_input_throttle_q15() noexcept {
-    return inf_esc_platform_dshot_throttle_q15();
+    return dshot_detail::inf_esc_core_hal_dshot300_throttle_q15();
 }
 
 inf_esc_core::base::u16 inf_esc_core_motor_input_flags() noexcept {
-    return inf_esc_platform_dshot_flags();
+    return dshot_detail::inf_esc_core_hal_dshot300_flags();
 }
 
 } // extern "C"
