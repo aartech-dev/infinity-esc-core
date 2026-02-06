@@ -10,7 +10,7 @@
  * - Modulation writes ActuationMode + duty_q15 based on state.
  * - Apply actuation (safety commit is handled by orchestrator).
  *
- * [placeholder-version: motor_pipeline.cpp v7]
+ * [placeholder-version: motor_pipeline.cpp v9]
  */
 
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_pipeline_snapshots.hpp>
@@ -37,6 +37,11 @@ void inf_esc_core_motor_brake_intent_update(
     motor_api::PipelinePersistentState* rt,
     motor_api::PipelineStateSnapshot* state) noexcept;
 
+void inf_esc_core_motor_poweroff_brake_eval(
+    const motor_api::PipelineConfigSnapshot* cfg,
+    motor_api::PipelinePersistentState* rt,
+    motor_api::PipelineStateSnapshot* state) noexcept;
+
 // modulation (snapshot-based)
 void inf_esc_core_motor_modulation_step(
     const motor_api::PipelineConfigSnapshot* cfg,
@@ -48,6 +53,8 @@ void inf_esc_core_motor_modulation_step(
 namespace {
 
 static motor_api::PipelinePersistentState g_motor_rt{};
+static const motor_api::PipelineConfigSnapshot g_default_cfg{};
+static const motor_api::PipelineConfigSnapshot* g_last_cfg = nullptr;
 
 static inline motor_api::u16 derate_half(motor_api::u16 v) noexcept {
   return static_cast<motor_api::u16>(v >> 1);
@@ -96,10 +103,14 @@ void inf_esc_core_motor_pipeline_tick(
   }
 
   // 2) ACQUIRE CONFIG VIEW (atomic for this tick)
-  const motor_api::PipelineConfigSnapshot default_cfg{};
   const motor_api::PipelineConfigSnapshot* cfg = motor_api::pipeline_config_acquire();
   if (!cfg) {
-    cfg = &default_cfg;
+    cfg = &g_default_cfg;
+  }
+
+  if (cfg != g_last_cfg) {
+    motor_api::sensors::configure(cfg);
+    g_last_cfg = cfg;
   }
 
   // 3) POPULATE PER-TICK STATE SNAPSHOT (stack allocated)
@@ -128,17 +139,20 @@ void inf_esc_core_motor_pipeline_tick(
   // 5) CONTROL: BRAKE INTENT (drop-trigger + ramp)
   inf_esc_core_motor_brake_intent_update(cfg, &g_motor_rt, &st);
 
-  // 6) COMMUTATION: PhaseState only
+  // 6) CONTROL: POWER-OFF BRAKE (vbus-based override)
+  inf_esc_core_motor_poweroff_brake_eval(cfg, &g_motor_rt, &st);
+
+  // 7) COMMUTATION: PhaseState only
   motor_api::ActuationFrame frame{};
   motor_api::inf_esc_core_motor_scheme_step(&st.input, &st.sensors, &st.control, &frame);
 
-  // 7) MODULATION: mode + duty_q15 (Actuation v5)
+  // 8) MODULATION: mode + duty_q15 (Actuation v5)
   inf_esc_core_motor_modulation_step(cfg, &st, &frame);
 
-  // 8) APPLY ACTUATION
+  // 9) APPLY ACTUATION
   inner_api::inf_esc_core_hal_apply_actuation(&frame);
 
-  // 9) SAFETY COMMIT (handled by orchestrator)
+  // 10) SAFETY COMMIT (handled by orchestrator)
 }
 
 } // extern "C"
