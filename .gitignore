@@ -1,6 +1,6 @@
 # Build artefacts
 /build*/
-/out/
+/output/
 /dist/
 CMakeFiles/
 /legacy
