@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# [placeholder-version: entrypoint.sh v7]
+# [placeholder-version: entrypoint.sh v9]
 # All comments are in English.
 
 set -euo pipefail
@@ -16,6 +16,7 @@ trap 'on_error $LINENO' ERR
 : "${CMAKE_TOOLCHAIN_FILE:=/usr/local/share/cmake/toolchains/arm-none-eabi-gcc.cmake}"
 : "${EXTRA_CMAKE_ARGS:=}"
 : "${EXTRA_CMAKE_ARGS_FILE:=}"
+: "${INFINITY_BUILD_EXAMPLES:=ON}"
 : "${OUTPUT_TARGET:=local}"
 : "${OUTPUT_ARCHIVE_MODE:=auto}"
 : "${OUTPUT_ARCHIVE_FORMAT:=tgz}"
@@ -36,6 +37,8 @@ trap 'on_error $LINENO' ERR
 : "${GIT_REF:=latest}"
 : "${GIT_TAG_GLOB:=v*}"
 : "${GIT_DEPTH:=1}"
+: "${REPOS:=}"
+: "${REPO_SPEC_FILE:=}"
 
 : "${NICE_LEVEL:=0}"
 : "${IONICE_CLASS:=2}"
@@ -48,7 +51,7 @@ detect_jobs(){ nproc 2>/dev/null || echo 1; }
 copy_artifacts(){
   local from="$1" to="$2"
   mkdir -p "$to"
-  local src_dir="${from}/examples/stm32_firmware"
+  local src_dir="${from}/examples/firmware"
   local fw="${src_dir}/firmware.bin"
 
   if [[ -f "$fw" ]]; then
@@ -330,9 +333,115 @@ load_extra_args(){
   echo "${args[@]}"
 }
 
+load_repo_specs(){
+  local -a lines=()
+
+  if [[ -n "$REPO_SPEC_FILE" ]]; then
+    [[ -f "$REPO_SPEC_FILE" ]] || {
+      log "[entrypoint] REPO_SPEC_FILE not found: $REPO_SPEC_FILE"
+      exit 94
+    }
+    while IFS= read -r line || [[ -n "$line" ]]; do
+      line="${line%$'\r'}"
+      [[ -z "$line" ]] && continue
+      [[ "$line" =~ ^[[:space:]]*# ]] && continue
+      lines+=("$line")
+    done < "$REPO_SPEC_FILE"
+  fi
+
+  if [[ -n "$REPOS" ]]; then
+    while IFS= read -r line || [[ -n "$line" ]]; do
+      line="${line%$'\r'}"
+      [[ -z "$line" ]] && continue
+      [[ "$line" =~ ^[[:space:]]*# ]] && continue
+      lines+=("$line")
+    done <<< "$REPOS"
+  fi
+
+  echo "${lines[@]}"
+}
+
+resolve_ref(){
+  case "$GIT_REF_TYPE" in
+    branch) if [[ "$GIT_REF" == "latest" ]]; then ensure_git; git ls-remote --symref "$REPO_URL" HEAD 2>/dev/null | awk '/^ref:/ {print $2}' | awk -F/ '{print $NF}'; else echo "$GIT_REF"; fi;;
+    tag)    if [[ "$GIT_REF" == "latest" ]]; then ensure_git; git ls-remote --tags --refs "$REPO_URL" "$GIT_TAG_GLOB" 2>/dev/null | awk '{print $2}' | awk -F/ '{print $NF}' | sort -V | tail -n1; else echo "$GIT_REF"; fi;;
+    sha)    echo "$GIT_REF";;
+    *)      echo "main";;
+  esac
+}
+
+fetch_git_repo(){
+  local src="$1"
+  local dest="$2"
+  local tmp_dir
+  tmp_dir="$(mktemp -d)"
+  local ref
+  ref="$(resolve_ref)"
+
+  if [[ "$GIT_FETCH_MODE" == "archive" ]]; then
+    ensure_curl
+    local_base="${src%.git}"; repo_name="$(basename "$local_base")"
+    url="${local_base}/-/archive/${ref}/${repo_name}-${ref}.tar.gz"
+    log "[entrypoint] fetching archive: $url"
+    curl -fSL "$url" -o "${tmp_dir}/src.tgz"
+    tar -xzf "${tmp_dir}/src.tgz" -C "$tmp_dir" --strip-components=1
+  else
+    ensure_git
+    case "$GIT_REF_TYPE" in
+      branch|tag) git clone --depth "$GIT_DEPTH" --branch "$ref" "$src" "$tmp_dir" ;;
+      sha)        git clone --depth 1 "$src" "$tmp_dir" && git -C "$tmp_dir" fetch --depth 1 origin "$ref" && git -C "$tmp_dir" checkout -f "$ref" ;;
+    esac
+  fi
+
+  mkdir -p "$dest"
+  rsync -a "$tmp_dir"/ "$dest"/
+  rm -rf "$tmp_dir"
+}
+
+fetch_local_repo(){
+  local src="$1"
+  local dest="$2"
+
+  if [[ ! -d "$src" ]]; then
+    log "[entrypoint] local repo not found: $src"
+    exit 93
+  fi
+
+  mkdir -p "$dest"
+  rsync -a "$src"/ "$dest"/
+}
+
+fetch_multi_repos(){
+  local -a specs
+  IFS=' ' read -r -a specs <<< "$(load_repo_specs)"
+
+  if [[ "${#specs[@]}" -eq 0 ]]; then
+    return 1
+  fi
+
+  for spec in "${specs[@]}"; do
+    IFS='|' read -r src dest <<< "$spec"
+    if [[ -z "$src" || -z "$dest" ]]; then
+      log "[entrypoint] invalid repo spec: $spec"
+      exit 92
+    fi
+
+    if [[ "$src" =~ ^https?:// || "$src" =~ \.git$ || "$src" =~ ^git@ ]]; then
+      fetch_git_repo "$src" "$dest"
+    else
+      fetch_local_repo "$src" "$dest"
+    fi
+  done
+
+  return 0
+}
+
 rm -rf /work/src /work/build 2>/dev/null || true
 mkdir -p /work/src /work/build "$OUTPUT_DIR"
 
+if fetch_multi_repos; then
+  SOURCE_MODE="multi"
+else
 case "$SOURCE_MODE" in
   mount)
     [[ -d /work/src ]] || { log "[entrypoint] missing mounted /work/src"; exit 97; }
@@ -355,14 +464,6 @@ case "$SOURCE_MODE" in
     }
     ensure_git(){ ensure_pkg git git; }
     ensure_curl(){ ensure_pkg curl curl; }
-    resolve_ref(){
-      case "$GIT_REF_TYPE" in
-        branch) if [[ "$GIT_REF" == "latest" ]]; then ensure_git; git ls-remote --symref "$REPO_URL" HEAD 2>/dev/null | awk '/^ref:/ {print $2}' | awk -F/ '{print $NF}'; else echo "$GIT_REF"; fi;;
-        tag)    if [[ "$GIT_REF" == "latest" ]]; then ensure_git; git ls-remote --tags --refs "$REPO_URL" "$GIT_TAG_GLOB" 2>/dev/null | awk '{print $2}' | awk -F/ '{print $NF}' | sort -V | tail -n1; else echo "$GIT_REF"; fi;;
-        sha)    echo "$GIT_REF";;
-        *)      echo "main";;
-      esac
-    }
     REF="$(resolve_ref)"; [[ -n "$REF" ]] || { log "[entrypoint] failed to resolve ref"; exit 98; }
     if [[ "$GIT_FETCH_MODE" == "archive" ]]; then
       ensure_curl
@@ -381,6 +482,7 @@ case "$SOURCE_MODE" in
     fi
     ;;
 esac
+fi
 
 if command -v sed >/dev/null 2>&1; then
   find /work/src -type f \( -name "CMakeLists.txt" -o -name "*.cmake" -o -name "*.sh" \) -exec sed -i 's/\r$//' {} +
@@ -448,9 +550,9 @@ for BOARD in "${BOARDS_ARR[@]:-}"; do
     "-DESC_BOARD=${BOARD_LAST}" \
     -DINFINITY_BUILD_MCU=ON \
     -DINFINITY_ENABLE_TESTS=OFF \
-    -DINFINITY_BUILD_EXAMPLES=OFF \
     -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
     -DCMAKE_TOOLCHAIN_FILE="$CMAKE_TOOLCHAIN_FILE" \
+    -DINFINITY_BUILD_EXAMPLES="$INFINITY_BUILD_EXAMPLES" \
     "${EXTRA_ARGS_ARR[@]}"
 
   BUILD_STAGE="build"
