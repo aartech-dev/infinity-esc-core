@@ -4,7 +4,7 @@
  *
  * This TU collects common raw snapshots and calls selected pipelines.
  *
- * [placeholder-version: inner_orchestrator.cpp v2]
+ * [placeholder-version: inner_orchestrator.cpp v3]
  */
 
 #include <inf_esc_core/base/types.hpp>

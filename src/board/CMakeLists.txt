@@ -1,7 +1,7 @@
 # Board backend selection (OBJECT library).
 # All comments are in English (per project rules).
 #
-# [placeholder-version: src/board/CMakeLists.txt v2]
+# [placeholder-version: src/board/CMakeLists.txt v3]
 
 add_library(inf_esc_core_board_obj OBJECT)
 

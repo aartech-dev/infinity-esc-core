@@ -1,7 +1,7 @@
 # Motor pipeline sensors selection (OBJECT library).
 # All comments are in English (per project rules).
 #
-# [placeholder-version: src/loop/inner/pipeline/motor/sensors/CMakeLists.txt v3]
+# [placeholder-version: src/loop/inner/pipeline/motor/sensors/CMakeLists.txt v4]
 
 add_library(inf_esc_core_motor_sensors_obj OBJECT)
 

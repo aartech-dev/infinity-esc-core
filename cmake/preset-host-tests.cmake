@@ -1,7 +1,7 @@
 # Host-only initial cache preset for CLion/Windows runs.
 # Use with: -C cmake/preset-host-tests.cmake
 #
-# [placeholder-version: preset-host-tests.cmake v3]
+# [placeholder-version: preset-host-tests.cmake v4]
 
 # Do not build MCU/cross targets on host presets.
 set(INFINITY_BUILD_MCU OFF CACHE BOOL "Build embedded firmware for MCU targets" FORCE)

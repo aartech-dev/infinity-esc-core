@@ -1,7 +1,7 @@
 # Watchdog selection (OBJECT library).
 # All comments are in English (per project rules).
 #
-# [placeholder-version: src/loop/outer/watchdog/CMakeLists.txt v2]
+# [placeholder-version: src/loop/outer/watchdog/CMakeLists.txt v3]
 
 add_library(inf_esc_core_watchdog_obj OBJECT)
 

@@ -1,7 +1,7 @@
 # Top-level CMake for Infinity-ESC Core (modular board structure)
 # All comments are in English (per project rules).
 #
-# [placeholder-version: CMakeLists.txt v10]
+# [placeholder-version: CMakeLists.txt v15]
 
 cmake_minimum_required(VERSION 3.27)
 
@@ -38,7 +38,10 @@ add_compile_definitions(INF_ESC_PLATFORM_HAL=1)
 # -----------------------------
 # Core build-time selection (modular firmware composition)
 # -----------------------------
-set(INF_ESC_BOARD_ENTRY "" CACHE FILEPATH "Board repo CMake entrypoint (board.cmake)")
+set(INF_ESC_CORE_PIPELINE "motor" CACHE STRING "Core pipeline selection (motor)")
+set(INF_ESC_CORE_BOARD_ENTRY "" CACHE FILEPATH "Board repo CMake entrypoint (board.cmake)")
+option(INF_ESC_CORE_BOOTLOADER "Enable bootloader ABI module (Core)" OFF)
+set(INF_ESC_CORE_BOOTLOADER_BACKEND "stub" CACHE STRING "Bootloader backend (stub|board)")
 
 # Default backend depends on build mode:
 # - MCU build: prefer a real backend (default: dshot)
@@ -144,6 +147,7 @@ endif()
 # -----------------------------
 # Common infra selection
 # -----------------------------
+add_subdirectory(src/bootloader)
 add_subdirectory(src/board)
 add_subdirectory(src/loop/common/adc/input)
 add_subdirectory(src/loop/common/safety)
@@ -153,6 +157,14 @@ target_sources(inf_esc_core PRIVATE
         $<TARGET_OBJECTS:inf_esc_core_adc_input_obj>
         $<TARGET_OBJECTS:inf_esc_core_safety_obj>
 )
+
+if(INF_ESC_CORE_BOOTLOADER)
+    target_sources(inf_esc_core PRIVATE
+            $<TARGET_OBJECTS:inf_esc_core_bootloader_obj>
+    )
+endif()
+
+inf_esc_core_bootloader_validate()
 
 # -----------------------------
 # Inner loop composition
@@ -223,6 +235,11 @@ message(STATUS "INF_ESC_CORE_ADC_INPUT_BACKEND = ${INF_ESC_CORE_ADC_INPUT_BACKEN
 message(STATUS "INF_ESC_CORE_SAFETY_BACKEND    = ${INF_ESC_CORE_SAFETY_BACKEND}")
 message(STATUS "INF_ESC_CORE_SENSORS_BACKEND   = ${INF_ESC_CORE_SENSORS_BACKEND}")
 message(STATUS "INF_ESC_CORE_BOARD_BACKEND     = ${INF_ESC_CORE_BOARD_BACKEND}")
+message(STATUS "INF_ESC_CORE_STARTUP_SENSORLESS = ${INF_ESC_CORE_STARTUP_SENSORLESS}")
+message(STATUS "INF_ESC_CORE_BOARD_ENTRY       = ${INF_ESC_CORE_BOARD_ENTRY}")
+message(STATUS "INF_ESC_CORE_MOTOR_SCHEME  = ${INF_ESC_CORE_MOTOR_SCHEME}")
+message(STATUS "INF_ESC_CORE_BOOTLOADER    = ${INF_ESC_CORE_BOOTLOADER}")
+message(STATUS "INF_ESC_CORE_BOOTLOADER_BACKEND = ${INF_ESC_CORE_BOOTLOADER_BACKEND}")
 message(STATUS "INF_ESC_PLATFORM_HAL = ${INF_ESC_PLATFORM_HAL}")
 message(STATUS "INFINITY_BUILD_MCU    = ${INFINITY_BUILD_MCU}")
 message(STATUS "EMIT_DEBUG_ARTIFACTS  = ${EMIT_DEBUG_ARTIFACTS}")

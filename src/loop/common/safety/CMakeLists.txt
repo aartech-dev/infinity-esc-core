@@ -1,7 +1,7 @@
 # Safety selection (OBJECT library).
 # All comments are in English (per project rules).
 #
-# [placeholder-version: src/loop/common/safety/CMakeLists.txt v2]
+# [placeholder-version: src/loop/common/safety/CMakeLists.txt v3]
 
 add_library(inf_esc_core_safety_obj OBJECT)
 

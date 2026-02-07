@@ -1,7 +1,7 @@
 # ADC output pipeline selection (OBJECT library).
 # All comments are in English (per project rules).
 #
-# [placeholder-version: src/loop/inner/pipeline/adc/CMakeLists.txt v1]
+# [placeholder-version: src/loop/inner/pipeline/adc/CMakeLists.txt v2]
 
 add_library(inf_esc_core_adc_pipeline_obj OBJECT)
 
