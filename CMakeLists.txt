@@ -1,7 +1,7 @@
 # Top-level CMake for Infinity-ESC Core (modular board structure)
 # All comments are in English (per project rules).
 #
-# [placeholder-version: CMakeLists.txt v15]
+# [placeholder-version: CMakeLists.txt v17]
 
 cmake_minimum_required(VERSION 3.27)
 
@@ -28,6 +28,8 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 option(INFINITY_BUILD_MCU        "Build embedded firmware for MCU targets" ON)
 option(INFINITY_BUILD_HOST_TESTS "Force building host-side unit tests even when cross-compiling" OFF)
 option(EMIT_DEBUG_ARTIFACTS      "Keep ELF/MAP/LST next to firmware.bin" OFF)
+option(INFINITY_BUILD_EXAMPLES   "Build firmware examples" OFF)
+option(INFINITY_EXCLUDE_FIRMWARE "Exclude all MCU firmware targets" OFF)
 
 set(INF_ESC_PLATFORM_HAL ON CACHE BOOL "Enable Core HAL platform ABI")
 if (NOT INF_ESC_PLATFORM_HAL)
@@ -137,8 +139,13 @@ if(INF_ESC_CORE_PIPELINE STREQUAL "motor")
     # - inf_esc_core_motor_input_obj  (one TU selected)
     # - inf_esc_core_motor_scheme_obj (one TU selected)
     target_sources(inf_esc_core PRIVATE
+            $<TARGET_OBJECTS:inf_esc_core_motor_pipeline_obj>
             $<TARGET_OBJECTS:inf_esc_core_motor_input_obj>
+            $<TARGET_OBJECTS:inf_esc_core_motor_sensors_obj>
             $<TARGET_OBJECTS:inf_esc_core_motor_scheme_obj>
+            $<TARGET_OBJECTS:inf_esc_core_motor_control_obj>
+            $<TARGET_OBJECTS:inf_esc_core_motor_modulation_obj>
+            $<TARGET_OBJECTS:inf_esc_core_motor_startup_obj>
     )
 else()
     message(FATAL_ERROR "Unsupported INF_ESC_CORE_PIPELINE for Core: ${INF_ESC_CORE_PIPELINE}")
@@ -249,4 +256,13 @@ message(STATUS "EMIT_DEBUG_ARTIFACTS  = ${EMIT_DEBUG_ARTIFACTS}")
 # -----------------------------
 if(INFINITY_BUILD_HOST_TESTS)
     add_subdirectory(tests)
+endif()
+
+# -----------------------------
+# Firmware examples
+# -----------------------------
+if(INFINITY_BUILD_EXAMPLES AND INFINITY_BUILD_MCU AND NOT INFINITY_EXCLUDE_FIRMWARE)
+    add_subdirectory(examples/firmware)
+elseif(INFINITY_BUILD_EXAMPLES AND INFINITY_EXCLUDE_FIRMWARE)
+    message(STATUS "INFINITY_BUILD_EXAMPLES=ON but INFINITY_EXCLUDE_FIRMWARE=ON: firmware examples skipped.")
 endif()
