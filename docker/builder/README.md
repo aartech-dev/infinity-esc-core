@@ -1,4 +1,4 @@
-[placeholder-version: README.md v7]
+[placeholder-version: README.md v10]
 
 # Infinity ESC Core Builder (Docker)
 
@@ -7,6 +7,7 @@
 - [Purpose](#purpose)
 - [Quick Start](#quick-start)
 - [Inputs](#inputs)
+- [Multi-Repo Input](#multi-repo-input)
 - [Free-Form CMake Arguments](#free-form-cmake-arguments)
 - [Local Source Mode](#local-source-mode)
 - [Outputs](#outputs)
@@ -43,6 +44,7 @@ Core inputs:
 - SOURCE_MODE: clone | local | mount
 - BOARDS: auto or comma-separated list
 - BUILD_TYPE: Release by default
+- INFINITY_BUILD_EXAMPLES: ON or OFF (default ON)
 
 Repo selection inputs:
 - REPO_URL
@@ -50,6 +52,27 @@ Repo selection inputs:
 - GIT_REF
 - GIT_TAG_GLOB
 - GIT_DEPTH
+
+## Multi-Repo Input
+
+Use REPOS or REPO_SPEC_FILE to load multiple repos or local folders.
+Each line uses the format:
+
+```
+<source>|<dest>
+```
+
+Examples:
+
+```
+https://gitlab.com/slotracing/infinity-racing/infinity-esc/infinity-esc-core.git|/work/src
+/mnt/local/remora|/work/src/boards/public/remora
+```
+
+Notes:
+- When REPOS or REPO_SPEC_FILE is set, SOURCE_MODE is ignored.
+- Repos are merged in order. Later entries can override earlier files.
+- Example file: docker/builder/params/repos.txt
 
 ## Free-Form CMake Arguments
 
