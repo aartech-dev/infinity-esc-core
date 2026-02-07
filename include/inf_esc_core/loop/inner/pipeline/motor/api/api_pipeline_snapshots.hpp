@@ -10,7 +10,7 @@
  *
  * This header is POD-like and avoids the standard library.
  *
- * [placeholder-version: api_pipeline_snapshots.hpp v5]
+ * [placeholder-version: api_pipeline_snapshots.hpp v6]
  */
 
 #include <inf_esc_core/base/types.hpp>
@@ -50,6 +50,13 @@ namespace inf_esc_core::loop::inner::pipeline::motor::api {
         ControlSnapshot  control{};
         u16 torque_limit_q15   = 32767;
         u16 brake_strength_q15 = 0;
+
+        // Startup status (tick-local).
+        u8 startup_sensorless_state = 0;
+        u8 startup_sensorless_active = 0;
+        u8 startup_sensorless_handoff_ready = 0;
+        u8 _reserved1 = 0;
+        u32 startup_sensorless_flags = 0;
 
         u32 flags = 0;
     };
