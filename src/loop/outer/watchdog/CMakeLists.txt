@@ -19,30 +19,30 @@ target_sources(inf_esc_core_watchdog_obj PRIVATE
 # When ON, Core will not select any sink TU here.
 # An external repo (or higher-level build) must link exactly one sink TU that exports
 # the unified watchdog sink C symbols required by api_watchdog.hpp.
-option(INF_ESC_WATCHDOG_SINK_OVERRIDE "Override Core watchdog sink selection" OFF)
+option(INF_ESC_CORE_WATCHDOG_SINK_OVERRIDE "Override Core watchdog sink selection" OFF)
 
 # Optional extension hook for external repos.
 # If provided, it must select exactly one sink TU into inf_esc_core_watchdog_obj
-# and then set INF_ESC_WATCHDOG_SINK_SELECTED=ON (PARENT_SCOPE).
-set(INF_ESC_WATCHDOG_SINK_SELECTED OFF)
+# and then set INF_ESC_CORE_WATCHDOG_SINK_SELECTED=ON (PARENT_SCOPE).
+set(INF_ESC_CORE_WATCHDOG_SINK_SELECTED OFF)
 
 if (COMMAND inf_esc_extend_watchdog_sink_selection)
     inf_esc_extend_watchdog_sink_selection(inf_esc_core_watchdog_obj)
 endif ()
 
-if (NOT INF_ESC_WATCHDOG_SINK_OVERRIDE)
+if (NOT INF_ESC_CORE_WATCHDOG_SINK_OVERRIDE)
 
-    if (NOT INF_ESC_WATCHDOG_SINK_SELECTED)
-        if (INF_ESC_WATCHDOG_SINK STREQUAL "local")
+    if (NOT INF_ESC_CORE_WATCHDOG_SINK_SELECTED)
+        if (INF_ESC_CORE_WATCHDOG_SINK STREQUAL "local")
             target_sources(inf_esc_core_watchdog_obj PRIVATE
                     watchdog_sink_local.cpp
             )
-        elseif (INF_ESC_WATCHDOG_SINK STREQUAL "null")
+        elseif (INF_ESC_CORE_WATCHDOG_SINK STREQUAL "null")
             target_sources(inf_esc_core_watchdog_obj PRIVATE
                     watchdog_sink_null.cpp
             )
         else ()
-            message(FATAL_ERROR "Unsupported INF_ESC_WATCHDOG_SINK: ${INF_ESC_WATCHDOG_SINK} (allowed: local, null)")
+            message(FATAL_ERROR "Unsupported INF_ESC_CORE_WATCHDOG_SINK: ${INF_ESC_CORE_WATCHDOG_SINK} (allowed: local, null)")
         endif ()
     endif ()
 
@@ -50,7 +50,7 @@ endif ()
 
 # Safety check: if override is OFF, exactly one sink TU must be selected (plus watchdog_loop.cpp).
 # If override is ON, we allow only watchdog_loop.cpp here and expect sink symbols externally.
-if (NOT INF_ESC_WATCHDOG_SINK_OVERRIDE)
+if (NOT INF_ESC_CORE_WATCHDOG_SINK_OVERRIDE)
     get_target_property(_inf_esc_watchdog_sources inf_esc_core_watchdog_obj SOURCES)
     if (NOT _inf_esc_watchdog_sources)
         message(FATAL_ERROR "No watchdog sources found for inf_esc_core_watchdog_obj.")

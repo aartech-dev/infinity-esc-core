@@ -1,7 +1,7 @@
 # ADC raw input selection (OBJECT library).
 # All comments are in English (per project rules).
 #
-# [placeholder-version: src/loop/common/adc/input/CMakeLists.txt v1]
+# [placeholder-version: src/loop/common/adc/input/CMakeLists.txt v2]
 
 add_library(inf_esc_core_adc_input_obj OBJECT)
 
@@ -12,25 +12,25 @@ target_include_directories(inf_esc_core_adc_input_obj
 
 # Optional extension hook for external repos.
 # If provided, it must select exactly one TU into inf_esc_core_adc_input_obj
-# and then set INF_ESC_ADC_INPUT_SELECTED=ON (PARENT_SCOPE).
-set(INF_ESC_ADC_INPUT_SELECTED OFF)
+# and then set INF_ESC_CORE_ADC_INPUT_SELECTED=ON (PARENT_SCOPE).
+set(INF_ESC_CORE_ADC_INPUT_SELECTED OFF)
 
 if (COMMAND inf_esc_extend_adc_input_selection)
     inf_esc_extend_adc_input_selection(inf_esc_core_adc_input_obj)
 endif ()
 
-if (NOT INF_ESC_ADC_INPUT_SELECTED)
+if (NOT INF_ESC_CORE_ADC_INPUT_SELECTED)
 
-    if (INF_ESC_ADC_INPUT_BACKEND STREQUAL "platform")
+    if (INF_ESC_CORE_ADC_INPUT_BACKEND STREQUAL "platform")
         target_sources(inf_esc_core_adc_input_obj PRIVATE
                 adc_input_platform.cpp
         )
-    elseif (INF_ESC_ADC_INPUT_BACKEND STREQUAL "host_stub")
+    elseif (INF_ESC_CORE_ADC_INPUT_BACKEND STREQUAL "host_stub")
         target_sources(inf_esc_core_adc_input_obj PRIVATE
                 adc_input_host_stub.cpp
         )
     else ()
-        message(FATAL_ERROR "Unsupported INF_ESC_ADC_INPUT_BACKEND: ${INF_ESC_ADC_INPUT_BACKEND} (allowed: platform, host_stub)")
+        message(FATAL_ERROR "Unsupported INF_ESC_CORE_ADC_INPUT_BACKEND: ${INF_ESC_CORE_ADC_INPUT_BACKEND} (allowed: platform, host_stub)")
     endif ()
 
 endif ()

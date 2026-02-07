@@ -15,19 +15,19 @@
 namespace adc_in_api = inf_esc_core::loop::common::adc::input::api;
 namespace adc_out_api = inf_esc_core::loop::inner::pipeline::adc::api;
 
-#ifndef INF_ESC_ENABLE_SAFETY
-#define INF_ESC_ENABLE_SAFETY 1
+#ifndef INF_ESC_CORE_ENABLE_SAFETY
+#define INF_ESC_CORE_ENABLE_SAFETY 1
 #endif
 
-#ifndef INF_ESC_ENABLE_ADC_OUTPUT_PIPELINE
-#define INF_ESC_ENABLE_ADC_OUTPUT_PIPELINE 0
+#ifndef INF_ESC_CORE_ENABLE_ADC_OUTPUT_PIPELINE
+#define INF_ESC_CORE_ENABLE_ADC_OUTPUT_PIPELINE 0
 #endif
 
 namespace {
 
   using inf_esc_core::base::u8;
 
-#if INF_ESC_ENABLE_SAFETY
+#if INF_ESC_CORE_ENABLE_SAFETY
   extern "C" {
     // Minimal inner safety ABI (to be implemented by safety module).
     // action values are intentionally opaque here (0=ok, 1=derate, 2=cutoff suggested).
@@ -51,7 +51,7 @@ extern "C" {
 void inf_esc_core_inner_orchestrator_init() noexcept {
   adc_in_api::init();
 
-#if INF_ESC_ENABLE_ADC_OUTPUT_PIPELINE
+#if INF_ESC_CORE_ENABLE_ADC_OUTPUT_PIPELINE
   inf_esc_core_adc_pipeline_init();
 #endif
 }
@@ -63,14 +63,14 @@ void inf_esc_core_inner_orchestrator_tick() noexcept {
 
   // 2) SAFETY PRE-CHECK
   u8 action = 0;
-#if INF_ESC_ENABLE_SAFETY
+#if INF_ESC_CORE_ENABLE_SAFETY
   action = inf_esc_core_safety_inner_action();
 #endif
 
   // 3) MOTOR PIPELINE
   inf_esc_core_motor_pipeline_tick(&adc_sn, action);
 
-#if INF_ESC_ENABLE_ADC_OUTPUT_PIPELINE
+#if INF_ESC_CORE_ENABLE_ADC_OUTPUT_PIPELINE
   // 4) ADC OUTPUT PIPELINE (Core stub or Engine)
   // In Core, control is typically zero (disabled). Engine may provide real control.
   adc_out_api::AdcControlSnapshot ctrl{};
@@ -84,7 +84,7 @@ void inf_esc_core_inner_orchestrator_tick() noexcept {
 #endif
 
   // 6) SAFETY COMMIT
-#if INF_ESC_ENABLE_SAFETY
+#if INF_ESC_CORE_ENABLE_SAFETY
   inf_esc_core_safety_inner_commit(action);
 #endif
 }

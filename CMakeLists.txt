@@ -38,7 +38,6 @@ add_compile_definitions(INF_ESC_PLATFORM_HAL=1)
 # -----------------------------
 # Core build-time selection (modular firmware composition)
 # -----------------------------
-set(INF_ESC_PIPELINE "motor" CACHE STRING "Core pipeline selection (motor)")
 set(INF_ESC_BOARD_ENTRY "" CACHE FILEPATH "Board repo CMake entrypoint (board.cmake)")
 
 # Default backend depends on build mode:
@@ -56,36 +55,36 @@ else()
     set(_inf_esc_default_board_backend "host_stub")
 endif()
 
-set(INF_ESC_INPUT_BACKEND "${_inf_esc_default_input_backend}" CACHE STRING "Motor input backend (dshot|pwm|can|host_stub)")
-set(INF_ESC_DSHOT_RATE "600" CACHE STRING "DShot rate for dshot backend (150|300|600)")
-set(INF_ESC_ADC_INPUT_BACKEND "${_inf_esc_default_adc_input_backend}" CACHE STRING "ADC input backend (platform|host_stub)")
-set(INF_ESC_SENSORS_BACKEND "${_inf_esc_default_sensors_backend}" CACHE STRING "Motor sensors backend (hall|observer_fast|observer_libm|observer_stub)")
-set(INF_ESC_BOARD_BACKEND "${_inf_esc_default_board_backend}" CACHE STRING "Board backend (platform|host_stub)")
-set(INF_ESC_SAFETY_BACKEND "enabled" CACHE STRING "Safety backend (enabled|noop)")
+set(INF_ESC_CORE_INPUT_BACKEND "${_inf_esc_default_input_backend}" CACHE STRING "Motor input backend (dshot|pwm|can|host_stub)")
+set(INF_ESC_CORE_DSHOT_RATE "600" CACHE STRING "DShot rate for dshot backend (150|300|600)")
+set(INF_ESC_CORE_ADC_INPUT_BACKEND "${_inf_esc_default_adc_input_backend}" CACHE STRING "ADC input backend (platform|host_stub)")
+set(INF_ESC_CORE_SENSORS_BACKEND "${_inf_esc_default_sensors_backend}" CACHE STRING "Motor sensors backend (hall|observer_fast|observer_libm|observer_stub)")
+set(INF_ESC_CORE_BOARD_BACKEND "${_inf_esc_default_board_backend}" CACHE STRING "Board backend (platform|host_stub)")
+set(INF_ESC_CORE_SAFETY_BACKEND "enabled" CACHE STRING "Safety backend (enabled|noop)")
 
 # Motor commutation / scheme selection.
 # Core provides 6-step. Engine may extend via the extension hook.
-set(INF_ESC_MOTOR_SCHEME "6step" CACHE STRING "Motor scheme (6step)")
+set(INF_ESC_CORE_MOTOR_SCHEME "6step" CACHE STRING "Motor scheme (6step)")
 
 # Force host-safe backend when MCU build is disabled.
-if(NOT INFINITY_BUILD_MCU AND INF_ESC_INPUT_BACKEND STREQUAL "dshot")
-    message(STATUS "INFINITY_BUILD_MCU=OFF: forcing INF_ESC_INPUT_BACKEND=host_stub to avoid board/MCU ABI dependency.")
-    set(INF_ESC_INPUT_BACKEND "host_stub" CACHE STRING "Motor input backend (dshot|pwm|can|host_stub)" FORCE)
+if(NOT INFINITY_BUILD_MCU AND INF_ESC_CORE_INPUT_BACKEND STREQUAL "dshot")
+    message(STATUS "INFINITY_BUILD_MCU=OFF: forcing INF_ESC_CORE_INPUT_BACKEND=host_stub to avoid board/MCU ABI dependency.")
+    set(INF_ESC_CORE_INPUT_BACKEND "host_stub" CACHE STRING "Motor input backend (dshot|pwm|can|host_stub)" FORCE)
 endif()
 
-if(NOT INFINITY_BUILD_MCU AND INF_ESC_ADC_INPUT_BACKEND STREQUAL "platform")
-    message(STATUS "INFINITY_BUILD_MCU=OFF: forcing INF_ESC_ADC_INPUT_BACKEND=host_stub to avoid board/MCU ABI dependency.")
-    set(INF_ESC_ADC_INPUT_BACKEND "host_stub" CACHE STRING "ADC input backend (platform|host_stub)" FORCE)
+if(NOT INFINITY_BUILD_MCU AND INF_ESC_CORE_ADC_INPUT_BACKEND STREQUAL "platform")
+    message(STATUS "INFINITY_BUILD_MCU=OFF: forcing INF_ESC_CORE_ADC_INPUT_BACKEND=host_stub to avoid board/MCU ABI dependency.")
+    set(INF_ESC_CORE_ADC_INPUT_BACKEND "host_stub" CACHE STRING "ADC input backend (platform|host_stub)" FORCE)
 endif()
 
-if(NOT INFINITY_BUILD_MCU AND NOT INF_ESC_SENSORS_BACKEND STREQUAL "observer_stub")
-    message(STATUS "INFINITY_BUILD_MCU=OFF: forcing INF_ESC_SENSORS_BACKEND=observer_stub to avoid board/MCU ABI dependency.")
-    set(INF_ESC_SENSORS_BACKEND "observer_stub" CACHE STRING "Motor sensors backend (hall|observer_fast|observer_libm|observer_stub)" FORCE)
+if(NOT INFINITY_BUILD_MCU AND NOT INF_ESC_CORE_SENSORS_BACKEND STREQUAL "observer_stub")
+    message(STATUS "INFINITY_BUILD_MCU=OFF: forcing INF_ESC_CORE_SENSORS_BACKEND=observer_stub to avoid board/MCU ABI dependency.")
+    set(INF_ESC_CORE_SENSORS_BACKEND "observer_stub" CACHE STRING "Motor sensors backend (hall|observer_fast|observer_libm|observer_stub)" FORCE)
 endif()
 
-if(NOT INFINITY_BUILD_MCU AND INF_ESC_BOARD_BACKEND STREQUAL "platform")
-    message(STATUS "INFINITY_BUILD_MCU=OFF: forcing INF_ESC_BOARD_BACKEND=host_stub to avoid board/MCU ABI dependency.")
-    set(INF_ESC_BOARD_BACKEND "host_stub" CACHE STRING "Board backend (platform|host_stub)" FORCE)
+if(NOT INFINITY_BUILD_MCU AND INF_ESC_CORE_BOARD_BACKEND STREQUAL "platform")
+    message(STATUS "INFINITY_BUILD_MCU=OFF: forcing INF_ESC_CORE_BOARD_BACKEND=host_stub to avoid board/MCU ABI dependency.")
+    set(INF_ESC_CORE_BOARD_BACKEND "host_stub" CACHE STRING "Board backend (platform|host_stub)" FORCE)
 endif()
 
 unset(_inf_esc_default_input_backend)
@@ -126,7 +125,7 @@ set_target_properties(inf_esc_core PROPERTIES
 # -----------------------------
 # Pipeline selection
 # -----------------------------
-if(INF_ESC_PIPELINE STREQUAL "motor")
+if(INF_ESC_CORE_PIPELINE STREQUAL "motor")
     add_subdirectory(src/loop/inner/pipeline/motor)
 
     target_link_libraries(inf_esc_core PRIVATE inf_esc_core_motor_pipeline)
@@ -139,7 +138,7 @@ if(INF_ESC_PIPELINE STREQUAL "motor")
             $<TARGET_OBJECTS:inf_esc_core_motor_scheme_obj>
     )
 else()
-    message(FATAL_ERROR "Unsupported INF_ESC_PIPELINE for Core: ${INF_ESC_PIPELINE}")
+    message(FATAL_ERROR "Unsupported INF_ESC_CORE_PIPELINE for Core: ${INF_ESC_CORE_PIPELINE}")
 endif()
 
 # -----------------------------
@@ -169,15 +168,13 @@ target_sources(inf_esc_core PRIVATE
 # -----------------------------
 # Diagnostics
 # -----------------------------
-message(STATUS "INF_ESC_PIPELINE      = ${INF_ESC_PIPELINE}")
-message(STATUS "INF_ESC_INPUT_BACKEND = ${INF_ESC_INPUT_BACKEND}")
-message(STATUS "INF_ESC_DSHOT_RATE    = ${INF_ESC_DSHOT_RATE}")
-message(STATUS "INF_ESC_ADC_INPUT_BACKEND = ${INF_ESC_ADC_INPUT_BACKEND}")
-message(STATUS "INF_ESC_SAFETY_BACKEND    = ${INF_ESC_SAFETY_BACKEND}")
-message(STATUS "INF_ESC_SENSORS_BACKEND   = ${INF_ESC_SENSORS_BACKEND}")
-message(STATUS "INF_ESC_BOARD_BACKEND     = ${INF_ESC_BOARD_BACKEND}")
-message(STATUS "INF_ESC_BOARD_ENTRY       = ${INF_ESC_BOARD_ENTRY}")
-message(STATUS "INF_ESC_MOTOR_SCHEME  = ${INF_ESC_MOTOR_SCHEME}")
+message(STATUS "INF_ESC_CORE_PIPELINE      = ${INF_ESC_CORE_PIPELINE}")
+message(STATUS "INF_ESC_CORE_INPUT_BACKEND = ${INF_ESC_CORE_INPUT_BACKEND}")
+message(STATUS "INF_ESC_CORE_DSHOT_RATE    = ${INF_ESC_CORE_DSHOT_RATE}")
+message(STATUS "INF_ESC_CORE_ADC_INPUT_BACKEND = ${INF_ESC_CORE_ADC_INPUT_BACKEND}")
+message(STATUS "INF_ESC_CORE_SAFETY_BACKEND    = ${INF_ESC_CORE_SAFETY_BACKEND}")
+message(STATUS "INF_ESC_CORE_SENSORS_BACKEND   = ${INF_ESC_CORE_SENSORS_BACKEND}")
+message(STATUS "INF_ESC_CORE_BOARD_BACKEND     = ${INF_ESC_CORE_BOARD_BACKEND}")
 message(STATUS "INF_ESC_PLATFORM_HAL = ${INF_ESC_PLATFORM_HAL}")
 message(STATUS "INFINITY_BUILD_MCU    = ${INFINITY_BUILD_MCU}")
 message(STATUS "EMIT_DEBUG_ARTIFACTS  = ${EMIT_DEBUG_ARTIFACTS}")

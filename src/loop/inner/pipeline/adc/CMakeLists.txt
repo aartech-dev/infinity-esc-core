@@ -12,14 +12,14 @@ target_include_directories(inf_esc_core_adc_pipeline_obj
 
 # Optional extension hook for external repos.
 # If provided, it must select exactly one TU into inf_esc_core_adc_pipeline_obj
-# and then set INF_ESC_ADC_PIPELINE_SELECTED=ON (PARENT_SCOPE).
-set(INF_ESC_ADC_PIPELINE_SELECTED OFF)
+# and then set INF_ESC_CORE_ADC_PIPELINE_SELECTED=ON (PARENT_SCOPE).
+set(INF_ESC_CORE_ADC_PIPELINE_SELECTED OFF)
 
 if (COMMAND inf_esc_extend_adc_pipeline_selection)
     inf_esc_extend_adc_pipeline_selection(inf_esc_core_adc_pipeline_obj)
 endif ()
 
-if (NOT INF_ESC_ADC_PIPELINE_SELECTED)
+if (NOT INF_ESC_CORE_ADC_PIPELINE_SELECTED)
     target_sources(inf_esc_core_adc_pipeline_obj PRIVATE
             core_stub.cpp
     )
