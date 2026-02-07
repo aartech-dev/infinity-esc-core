@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-# [placeholder-version: Dockerfile v4]
+# [placeholder-version: Dockerfile v6]
 
 FROM debian:trixie-slim
 
@@ -79,6 +79,8 @@ ENV REPO_URL="https://gitlab.com/slotracing/infinity-racing/infinity-esc/infinit
     GIT_REF="latest" \
     GIT_TAG_GLOB="v*" \
     GIT_DEPTH="1" \
+    REPOS="" \
+    REPO_SPEC_FILE="" \
     BOARDS="auto" \
     BUILD_TYPE="Release" \
     CMAKE_GENERATOR="Ninja" \
@@ -96,6 +98,7 @@ ENV REPO_URL="https://gitlab.com/slotracing/infinity-racing/infinity-esc/infinit
     OUTPUT_FILES_MODE="firmware_only" \
     FW_OUTPUT_NAME="firmware.bin" \
     EMIT_BUILD_INFO="auto" \
+    INFINITY_BUILD_EXAMPLES="ON" \
     MANIFEST_PROJECT="inf_esc_core" \
     MANIFEST_VERSION="" \
     MANIFEST_COMPILER="" \
