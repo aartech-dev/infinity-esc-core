@@ -93,6 +93,9 @@ unset(_inf_esc_default_adc_input_backend)
 unset(_inf_esc_default_sensors_backend)
 unset(_inf_esc_default_board_backend)
 
+# Sensorless startup module selection (compile-time, optional).
+option(INF_ESC_CORE_STARTUP_SENSORLESS "Enable sensorless startup module (Core)" OFF)
+
 # -----------------------------
 # Core library target
 # -----------------------------
