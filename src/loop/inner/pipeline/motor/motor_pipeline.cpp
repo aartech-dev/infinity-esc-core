@@ -10,17 +10,19 @@
  * - Modulation writes ActuationMode + duty_q15 based on state.
  * - Apply actuation (safety commit is handled by orchestrator).
  *
- * [placeholder-version: motor_pipeline.cpp v9]
+ * [placeholder-version: motor_pipeline.cpp v11]
  */
 
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_pipeline_snapshots.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_input.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_sensors.hpp>
+#include <inf_esc_core/loop/inner/pipeline/motor/startup/sensorless/api/api_startup_sensorless.hpp>
 #include <inf_esc_core/loop/common/adc/input/api_adc_input.hpp>
 #include <inf_esc_core/loop/common/safety/api_safety.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_apply_actuation.hpp>
 
 namespace motor_api = inf_esc_core::loop::inner::pipeline::motor::api;
+namespace startup_api = inf_esc_core::loop::inner::pipeline::motor::startup::sensorless::api;
 namespace adc_api = inf_esc_core::loop::common::adc::input::api;
 namespace safety_api = inf_esc_core::loop::common::safety::api;
 namespace inner_api = inf_esc_core::loop::inner::api;
@@ -55,6 +57,7 @@ namespace {
 static motor_api::PipelinePersistentState g_motor_rt{};
 static const motor_api::PipelineConfigSnapshot g_default_cfg{};
 static const motor_api::PipelineConfigSnapshot* g_last_cfg = nullptr;
+static bool g_startup_init = false;
 
 static inline motor_api::u16 derate_half(motor_api::u16 v) noexcept {
   return static_cast<motor_api::u16>(v >> 1);
@@ -113,6 +116,13 @@ void inf_esc_core_motor_pipeline_tick(
     g_last_cfg = cfg;
   }
 
+  if (!g_startup_init) {
+    void (*volatile rev)() noexcept = &startup_api::inf_esc_core_motor_startup_sensorless_api_rev_1;
+    (void)rev;
+    startup_api::inf_esc_core_motor_startup_sensorless_init();
+    g_startup_init = true;
+  }
+
   // 3) POPULATE PER-TICK STATE SNAPSHOT (stack allocated)
   motor_api::PipelineStateSnapshot st{};
   st.torque_limit_q15 = kMaxQ15;
@@ -142,17 +152,41 @@ void inf_esc_core_motor_pipeline_tick(
   // 6) CONTROL: POWER-OFF BRAKE (vbus-based override)
   inf_esc_core_motor_poweroff_brake_eval(cfg, &g_motor_rt, &st);
 
-  // 7) COMMUTATION: PhaseState only
+  // 7) STARTUP: sensorless startup module (compile-time selected TU)
+  startup_api::StartupSensorlessStatus startup_status{};
+  motor_api::ActuationFrame startup_frame{};
+
+  const startup_api::MotorStartupSensorlessConfig* startup_cfg = &cfg->motor.startup_sensorless;
+  startup_api::inf_esc_core_motor_startup_sensorless_tick(
+      startup_cfg,
+      &st.input,
+      &st.sensors,
+      &st.control,
+      &st.adc,
+      &startup_frame,
+      &startup_status);
+
+  st.startup_sensorless_state = static_cast<motor_api::u8>(startup_status.state);
+  st.startup_sensorless_active = startup_status.startup_sensorless_active;
+  st.startup_sensorless_handoff_ready = startup_status.startup_sensorless_handoff_ready;
+  st.startup_sensorless_flags = startup_status.startup_sensorless_flags;
+
+  if (startup_status.startup_sensorless_active != 0u) {
+    inner_api::inf_esc_core_hal_apply_actuation(&startup_frame);
+    return;
+  }
+
+  // 8) COMMUTATION: PhaseState only
   motor_api::ActuationFrame frame{};
   motor_api::inf_esc_core_motor_scheme_step(&st.input, &st.sensors, &st.control, &frame);
 
-  // 8) MODULATION: mode + duty_q15 (Actuation v5)
+  // 9) MODULATION: mode + duty_q15 (Actuation v5)
   inf_esc_core_motor_modulation_step(cfg, &st, &frame);
 
-  // 9) APPLY ACTUATION
+  // 10) APPLY ACTUATION
   inner_api::inf_esc_core_hal_apply_actuation(&frame);
 
-  // 10) SAFETY COMMIT (handled by orchestrator)
+  // 11) SAFETY COMMIT (handled by orchestrator)
 }
 
 } // extern "C"
