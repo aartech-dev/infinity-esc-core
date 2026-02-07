@@ -166,6 +166,54 @@ target_sources(inf_esc_core PRIVATE
 )
 
 # -----------------------------
+# libatomic guard (size and speed)
+# -----------------------------
+function(inf_esc_core_fail_on_libatomic)
+    set(_vars
+            CMAKE_C_IMPLICIT_LINK_LIBRARIES
+            CMAKE_CXX_IMPLICIT_LINK_LIBRARIES
+            CMAKE_C_STANDARD_LIBRARIES
+            CMAKE_CXX_STANDARD_LIBRARIES
+    )
+
+    foreach(_var IN LISTS _vars)
+        if(DEFINED ${_var})
+            foreach(_item IN LISTS ${_var})
+                if(_item STREQUAL "-latomic"
+                        OR _item STREQUAL "atomic"
+                        OR _item STREQUAL "libatomic"
+                        OR _item MATCHES "libatomic\\.a$"
+                        OR _item MATCHES "libatomic\\.so$")
+                    message(FATAL_ERROR "libatomic is not allowed in Core. ${_var} includes '${_item}'.")
+                endif()
+            endforeach()
+        endif()
+    endforeach()
+
+    get_target_property(_link_libs inf_esc_core LINK_LIBRARIES)
+    if(_link_libs AND NOT _link_libs STREQUAL "LINK_LIBRARIES-NOTFOUND")
+        foreach(_item IN LISTS _link_libs)
+            if(_item STREQUAL "atomic" OR _item STREQUAL "libatomic")
+                message(FATAL_ERROR "libatomic is not allowed in Core. inf_esc_core links '${_item}'.")
+            endif()
+        endforeach()
+    endif()
+
+    get_target_property(_link_opts inf_esc_core LINK_OPTIONS)
+    if(_link_opts AND NOT _link_opts STREQUAL "LINK_OPTIONS-NOTFOUND")
+        foreach(_item IN LISTS _link_opts)
+            if(_item STREQUAL "-latomic"
+                    OR _item MATCHES "libatomic\\.a$"
+                    OR _item MATCHES "libatomic\\.so$")
+                message(FATAL_ERROR "libatomic is not allowed in Core. inf_esc_core link option '${_item}'.")
+            endif()
+        endforeach()
+    endif()
+endfunction()
+
+inf_esc_core_fail_on_libatomic()
+
+# -----------------------------
 # Diagnostics
 # -----------------------------
 message(STATUS "INF_ESC_CORE_PIPELINE      = ${INF_ESC_CORE_PIPELINE}")
