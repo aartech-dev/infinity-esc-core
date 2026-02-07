@@ -11,10 +11,14 @@
  * - Expensive derivations are precomputed on the publisher side (Outer).
  * - Inner consumes precomputed values with constant-time math (mul + clamp).
  *
- * [placeholder-version: api_pipeline_config.hpp v3]
+ * [placeholder-version: api_pipeline_config.hpp v4]
  */
 
 #include <inf_esc_core/base/types.hpp>
+
+#ifndef INF_ESC_STARTUP_VOLT_V
+#define INF_ESC_STARTUP_VOLT_V 1.8f
+#endif
 
 namespace inf_esc_core::loop::inner::pipeline::api {
 
@@ -48,6 +52,34 @@ namespace inf_esc_core::loop::inner::pipeline::api {
         u32 _reserved0 = 0;
     };
 
+    static constexpr u32 kStartupSensorlessFlagEnable = (1u << 0);
+
+    struct MotorStartupSensorlessConfig {
+        u32 startup_sensorless_flags = 0;
+
+        u16 startup_sensorless_align_ticks = 0;
+        u16 startup_sensorless_align_duty_q15 = 0;
+        u16 startup_sensorless_ramp_steps = 0;
+        u16 startup_sensorless_duty_start_q15 = 0;
+        u16 startup_sensorless_duty_end_q15 = 0;
+        u16 startup_sensorless_duty_step_q15 = 0;
+        u16 _reserved0 = 0;
+
+        u32 startup_sensorless_comm_period_start_ticks = 0;
+        u32 startup_sensorless_comm_period_end_ticks = 0;
+        u32 startup_sensorless_comm_period_step_ticks = 0;
+
+        u32 startup_sensorless_bemf_min_period_ticks = 0;
+        u16 startup_sensorless_bemf_lock_count = 0;
+        u16 _reserved1 = 0;
+        u32 startup_sensorless_bemf_timeout_ticks = 0;
+
+        float startup_sensorless_target_volt_v = 0.0f;
+        float startup_sensorless_vbus_max_volt_v = 0.0f;
+
+        u32 _reserved2 = 0;
+    };
+
     struct MotorConfig {
         // Defaults enable both shaping and brake intent.
         u32 flags = (kMotorCfgFlagEnableTorqueShape | kMotorCfgFlagEnableBrakeIntent);
@@ -75,6 +107,7 @@ namespace inf_esc_core::loop::inner::pipeline::api {
         u16 poweroff_brake_itotal_min_raw   = 0;
 
         MotorObserverConfig observer{};
+        MotorStartupSensorlessConfig startup_sensorless{};
 
         u32 _reserved0 = 0;
     };
@@ -135,6 +168,40 @@ namespace inf_esc_core::loop::inner::pipeline::api {
         return (s == 0) ? 1 : s;
     }
 
+    static inline u16 compute_ratio_q15(float num, float den) noexcept {
+        if (den <= 0.0f) {
+            return 0;
+        }
+        const float r = num / den;
+        if (r <= 0.0f) {
+            return 0;
+        }
+        const float q = r * static_cast<float>(kMaxQ15);
+        if (q >= static_cast<float>(kMaxQ15)) {
+            return kMaxQ15;
+        }
+        const u16 v = static_cast<u16>(q);
+        return (v == 0) ? 1 : v;
+    }
+
+    static inline u16 compute_step_q15_from_range(u16 start_q15, u16 end_q15, u16 steps) noexcept {
+        if (steps == 0) {
+            return 0;
+        }
+        const u16 s = (end_q15 >= start_q15) ? static_cast<u16>(end_q15 - start_q15)
+                                             : static_cast<u16>(start_q15 - end_q15);
+        const u16 step = static_cast<u16>(s / steps);
+        return (step == 0) ? 1 : step;
+    }
+
+    static inline u32 compute_step_u32_from_range(u32 start, u32 end, u16 steps) noexcept {
+        if (steps == 0) {
+            return 0;
+        }
+        const u32 s = (end >= start) ? (end - start) : (start - end);
+        return (s / steps);
+    }
+
     inline void pipeline_config_publish(const PipelineConfigSnapshot& in_cfg) noexcept {
         PipelineConfigSnapshot cfg = in_cfg;
 
@@ -146,6 +213,44 @@ namespace inf_esc_core::loop::inner::pipeline::api {
         // Precompute brake ramp step if not set.
         if (cfg.motor.brake_ramp_step_q15 == 0) {
             cfg.motor.brake_ramp_step_q15 = compute_step_q15_from_ticks(cfg.motor.brake_ramp_ticks);
+        }
+
+        MotorStartupSensorlessConfig& ss = cfg.motor.startup_sensorless;
+
+        if (ss.startup_sensorless_target_volt_v <= 0.0f) {
+            ss.startup_sensorless_target_volt_v = INF_ESC_STARTUP_VOLT_V;
+        }
+
+        if (ss.startup_sensorless_align_duty_q15 == 0 &&
+            ss.startup_sensorless_vbus_max_volt_v > 0.0f) {
+            ss.startup_sensorless_align_duty_q15 =
+                compute_ratio_q15(ss.startup_sensorless_target_volt_v, ss.startup_sensorless_vbus_max_volt_v);
+        }
+
+        if (ss.startup_sensorless_duty_start_q15 == 0 &&
+            ss.startup_sensorless_vbus_max_volt_v > 0.0f) {
+            ss.startup_sensorless_duty_start_q15 =
+                compute_ratio_q15(ss.startup_sensorless_target_volt_v, ss.startup_sensorless_vbus_max_volt_v);
+        }
+
+        if (ss.startup_sensorless_duty_end_q15 == 0 &&
+            ss.startup_sensorless_vbus_max_volt_v > 0.0f) {
+            ss.startup_sensorless_duty_end_q15 =
+                compute_ratio_q15(ss.startup_sensorless_target_volt_v, ss.startup_sensorless_vbus_max_volt_v);
+        }
+
+        if (ss.startup_sensorless_duty_step_q15 == 0 && ss.startup_sensorless_ramp_steps > 0) {
+            ss.startup_sensorless_duty_step_q15 = compute_step_q15_from_range(
+                ss.startup_sensorless_duty_start_q15,
+                ss.startup_sensorless_duty_end_q15,
+                ss.startup_sensorless_ramp_steps);
+        }
+
+        if (ss.startup_sensorless_comm_period_step_ticks == 0 && ss.startup_sensorless_ramp_steps > 0) {
+            ss.startup_sensorless_comm_period_step_ticks = compute_step_u32_from_range(
+                ss.startup_sensorless_comm_period_start_ticks,
+                ss.startup_sensorless_comm_period_end_ticks,
+                ss.startup_sensorless_ramp_steps);
         }
 
         detail::inf_esc_core_motor_pipeline_config_publish(&cfg);
