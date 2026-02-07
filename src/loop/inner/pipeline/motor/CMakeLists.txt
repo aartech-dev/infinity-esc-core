@@ -20,6 +20,7 @@ add_subdirectory(sensors)
 add_subdirectory(commutation)
 add_subdirectory(control)
 add_subdirectory(modulation)
+add_subdirectory(startup)
 
 # Composition target: consumers link to this to pull in the full motor pipeline set.
 add_library(inf_esc_core_motor_pipeline INTERFACE)
@@ -37,4 +38,5 @@ target_link_libraries(inf_esc_core_motor_pipeline
         inf_esc_core_motor_scheme_obj
         inf_esc_core_motor_control_obj
         inf_esc_core_motor_modulation_obj
+        inf_esc_core_motor_startup_obj
 )
