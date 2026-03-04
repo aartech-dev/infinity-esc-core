@@ -5,12 +5,13 @@
  * Flow:
  * - Acquire a shared config view at tick start (RCU/double-buffer pointer).
  * - Populate per-tick state snapshot (Input, Sensors, ADC).
- * - Run control modules writing into state (TorqueShape, BrakeIntent).
+ * - Run control extension ABI (torque shape, brake intent, poweroff brake).
+ * - Compute base drive from input and torque limit.
  * - Commutation writes PhaseState into ActuationFrame (no duty, no brake).
  * - Modulation writes ActuationMode + duty_q15 based on state.
  * - Apply actuation (safety commit is handled by orchestrator).
  *
- * [placeholder-version: motor_pipeline.cpp v11]
+ * [placeholder-version: motor_pipeline.cpp v14]
  */
 
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_pipeline_snapshots.hpp>
@@ -29,7 +30,7 @@ namespace inner_api = inf_esc_core::loop::inner::api;
 
 extern "C" {
 
-// control (snapshot-based, contract v2+)
+// Engine-owned control extensions (resolved via Core control selection hook).
 void inf_esc_core_motor_torque_shape_eval(
     const motor_api::PipelineConfigSnapshot* cfg,
     motor_api::PipelineStateSnapshot* state) noexcept;
@@ -54,9 +55,9 @@ void inf_esc_core_motor_modulation_step(
 
 namespace {
 
-static motor_api::PipelinePersistentState g_motor_rt{};
 static const motor_api::PipelineConfigSnapshot g_default_cfg{};
 static const motor_api::PipelineConfigSnapshot* g_last_cfg = nullptr;
+static motor_api::PipelinePersistentState g_motor_rt{};
 static bool g_startup_init = false;
 
 static inline motor_api::u16 derate_half(motor_api::u16 v) noexcept {
@@ -136,7 +137,7 @@ void inf_esc_core_motor_pipeline_tick(
     adc_api::make_snapshot(st.adc);
   }
 
-  // 4) CONTROL: TORQUE SHAPING
+  // 4) CONTROL: extension ABI (Engine hook may provide implementation)
   inf_esc_core_motor_torque_shape_eval(cfg, &st);
 
   st.control.drive_q15 = q15_mul(st.input.command_q15, st.torque_limit_q15);
@@ -146,13 +147,10 @@ void inf_esc_core_motor_pipeline_tick(
     st.control.drive_q15 = derate_half(st.control.drive_q15);
   }
 
-  // 5) CONTROL: BRAKE INTENT (drop-trigger + ramp)
   inf_esc_core_motor_brake_intent_update(cfg, &g_motor_rt, &st);
-
-  // 6) CONTROL: POWER-OFF BRAKE (vbus-based override)
   inf_esc_core_motor_poweroff_brake_eval(cfg, &g_motor_rt, &st);
 
-  // 7) STARTUP: sensorless startup module (compile-time selected TU)
+  // 5) STARTUP: sensorless startup module (compile-time selected TU)
   startup_api::StartupSensorlessStatus startup_status{};
   motor_api::ActuationFrame startup_frame{};
 
@@ -176,17 +174,17 @@ void inf_esc_core_motor_pipeline_tick(
     return;
   }
 
-  // 8) COMMUTATION: PhaseState only
+  // 6) COMMUTATION: PhaseState only
   motor_api::ActuationFrame frame{};
   motor_api::inf_esc_core_motor_scheme_step(&st.input, &st.sensors, &st.control, &frame);
 
-  // 9) MODULATION: mode + duty_q15 (Actuation v5)
+  // 7) MODULATION: mode + duty_q15 (+ optional blend extension, Actuation v6)
   inf_esc_core_motor_modulation_step(cfg, &st, &frame);
 
-  // 10) APPLY ACTUATION
+  // 8) APPLY ACTUATION
   inner_api::inf_esc_core_hal_apply_actuation(&frame);
 
-  // 11) SAFETY COMMIT (handled by orchestrator)
+  // 9) SAFETY COMMIT (handled by orchestrator)
 }
 
 } // extern "C"

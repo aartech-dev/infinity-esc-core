@@ -1,7 +1,7 @@
 # Top-level CMake for Infinity-ESC Core (modular board structure)
 # All comments are in English (per project rules).
 #
-# [placeholder-version: CMakeLists.txt v17]
+# [placeholder-version: CMakeLists.txt v19]
 
 cmake_minimum_required(VERSION 3.27)
 
@@ -66,6 +66,27 @@ set(INF_ESC_CORE_ADC_INPUT_BACKEND "${_inf_esc_default_adc_input_backend}" CACHE
 set(INF_ESC_CORE_SENSORS_BACKEND "${_inf_esc_default_sensors_backend}" CACHE STRING "Motor sensors backend (hall|observer_fast|observer_libm|observer_stub)")
 set(INF_ESC_CORE_BOARD_BACKEND "${_inf_esc_default_board_backend}" CACHE STRING "Board backend (platform|host_stub)")
 set(INF_ESC_CORE_SAFETY_BACKEND "enabled" CACHE STRING "Safety backend (enabled|noop)")
+option(INF_ESC_CORE_MOTOR_SENSORS_OVERRIDE "Override Core motor sensors selection" OFF)
+
+# Motor sensors unified API revision gate.
+# rev1: sector_0_5 + flags only (legacy override compatibility)
+# rev2: adds angle_q16 + angle_valid
+if (NOT DEFINED INF_ESC_CORE_MOTOR_SENSORS_API_REV)
+    if (DEFINED INF_ESC_CORE_MOTOR_SENSORS_OVERRIDE AND INF_ESC_CORE_MOTOR_SENSORS_OVERRIDE)
+        set(_inf_esc_default_motor_sensors_api_rev "1")
+    else ()
+        set(_inf_esc_default_motor_sensors_api_rev "2")
+    endif ()
+    set(INF_ESC_CORE_MOTOR_SENSORS_API_REV "${_inf_esc_default_motor_sensors_api_rev}" CACHE STRING
+            "Motor sensors unified API revision (1|2)")
+    unset(_inf_esc_default_motor_sensors_api_rev)
+endif ()
+set_property(CACHE INF_ESC_CORE_MOTOR_SENSORS_API_REV PROPERTY STRINGS 1 2)
+if (NOT INF_ESC_CORE_MOTOR_SENSORS_API_REV STREQUAL "1"
+        AND NOT INF_ESC_CORE_MOTOR_SENSORS_API_REV STREQUAL "2")
+    message(FATAL_ERROR "Unsupported INF_ESC_CORE_MOTOR_SENSORS_API_REV: ${INF_ESC_CORE_MOTOR_SENSORS_API_REV} (allowed: 1, 2)")
+endif ()
+add_compile_definitions(INF_ESC_CORE_MOTOR_SENSORS_API_REV=${INF_ESC_CORE_MOTOR_SENSORS_API_REV})
 
 # Motor commutation / scheme selection.
 # Core provides 6-step. Engine may extend via the extension hook.
@@ -128,6 +149,13 @@ set_target_properties(inf_esc_core PROPERTIES
 )
 
 # -----------------------------
+# Board selection (early hook registration)
+# -----------------------------
+# Board entrypoints may include Engine motor hook files that define
+# inf_esc_extend_motor_* CMake functions used by motor sub-modules.
+add_subdirectory(src/board)
+
+# -----------------------------
 # Pipeline selection
 # -----------------------------
 if(INF_ESC_CORE_PIPELINE STREQUAL "motor")
@@ -155,7 +183,6 @@ endif()
 # Common infra selection
 # -----------------------------
 add_subdirectory(src/bootloader)
-add_subdirectory(src/board)
 add_subdirectory(src/loop/common/adc/input)
 add_subdirectory(src/loop/common/safety)
 
@@ -241,6 +268,7 @@ message(STATUS "INF_ESC_CORE_DSHOT_RATE    = ${INF_ESC_CORE_DSHOT_RATE}")
 message(STATUS "INF_ESC_CORE_ADC_INPUT_BACKEND = ${INF_ESC_CORE_ADC_INPUT_BACKEND}")
 message(STATUS "INF_ESC_CORE_SAFETY_BACKEND    = ${INF_ESC_CORE_SAFETY_BACKEND}")
 message(STATUS "INF_ESC_CORE_SENSORS_BACKEND   = ${INF_ESC_CORE_SENSORS_BACKEND}")
+message(STATUS "INF_ESC_CORE_MOTOR_SENSORS_API_REV = ${INF_ESC_CORE_MOTOR_SENSORS_API_REV}")
 message(STATUS "INF_ESC_CORE_BOARD_BACKEND     = ${INF_ESC_CORE_BOARD_BACKEND}")
 message(STATUS "INF_ESC_CORE_STARTUP_SENSORLESS = ${INF_ESC_CORE_STARTUP_SENSORLESS}")
 message(STATUS "INF_ESC_CORE_BOARD_ENTRY       = ${INF_ESC_CORE_BOARD_ENTRY}")

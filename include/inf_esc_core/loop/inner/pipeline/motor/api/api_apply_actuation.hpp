@@ -5,7 +5,7 @@
  *
  * Implemented by board/MCU repos. Core does not include HAL or registers.
  *
- * [placeholder-version: api_apply_actuation.hpp v5]
+ * [placeholder-version: api_apply_actuation.hpp v6]
  */
 
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_actuation.hpp>
@@ -25,6 +25,10 @@ namespace inf_esc_core::loop::inner::api {
      *
      * Board/MCU repo must implement this for firmware builds.
      * Host builds will use a Core-provided stub TU.
+     *
+     * ActuationFrame v6 may carry optional blend payload in addition to
+     * mode/phase/duty_q15. Board backends that do not support blend may ignore
+     * blend extension fields when corresponding flags are not used.
      */
     void inf_esc_core_hal_apply_actuation(const motor_api::ActuationFrame* frame) noexcept;
 

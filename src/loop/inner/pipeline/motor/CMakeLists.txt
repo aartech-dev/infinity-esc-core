@@ -1,7 +1,7 @@
 # Motor pipeline composition.
 # All comments are in English (per project rules).
 #
-# [placeholder-version: src/loop/inner/pipeline/motor/CMakeLists.txt v7]
+# [placeholder-version: src/loop/inner/pipeline/motor/CMakeLists.txt v9]
 
 # Orchestrator TU (OBJECT library).
 add_library(inf_esc_core_motor_pipeline_obj OBJECT

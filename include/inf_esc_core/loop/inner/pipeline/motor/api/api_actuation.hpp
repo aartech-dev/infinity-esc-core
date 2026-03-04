@@ -6,13 +6,16 @@
  * This contract is consumed by the inner fast loop apply_actuation(frame).
  * It is intentionally POD-like and avoids standard library types.
  *
- * Actuation v5:
+ * Actuation v6:
  * - Explicit modes: floating (coast), drive (normal commutation), brake (active braking).
- * - Single duty_q15 interpreted by mode:
+ * - Backward-compatible v5 fields remain:
  *   - drive: high-side PWM duty magnitude (commutation defines PhaseState)
  *   - brake: low-side short PWM strength (PhaseState ignored)
+ * - Optional blend extension fields:
+ *   - blend_q15: blend strength [0..32767] when kActuationFlagBlendQ15Valid is set
+ *   - duty_abc: per-phase duties [0..32767] when kActuationFlagDutyAbcValid is set
  *
- * [placeholder-version: api_actuation.hpp v2]
+ * [placeholder-version: api_actuation.hpp v3]
  */
 
 #include <inf_esc_core/base/types.hpp>
@@ -42,6 +45,17 @@ namespace inf_esc_core::loop::inner::pipeline::motor::api {
         u8 _reserved0 = 0;
     };
 
+    struct DutyAbcQ15 {
+        u16 a_q15 = 0;
+        u16 b_q15 = 0;
+        u16 c_q15 = 0;
+        u16 _reserved0 = 0;
+    };
+
+    // ActuationFrame::flags bits.
+    static constexpr u32 kActuationFlagBlendQ15Valid = (1u << 0);
+    static constexpr u32 kActuationFlagDutyAbcValid  = (1u << 1);
+
     struct ActuationFrame {
         ActuationMode mode = ActuationMode::floating;
 
@@ -53,8 +67,17 @@ namespace inf_esc_core::loop::inner::pipeline::motor::api {
         // - brake: brake strength (low-side short PWM)
         u16 duty_q15 = 0;
 
+        // Kept for backward compatibility with v5 code paths.
         u16 _reserved = 0;
         u32 flags = 0;
+
+        // Actuation v6 extension payload (optional).
+        // Validity is indicated by flags:
+        // - kActuationFlagBlendQ15Valid
+        // - kActuationFlagDutyAbcValid
+        u16 blend_q15 = 0;
+        u16 _reserved1 = 0;
+        DutyAbcQ15 duty_abc{};
     };
 
 } // namespace inf_esc_core::loop::inner::pipeline::motor::api

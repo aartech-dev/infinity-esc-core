@@ -8,7 +8,7 @@
  *
  * This header is intentionally minimal and avoids standard library includes.
  *
- * [placeholder-version: api_motor.hpp v4]
+ * [placeholder-version: api_motor.hpp v8]
  */
 
 #include <inf_esc_core/base/types.hpp>
@@ -23,17 +23,32 @@ namespace inf_esc_core::loop::inner::pipeline::motor::api {
   struct InputSnapshot {
     u16 command_q15 = 0; // [0..32767] (Q15)
     u16 flags = 0;
+    // Electrical RPM in Q16.16 format (erpm << 16).
+    // Producers may return 0 when no speed estimate is available.
+    u32 erpm_q16 = 0;
   };
 
   struct SensorsSnapshot {
     u8 sector_0_5 = 0;   // [0..5] guaranteed by producer
     u8 flags = 0;
-    u16 _reserved0 = 0;
+    u16 angle_q16 = 0;   // Electrical angle [0..65535] where 65536 maps to 2*pi
+    u8 angle_valid = 0;  // 1 when angle_q16 is available and valid for this tick
+    u8 _reserved0 = 0;
   };
 
   struct ControlSnapshot {
     u16 drive_q15 = 0; // [0..32767]
     u16 flags = 0;
+    // Optional commutation advance runtime parameters (Engine consumers).
+    u16 comm_adv_q15 = 0;      // Base advance Q15
+    u16 comm_adv_max_q15 = 0;  // Cap Q15
+    u32 comm_adv_min_erpm = 0; // Q16.16 threshold
+    u16 comm_adv_gain_q15 = 0; // Gain Q15
+    // Optional 12step_zero runtime parameters (Engine consumers).
+    u16 comm_zero_ratio_q15 = 0;   // Zero dwell ratio Q15
+    u32 comm_zero_min_erpm = 0;    // Q16.16 enable threshold
+    u16 comm_zero_ramp_q15 = 0;    // Per-tick ramp step Q15
+    u16 _reserved0 = 0;
   };
 
   extern "C" {

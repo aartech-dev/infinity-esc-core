@@ -11,7 +11,7 @@
  * - Expensive derivations are precomputed on the publisher side (Outer).
  * - Inner consumes precomputed values with constant-time math (mul + clamp).
  *
- * [placeholder-version: api_pipeline_config.hpp v4]
+ * [placeholder-version: api_pipeline_config.hpp v6]
  */
 
 #include <inf_esc_core/base/types.hpp>
@@ -106,10 +106,29 @@ namespace inf_esc_core::loop::inner::pipeline::api {
         u16 poweroff_brake_strength_q15     = 0;
         u16 poweroff_brake_itotal_min_raw   = 0;
 
+        // Commutation advance runtime tuning (optional Engine consumers).
+        // Units:
+        // - comm_adv_q15, comm_adv_max_q15, comm_adv_gain_q15: Q15
+        // - comm_adv_min_erpm: Q16.16 electrical RPM threshold
+        u16 comm_adv_q15       = 0;
+        u16 comm_adv_max_q15   = 0;
+        u32 comm_adv_min_erpm  = 0;
+        u16 comm_adv_gain_q15  = 0;
+
+        // 12step_zero runtime tuning (optional Engine consumers).
+        // Units:
+        // - comm_zero_ratio_q15, comm_zero_ramp_q15: Q15
+        // - comm_zero_min_erpm: Q16.16 electrical RPM threshold
+        // Defaults keep M3.1 baseline: active/zero interleave at 50%.
+        u16 comm_zero_ratio_q15 = 16384;
+        u32 comm_zero_min_erpm  = 0;
+        u16 comm_zero_ramp_q15  = 0;
+        u16 _reserved0         = 0;
+
         MotorObserverConfig observer{};
         MotorStartupSensorlessConfig startup_sensorless{};
 
-        u32 _reserved0 = 0;
+        u32 _reserved1 = 0;
     };
 
     struct AdcConfig {

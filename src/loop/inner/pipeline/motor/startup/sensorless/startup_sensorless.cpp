@@ -2,7 +2,7 @@
  * @file startup_sensorless.cpp
  * @brief Sensorless startup module (open-loop ramp + BEMF lock).
  *
- * [placeholder-version: startup_sensorless.cpp v2]
+ * [placeholder-version: startup_sensorless.cpp v3]
  */
 
 #include <inf_esc_core/loop/inner/pipeline/motor/startup/sensorless/api/api_startup_sensorless.hpp>
@@ -245,6 +245,8 @@ void inf_esc_core_motor_startup_sensorless_tick(
   motor_api::SensorsSnapshot fake_s{};
   fake_s.sector_0_5 = g_rt.sector;
   fake_s.flags = 0;
+  fake_s.angle_q16 = 0;
+  fake_s.angle_valid = 0;
   fake_s._reserved0 = 0;
 
   inf_esc_core_motor_scheme_step(in, &fake_s, c, &f);

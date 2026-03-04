@@ -1,7 +1,7 @@
 # Bare-metal firmware example for Core.
 # All comments are in English.
 #
-# [placeholder-version: CMakeLists.txt v4]
+# [placeholder-version: CMakeLists.txt v5]
 
 cmake_minimum_required(VERSION 3.27)
 
@@ -31,7 +31,6 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 option(EMIT_DEBUG_ARTIFACTS "Keep ELF/MAP/LST next to firmware.bin" OFF)
 
 set(INF_ESC_CORE_INPUT_BACKEND "pwm" CACHE STRING "Motor input backend (dshot|pwm|can|host_stub)")
-set(INF_ESC_CORE_DSHOT_RATE "600" CACHE STRING "DShot rate for dshot backend (150|300|600)")
 set(INF_ESC_CORE_ADC_INPUT_BACKEND "platform" CACHE STRING "ADC input backend (platform|host_stub)")
 set(INF_ESC_CORE_SENSORS_BACKEND "observer_fast" CACHE STRING "Motor sensors backend (hall|observer_fast|observer_libm|observer_stub)")
 set(INF_ESC_CORE_BOARD_BACKEND "platform" CACHE STRING "Board backend (platform|host_stub)")

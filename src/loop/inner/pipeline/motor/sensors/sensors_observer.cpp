@@ -6,7 +6,7 @@
  * i_alpha, i_beta, vbus, dt_s). This TU estimates electrical angle and maps
  * it into a 6-step sector in range [0..5].
  *
- * [placeholder-version: sensors_observer.cpp v2]
+ * [placeholder-version: sensors_observer.cpp v4]
  */
 
 #include <cmath>
@@ -27,6 +27,7 @@ constexpr float kPi = 3.14159265358979323846f;
 constexpr float kTwoPi = 2.0f * kPi;
 constexpr float kInvTwoPi = 1.0f / kTwoPi;
 constexpr float kEps = 1.0e-8f;
+constexpr float kQ16TurnScale = 65536.0f * kInvTwoPi;
 
 struct ObserverState {
   float theta_e = 0.0f;
@@ -44,6 +45,8 @@ static bool g_cfg_override_enabled = false;
 static ObserverState g_st{};
 static u8 g_last_sector = 0;
 static u16 g_last_flags = 0;
+static u16 g_last_angle_q16 = 0;
+static u8 g_last_angle_valid = 0;
 
 static inline float clampf(float v, float lo, float hi) noexcept {
   if (v < lo) return lo;
@@ -69,6 +72,15 @@ static inline u8 sector_from_theta(float th) noexcept {
   if (s < 0) s = 0;
   if (s > 5) s = 5;
   return static_cast<u8>(s);
+}
+
+static inline u16 angle_q16_from_theta(float th) noexcept {
+  const float wrapped = wrap_0_2pi(th);
+  const float qf = wrapped * kQ16TurnScale;
+  int q = static_cast<int>(qf);
+  if (q < 0) q = 0;
+  if (q > 65535) q = 65535;
+  return static_cast<u16>(q);
 }
 
 static inline void sanitize_config(obs_detail::ObserverConfig& cfg) noexcept {
@@ -150,6 +162,8 @@ extern "C" {
 
 void inf_esc_core_motor_sensors_api_rev_1() noexcept {}
 
+void inf_esc_core_motor_sensors_api_rev_2() noexcept {}
+
 void inf_esc_core_motor_sensors_init() noexcept {
   void (*volatile rev)() noexcept = &obs_detail::inf_esc_core_hal_observer_api_rev_1;
   (void)rev;
@@ -195,11 +209,21 @@ inf_esc_core::base::u8 inf_esc_core_motor_sensors_sector_0_5() noexcept {
 
   const float theta = update_observer(sample);
   g_last_sector = sector_from_theta(theta);
+  g_last_angle_q16 = angle_q16_from_theta(theta);
+  g_last_angle_valid = (sample.dt_s > 0.0f && sample.vbus >= g_cfg.vbus_min_enable) ? 1u : 0u;
   return g_last_sector;
 }
 
 inf_esc_core::base::u16 inf_esc_core_motor_sensors_flags() noexcept {
   return g_last_flags;
+}
+
+inf_esc_core::base::u16 inf_esc_core_motor_sensors_angle_q16() noexcept {
+  return g_last_angle_q16;
+}
+
+inf_esc_core::base::u8 inf_esc_core_motor_sensors_angle_valid() noexcept {
+  return g_last_angle_valid;
 }
 
 } // extern "C"

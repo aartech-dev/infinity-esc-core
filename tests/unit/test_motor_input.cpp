@@ -1,7 +1,7 @@
 /*
  * @file test_motor_input.cpp
  *
- * [placeholder-version: test_motor_input.cpp v1]
+ * [placeholder-version: test_motor_input.cpp v2]
  */
 
 #include <cassert>
@@ -14,9 +14,11 @@ int main() {
 
   const auto q15 = command_q15();
   const auto f = flags();
+  const auto erpm = erpm_q16();
 
   assert(q15 <= 32767u);
   (void)f;
+  (void)erpm;
 
   return 0;
 }
