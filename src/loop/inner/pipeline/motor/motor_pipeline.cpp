@@ -33,6 +33,7 @@ extern "C" {
 // Engine-owned control extensions (resolved via Core control selection hook).
 void inf_esc_core_motor_torque_shape_eval(
     const motor_api::PipelineConfigSnapshot* cfg,
+    motor_api::PipelinePersistentState* rt,
     motor_api::PipelineStateSnapshot* state) noexcept;
 
 void inf_esc_core_motor_brake_intent_update(
@@ -138,7 +139,7 @@ void inf_esc_core_motor_pipeline_tick(
   }
 
   // 4) CONTROL: extension ABI (Engine hook may provide implementation)
-  inf_esc_core_motor_torque_shape_eval(cfg, &st);
+  inf_esc_core_motor_torque_shape_eval(cfg, &g_motor_rt, &st);
 
   st.control.drive_q15 = q15_mul(st.input.command_q15, st.torque_limit_q15);
   st.control.flags = st.input.flags;
@@ -149,29 +150,39 @@ void inf_esc_core_motor_pipeline_tick(
 
   inf_esc_core_motor_brake_intent_update(cfg, &g_motor_rt, &st);
   inf_esc_core_motor_poweroff_brake_eval(cfg, &g_motor_rt, &st);
+  const bool poweroff_active = (g_motor_rt.poweroff_brake_active != 0u);
 
   // 5) STARTUP: sensorless startup module (compile-time selected TU)
-  startup_api::StartupSensorlessStatus startup_status{};
-  motor_api::ActuationFrame startup_frame{};
+  if (poweroff_active) {
+    // Keep startup runtime reset while power-off brake is active.
+    startup_api::inf_esc_core_motor_startup_sensorless_init();
+    st.startup_sensorless_state = 0;
+    st.startup_sensorless_active = 0;
+    st.startup_sensorless_handoff_ready = 0;
+    st.startup_sensorless_flags = 0;
+  } else {
+    startup_api::StartupSensorlessStatus startup_status{};
+    motor_api::ActuationFrame startup_frame{};
 
-  const startup_api::MotorStartupSensorlessConfig* startup_cfg = &cfg->motor.startup_sensorless;
-  startup_api::inf_esc_core_motor_startup_sensorless_tick(
-      startup_cfg,
-      &st.input,
-      &st.sensors,
-      &st.control,
-      &st.adc,
-      &startup_frame,
-      &startup_status);
+    const startup_api::MotorStartupSensorlessConfig* startup_cfg = &cfg->motor.startup_sensorless;
+    startup_api::inf_esc_core_motor_startup_sensorless_tick(
+        startup_cfg,
+        &st.input,
+        &st.sensors,
+        &st.control,
+        &st.adc,
+        &startup_frame,
+        &startup_status);
 
-  st.startup_sensorless_state = static_cast<motor_api::u8>(startup_status.state);
-  st.startup_sensorless_active = startup_status.startup_sensorless_active;
-  st.startup_sensorless_handoff_ready = startup_status.startup_sensorless_handoff_ready;
-  st.startup_sensorless_flags = startup_status.startup_sensorless_flags;
+    st.startup_sensorless_state = static_cast<motor_api::u8>(startup_status.state);
+    st.startup_sensorless_active = startup_status.startup_sensorless_active;
+    st.startup_sensorless_handoff_ready = startup_status.startup_sensorless_handoff_ready;
+    st.startup_sensorless_flags = startup_status.startup_sensorless_flags;
 
-  if (startup_status.startup_sensorless_active != 0u) {
-    inner_api::inf_esc_core_hal_apply_actuation(&startup_frame);
-    return;
+    if (startup_status.startup_sensorless_active != 0u) {
+      inner_api::inf_esc_core_hal_apply_actuation(&startup_frame);
+      return;
+    }
   }
 
   // 6) COMMUTATION: PhaseState only

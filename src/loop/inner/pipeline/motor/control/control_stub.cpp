@@ -23,12 +23,14 @@ extern "C" {
 
 void inf_esc_core_motor_torque_shape_eval(
     const motor_api::PipelineConfigSnapshot* cfg,
+    motor_api::PipelinePersistentState* rt,
     motor_api::PipelineStateSnapshot* state) noexcept {
     (void)cfg;
-    if (!state) {
+    if (!rt || !state) {
         return;
     }
     state->torque_limit_q15 = kMaxQ15;
+    rt->torque_limit_prev_q15 = kMaxQ15;
 }
 
 void inf_esc_core_motor_brake_intent_update(
@@ -40,6 +42,7 @@ void inf_esc_core_motor_brake_intent_update(
         return;
     }
     rt->brake_prev_command_q15 = state->input.command_q15;
+    rt->brake_filtered_command_q15 = state->input.command_q15;
     rt->brake_ramp_state_q15 = 0;
     state->brake_strength_q15 = 0;
 }
@@ -53,6 +56,9 @@ void inf_esc_core_motor_poweroff_brake_eval(
         return;
     }
     rt->poweroff_brake_active = 0;
+    rt->poweroff_enter_counter = 0;
+    rt->poweroff_release_counter = 0;
+    rt->poweroff_hold_counter = 0;
 }
 
 } // extern "C"

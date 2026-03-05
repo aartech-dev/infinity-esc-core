@@ -34,10 +34,14 @@ namespace inf_esc_core::loop::inner::pipeline::motor::api {
 
     struct PipelinePersistentState {
         u16 brake_prev_command_q15 = 0;
-        u16 brake_ramp_state_q15   = 0;
+        u16 brake_filtered_command_q15 = 0;
+        u16 brake_ramp_state_q15 = 0;
+        u16 torque_limit_prev_q15 = 32767;
 
         u16 poweroff_brake_active = 0;
-        u16 _reserved0 = 0;
+        u16 poweroff_enter_counter = 0;
+        u16 poweroff_release_counter = 0;
+        u16 poweroff_hold_counter = 0;
     };
 
     struct PipelineStateSnapshot {

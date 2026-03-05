@@ -11,7 +11,7 @@
  * - Expensive derivations are precomputed on the publisher side (Outer).
  * - Inner consumes precomputed values with constant-time math (mul + clamp).
  *
- * [placeholder-version: api_pipeline_config.hpp v6]
+ * [placeholder-version: api_pipeline_config.hpp v7]
  */
 
 #include <inf_esc_core/base/types.hpp>
@@ -30,6 +30,10 @@ namespace inf_esc_core::loop::inner::pipeline::api {
     static constexpr u32 kMotorCfgFlagEnableBrakeIntent = (1u << 1);
     static constexpr u32 kMotorCfgFlagEnableObserverConfig = (1u << 2);
     static constexpr u32 kMotorCfgFlagEnablePoweroffBrake = (1u << 3);
+
+    // Engine-facing brake profile table limits and flags.
+    static constexpr u16 kMotorBrakeProfileCapacity = 4;
+    static constexpr u16 kMotorBrakeProfileFlagEnableDriverBrake = (1u << 0);
 
     struct MotorObserverConfig {
         float Rs = 0.100f;
@@ -80,6 +84,27 @@ namespace inf_esc_core::loop::inner::pipeline::api {
         u32 _reserved2 = 0;
     };
 
+    struct MotorBrakeProfileConfig {
+        // Data-driven numeric profile ID selected by brake_profile_id.
+        u16 profile_id = 0;
+        // kMotorBrakeProfileFlag* bitmask.
+        u16 flags = kMotorBrakeProfileFlagEnableDriverBrake;
+
+        // Intent thresholds (Q15).
+        u16 brake_drop_th_q15 = 2048;
+        u16 brake_release_th_q15 = 1024;
+        u16 brake_low_threshold_q15 = 512;
+        u16 brake_high_threshold_q15 = 4096;
+
+        // Ramp shaping (Q15 steps per tick).
+        u16 brake_ramp_step_q15 = 1365;
+        u16 brake_release_ramp_step_q15 = 2730;
+
+        // Optional brake curve multiplier (Q15). 32767 keeps baseline.
+        u16 brake_curve_q15 = 32767;
+        u16 _reserved0 = 0;
+    };
+
     struct MotorConfig {
         // Defaults enable both shaping and brake intent.
         u32 flags = (kMotorCfgFlagEnableTorqueShape | kMotorCfgFlagEnableBrakeIntent);
@@ -89,6 +114,10 @@ namespace inf_esc_core::loop::inner::pipeline::api {
         u16 vbus_start_raw  = 0;
         u16 vbus_full_raw   = 4095;
         u16 vbus_slope_q15  = 0;    // Precomputed: 32767 / (vbus_full_raw - vbus_start_raw)
+        u16 torque_slew_up_ticks = 16;
+        u16 torque_slew_down_ticks = 12;
+        u16 torque_slew_up_step_q15 = 0;   // Precomputed when ticks > 0 and step is 0.
+        u16 torque_slew_down_step_q15 = 0; // Precomputed when ticks > 0 and step is 0.
 
         // Brake intent thresholds (Q15).
         u16 brake_drop_th_q15          = 2048;
@@ -99,12 +128,26 @@ namespace inf_esc_core::loop::inner::pipeline::api {
         // Brake ramp. Publisher should precompute brake_ramp_step_q15 from brake_ramp_ticks.
         u16 brake_ramp_ticks           = 24;
         u16 brake_ramp_step_q15        = 0;    // Precomputed: 32767 / brake_ramp_ticks
+        u16 brake_release_ramp_ticks   = 12;
+        u16 brake_release_ramp_step_q15 = 0;   // Precomputed: 32767 / brake_release_ramp_ticks
+        // Q15 LPF alpha for command smoothing in brake intent (0 disables, 32767 passthrough).
+        u16 brake_command_lpf_alpha_q15 = 24576;
+        u16 _reserved0 = 0;
+
+        // Optional numeric profile selection + table (Engine consumers).
+        u16 brake_profile_id = 0;
+        u16 brake_profile_count = 0; // Number of valid entries in brake_profiles[].
+        MotorBrakeProfileConfig brake_profiles[kMotorBrakeProfileCapacity]{};
 
         // Power-off brake policy (vbus-based, independent of input).
         u16 poweroff_brake_enter_vbus_raw   = 0;
         u16 poweroff_brake_release_vbus_raw = 0;
         u16 poweroff_brake_strength_q15     = 0;
         u16 poweroff_brake_itotal_min_raw   = 0;
+        u16 poweroff_brake_enter_ticks      = 2;
+        u16 poweroff_brake_release_ticks    = 32;
+        u16 poweroff_brake_hold_ticks       = 96;
+        u16 _reserved1 = 0;
 
         // Commutation advance runtime tuning (optional Engine consumers).
         // Units:
@@ -123,12 +166,22 @@ namespace inf_esc_core::loop::inner::pipeline::api {
         u16 comm_zero_ratio_q15 = 16384;
         u32 comm_zero_min_erpm  = 0;
         u16 comm_zero_ramp_q15  = 0;
-        u16 _reserved0         = 0;
+
+        // 12step_blend runtime tuning (optional Engine consumers).
+        // Units:
+        // - comm_blend_q15: Q15 blend strength multiplier
+        // - comm_blend_min_erpm: Q16.16 electrical RPM threshold
+        // - comm_blend_lut_sel: LUT profile selector
+        // Default blend strength keeps M4.2 behavior unchanged.
+        u16 comm_blend_q15      = 32767;
+        u32 comm_blend_min_erpm = 0;
+        u16 comm_blend_lut_sel  = 0;
+        u16 _reserved2          = 0;
 
         MotorObserverConfig observer{};
         MotorStartupSensorlessConfig startup_sensorless{};
 
-        u32 _reserved1 = 0;
+        u32 _reserved3 = 0;
     };
 
     struct AdcConfig {
@@ -229,9 +282,36 @@ namespace inf_esc_core::loop::inner::pipeline::api {
             cfg.motor.vbus_slope_q15 = compute_slope_q15(cfg.motor.vbus_start_raw, cfg.motor.vbus_full_raw);
         }
 
+        // Precompute torque slew steps if requested by ticks.
+        if (cfg.motor.torque_slew_up_step_q15 == 0 && cfg.motor.torque_slew_up_ticks > 0) {
+            cfg.motor.torque_slew_up_step_q15 = compute_step_q15_from_ticks(cfg.motor.torque_slew_up_ticks);
+        }
+        if (cfg.motor.torque_slew_down_step_q15 == 0 && cfg.motor.torque_slew_down_ticks > 0) {
+            cfg.motor.torque_slew_down_step_q15 = compute_step_q15_from_ticks(cfg.motor.torque_slew_down_ticks);
+        }
+
         // Precompute brake ramp step if not set.
         if (cfg.motor.brake_ramp_step_q15 == 0) {
             cfg.motor.brake_ramp_step_q15 = compute_step_q15_from_ticks(cfg.motor.brake_ramp_ticks);
+        }
+        if (cfg.motor.brake_release_ramp_step_q15 == 0) {
+            cfg.motor.brake_release_ramp_step_q15 = compute_step_q15_from_ticks(cfg.motor.brake_release_ramp_ticks);
+        }
+
+        if (cfg.motor.brake_profile_count > kMotorBrakeProfileCapacity) {
+            cfg.motor.brake_profile_count = kMotorBrakeProfileCapacity;
+        }
+        for (u16 i = 0; i < cfg.motor.brake_profile_count; ++i) {
+            MotorBrakeProfileConfig& p = cfg.motor.brake_profiles[i];
+            if (p.brake_ramp_step_q15 == 0) {
+                p.brake_ramp_step_q15 = cfg.motor.brake_ramp_step_q15;
+            }
+            if (p.brake_release_ramp_step_q15 == 0) {
+                p.brake_release_ramp_step_q15 = cfg.motor.brake_release_ramp_step_q15;
+            }
+            if (p.brake_curve_q15 > kMaxQ15) {
+                p.brake_curve_q15 = kMaxQ15;
+            }
         }
 
         MotorStartupSensorlessConfig& ss = cfg.motor.startup_sensorless;

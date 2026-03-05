@@ -8,7 +8,7 @@
  *
  * This header is intentionally minimal and avoids standard library includes.
  *
- * [placeholder-version: api_motor.hpp v8]
+ * [placeholder-version: api_motor.hpp v9]
  */
 
 #include <inf_esc_core/base/types.hpp>
@@ -48,6 +48,10 @@ namespace inf_esc_core::loop::inner::pipeline::motor::api {
     u16 comm_zero_ratio_q15 = 0;   // Zero dwell ratio Q15
     u32 comm_zero_min_erpm = 0;    // Q16.16 enable threshold
     u16 comm_zero_ramp_q15 = 0;    // Per-tick ramp step Q15
+    // Optional 12step_blend runtime parameters (Engine consumers).
+    u16 comm_blend_q15 = 0;        // Blend strength Q15
+    u32 comm_blend_min_erpm = 0;   // Q16.16 enable threshold
+    u16 comm_blend_lut_sel = 0;    // LUT profile selector
     u16 _reserved0 = 0;
   };
 
