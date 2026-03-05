@@ -4,42 +4,66 @@
  *
  * This TU collects common raw snapshots and calls selected pipelines.
  *
- * [placeholder-version: inner_orchestrator.cpp v3]
+ * [placeholder-version: inner_orchestrator.cpp v5]
  */
 
 #include <inf_esc_core/base/types.hpp>
 
 #include <inf_esc_core/loop/common/adc/input/api_adc_input.hpp>
+#include <inf_esc_core/loop/common/safety/api_safety.hpp>
+#include <inf_esc_core/loop/common/safety/safety_detectors.hpp>
 #include <inf_esc_core/loop/inner/pipeline/adc/api/api_adc_output.hpp>
+#include <inf_esc_core/loop/outer/watchdog/api_watchdog.hpp>
 
 namespace adc_in_api = inf_esc_core::loop::common::adc::input::api;
+namespace safety_api = inf_esc_core::loop::common::safety::api;
+namespace safety_det_api = inf_esc_core::loop::common::safety;
 namespace adc_out_api = inf_esc_core::loop::inner::pipeline::adc::api;
+namespace watchdog_api = inf_esc_core::loop::outer::watchdog::api;
 
 #ifndef INF_ESC_CORE_ENABLE_SAFETY
 #define INF_ESC_CORE_ENABLE_SAFETY 1
+#endif
+
+#ifndef INF_ESC_CORE_ENABLE_SAFETY_DETECTORS
+#define INF_ESC_CORE_ENABLE_SAFETY_DETECTORS 0
 #endif
 
 #ifndef INF_ESC_CORE_ENABLE_ADC_OUTPUT_PIPELINE
 #define INF_ESC_CORE_ENABLE_ADC_OUTPUT_PIPELINE 0
 #endif
 
+#ifndef INF_ESC_CORE_ENABLE_RUNTIME_CONFIG_PUBLISHER
+#define INF_ESC_CORE_ENABLE_RUNTIME_CONFIG_PUBLISHER 0
+#endif
+
+#ifndef INF_ESC_CORE_ENABLE_OUTER_WATCHDOG
+#define INF_ESC_CORE_ENABLE_OUTER_WATCHDOG 0
+#endif
+
+#ifndef INF_ESC_CORE_OUTER_WATCHDOG_MAX_EVENTS
+#define INF_ESC_CORE_OUTER_WATCHDOG_MAX_EVENTS 16
+#endif
+
 namespace {
 
   using inf_esc_core::base::u8;
+  using inf_esc_core::base::u32;
 
-#if INF_ESC_CORE_ENABLE_SAFETY
+  static u32 g_inner_tick_counter = 0;
+
+#if INF_ESC_CORE_ENABLE_RUNTIME_CONFIG_PUBLISHER
   extern "C" {
-    // Minimal inner safety ABI (to be implemented by safety module).
-    // action values are intentionally opaque here (0=ok, 1=derate, 2=cutoff suggested).
-    u8 inf_esc_core_safety_inner_action() noexcept;
-    void inf_esc_core_safety_inner_commit(u8 action) noexcept;
+    // Engine runtime config publisher hook (optional, wired by board entry).
+    void inf_esc_engine_outer_runtime_config_publish_init() noexcept;
+    void inf_esc_engine_outer_runtime_config_publish_tick() noexcept;
   }
 #endif
 
   extern "C" {
     // Motor pipeline inner tick.
     // Implemented by motor pipeline orchestrator TU.
-    void inf_esc_core_motor_pipeline_tick(
+    u8 inf_esc_core_motor_pipeline_tick(
         const adc_in_api::AdcInputSnapshot* adc_sn,
         u8 safety_action) noexcept;
   }
@@ -51,41 +75,71 @@ extern "C" {
 void inf_esc_core_inner_orchestrator_init() noexcept {
   adc_in_api::init();
 
+#if INF_ESC_CORE_ENABLE_SAFETY
+  safety_api::init();
+#endif
+
+#if INF_ESC_CORE_ENABLE_RUNTIME_CONFIG_PUBLISHER
+  inf_esc_engine_outer_runtime_config_publish_init();
+#endif
+
+#if INF_ESC_CORE_ENABLE_OUTER_WATCHDOG
+  watchdog_api::loop::inf_esc_core_watchdog_init();
+#endif
+
 #if INF_ESC_CORE_ENABLE_ADC_OUTPUT_PIPELINE
   inf_esc_core_adc_pipeline_init();
 #endif
 }
 
 void inf_esc_core_inner_orchestrator_tick() noexcept {
+  ++g_inner_tick_counter;
+
+#if INF_ESC_CORE_ENABLE_RUNTIME_CONFIG_PUBLISHER
+  inf_esc_engine_outer_runtime_config_publish_tick();
+#endif
+
   // 1) DATA COLLECTION (Raw ADC input is common infra)
   adc_in_api::AdcInputSnapshot adc_sn{};
   adc_in_api::make_snapshot(adc_sn);
 
-  // 2) SAFETY PRE-CHECK
-  u8 action = 0;
-#if INF_ESC_CORE_ENABLE_SAFETY
-  action = inf_esc_core_safety_inner_action();
+#if INF_ESC_CORE_ENABLE_SAFETY && INF_ESC_CORE_ENABLE_SAFETY_DETECTORS
+  // 2) SAFETY DETECTORS (publish events into safety ring before action read).
+  safety_det_api::detector_vbus_update(adc_sn.vbus_raw, g_inner_tick_counter);
+  safety_det_api::detector_hardware_trips(g_inner_tick_counter);
 #endif
 
-  // 3) MOTOR PIPELINE
-  inf_esc_core_motor_pipeline_tick(&adc_sn, action);
+  // 3) SAFETY PRE-CHECK
+  u8 action = 0;
+#if INF_ESC_CORE_ENABLE_SAFETY
+  action = static_cast<u8>(safety_api::inner_action());
+#endif
+
+  // 4) MOTOR PIPELINE
+  const u8 applied_action = inf_esc_core_motor_pipeline_tick(&adc_sn, action);
 
 #if INF_ESC_CORE_ENABLE_ADC_OUTPUT_PIPELINE
-  // 4) ADC OUTPUT PIPELINE (Core stub or Engine)
+  // 5) ADC OUTPUT PIPELINE (Core stub or Engine)
   // In Core, control is typically zero (disabled). Engine may provide real control.
   adc_out_api::AdcControlSnapshot ctrl{};
   adc_out_api::AdcActuationFrame out{};
   inf_esc_core_adc_pipeline_tick(&adc_sn, &ctrl, &out);
 
-  // 5) APPLY ADC OUTPUT
+  // 6) APPLY ADC OUTPUT
   // Implemented by board/MCU repo or Engine platform layer.
   extern "C" void inf_esc_board_apply_adc_actuation(const adc_out_api::AdcActuationFrame* frame) noexcept;
   inf_esc_board_apply_adc_actuation(&out);
 #endif
 
-  // 6) SAFETY COMMIT
+  // 7) SAFETY COMMIT
 #if INF_ESC_CORE_ENABLE_SAFETY
-  inf_esc_core_safety_inner_commit(action);
+  safety_api::inner_commit(static_cast<safety_api::SafetyAction>(applied_action));
+#endif
+
+#if INF_ESC_CORE_ENABLE_OUTER_WATCHDOG
+  // 8) OUTER WATCHDOG TICK (drain safety events and push latched state).
+  watchdog_api::loop::inf_esc_core_watchdog_tick(
+      static_cast<u32>(INF_ESC_CORE_OUTER_WATCHDOG_MAX_EVENTS));
 #endif
 }
 

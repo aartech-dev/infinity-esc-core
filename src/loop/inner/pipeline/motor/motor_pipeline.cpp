@@ -11,7 +11,7 @@
  * - Modulation writes ActuationMode + duty_q15 based on state.
  * - Apply actuation (safety commit is handled by orchestrator).
  *
- * [placeholder-version: motor_pipeline.cpp v14]
+ * [placeholder-version: motor_pipeline.cpp v15]
  */
 
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_pipeline_snapshots.hpp>
@@ -85,11 +85,33 @@ static inline void fill_cutoff_frame(motor_api::ActuationFrame& f) noexcept {
   f.flags = 0;
 }
 
+static inline motor_api::u8 action_to_raw(safety_api::SafetyAction action) noexcept {
+  return static_cast<motor_api::u8>(action);
+}
+
+static inline void apply_derate_to_frame(motor_api::ActuationFrame& frame) noexcept {
+  if (frame.mode != motor_api::ActuationMode::drive
+      && frame.mode != motor_api::ActuationMode::brake) {
+    return;
+  }
+
+  frame.duty_q15 = derate_half(frame.duty_q15);
+
+  if ((frame.flags & motor_api::kActuationFlagBlendQ15Valid) != 0u) {
+    frame.blend_q15 = derate_half(frame.blend_q15);
+  }
+  if ((frame.flags & motor_api::kActuationFlagDutyAbcValid) != 0u) {
+    frame.duty_abc.a_q15 = derate_half(frame.duty_abc.a_q15);
+    frame.duty_abc.b_q15 = derate_half(frame.duty_abc.b_q15);
+    frame.duty_abc.c_q15 = derate_half(frame.duty_abc.c_q15);
+  }
+}
+
 } // namespace
 
 extern "C" {
 
-void inf_esc_core_motor_pipeline_tick(
+motor_api::u8 inf_esc_core_motor_pipeline_tick(
     const adc_api::AdcInputSnapshot* adc_sn,
     inf_esc_core::base::u8 safety_action_raw) noexcept {
 
@@ -104,7 +126,7 @@ void inf_esc_core_motor_pipeline_tick(
     fill_cutoff_frame(cutoff_frame);
 
     inner_api::inf_esc_core_hal_apply_actuation(&cutoff_frame);
-    return;
+    return action_to_raw(safety_api::SafetyAction::cutoff);
   }
 
   // 2) ACQUIRE CONFIG VIEW (atomic for this tick)
@@ -144,10 +166,6 @@ void inf_esc_core_motor_pipeline_tick(
   st.control.drive_q15 = q15_mul(st.input.command_q15, st.torque_limit_q15);
   st.control.flags = st.input.flags;
 
-  if (action == safety_api::SafetyAction::derate) {
-    st.control.drive_q15 = derate_half(st.control.drive_q15);
-  }
-
   inf_esc_core_motor_brake_intent_update(cfg, &g_motor_rt, &st);
   inf_esc_core_motor_poweroff_brake_eval(cfg, &g_motor_rt, &st);
   const bool poweroff_active = (g_motor_rt.poweroff_brake_active != 0u);
@@ -180,8 +198,11 @@ void inf_esc_core_motor_pipeline_tick(
     st.startup_sensorless_flags = startup_status.startup_sensorless_flags;
 
     if (startup_status.startup_sensorless_active != 0u) {
+      if (action == safety_api::SafetyAction::derate) {
+        apply_derate_to_frame(startup_frame);
+      }
       inner_api::inf_esc_core_hal_apply_actuation(&startup_frame);
-      return;
+      return action_to_raw(action);
     }
   }
 
@@ -192,10 +213,14 @@ void inf_esc_core_motor_pipeline_tick(
   // 7) MODULATION: mode + duty_q15 (+ optional blend extension, Actuation v6)
   inf_esc_core_motor_modulation_step(cfg, &st, &frame);
 
+  if (action == safety_api::SafetyAction::derate) {
+    apply_derate_to_frame(frame);
+  }
+
   // 8) APPLY ACTUATION
   inner_api::inf_esc_core_hal_apply_actuation(&frame);
 
-  // 9) SAFETY COMMIT (handled by orchestrator)
+  return action_to_raw(action);
 }
 
 } // extern "C"

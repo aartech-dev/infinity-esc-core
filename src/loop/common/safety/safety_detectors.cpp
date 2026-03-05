@@ -77,7 +77,7 @@ namespace {
     e.timestamp = ts;
     e.context = ctx;
 
-    safety_api::publish_event(e);
+    safety_api::publish(e);
   }
 
 } // namespace

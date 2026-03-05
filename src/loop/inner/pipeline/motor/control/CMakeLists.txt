@@ -1,7 +1,7 @@
 # Motor control selection (OBJECT library).
 # All comments are in English (per project rules).
 #
-# [placeholder-version: src/loop/inner/pipeline/motor/control/CMakeLists.txt v1]
+# [placeholder-version: src/loop/inner/pipeline/motor/control/CMakeLists.txt v2]
 
 add_library(inf_esc_core_motor_control_obj OBJECT)
 
@@ -10,6 +10,10 @@ target_include_directories(inf_esc_core_motor_control_obj
         ${PROJECT_SOURCE_DIR}/include
 )
 
+option(INF_ESC_CORE_REQUIRE_ENGINE_MOTOR_CONTROL
+        "Fail configure if Engine motor control hook is not selected."
+        OFF)
+
 # Optional extension hook for external repos.
 # If provided, it must add Engine-owned control TUs into inf_esc_core_motor_control_obj
 # and set INF_ESC_CORE_MOTOR_CONTROL_SELECTED=ON (PARENT_SCOPE).
@@ -17,6 +21,11 @@ set(INF_ESC_CORE_MOTOR_CONTROL_SELECTED OFF)
 
 if (COMMAND inf_esc_extend_motor_control_selection)
     inf_esc_extend_motor_control_selection(inf_esc_core_motor_control_obj)
+endif ()
+
+if (INF_ESC_CORE_REQUIRE_ENGINE_MOTOR_CONTROL AND NOT INF_ESC_CORE_MOTOR_CONTROL_SELECTED)
+    message(FATAL_ERROR
+            "INF_ESC_CORE_REQUIRE_ENGINE_MOTOR_CONTROL=ON but Engine motor control hook was not selected.")
 endif ()
 
 # Core fallback: keep ABI linkable when Engine control hook is not loaded.

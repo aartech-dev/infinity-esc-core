@@ -1,7 +1,7 @@
 # Bare-metal firmware example for Core.
 # All comments are in English.
 #
-# [placeholder-version: CMakeLists.txt v5]
+# [placeholder-version: CMakeLists.txt v6]
 
 cmake_minimum_required(VERSION 3.27)
 
@@ -91,8 +91,26 @@ target_link_options(firmware_elf PRIVATE
 set(FW_DIR "${CMAKE_BINARY_DIR}/examples/firmware")
 file(MAKE_DIRECTORY "${FW_DIR}")
 set(FW_BIN_PATH "${FW_DIR}/firmware.bin")
+set(FW_ELF_PATH "${FW_DIR}/firmware.elf")
 set(FW_MAP_PATH "${FW_DIR}/firmware.map")
 set(FW_LST_PATH "${FW_DIR}/firmware.lst")
+set(FW_LAYOUT_PATH "${FW_DIR}/firmware_layout.txt")
+
+if(DEFINED INF_ESC_FIRMWARE_IMAGE_LAYOUT AND NOT "${INF_ESC_FIRMWARE_IMAGE_LAYOUT}" STREQUAL "")
+  set(_fw_image_layout "${INF_ESC_FIRMWARE_IMAGE_LAYOUT}")
+else()
+  set(_fw_image_layout "unknown")
+endif()
+if(DEFINED INF_ESC_FIRMWARE_FLASH_BASE_ADDR AND NOT "${INF_ESC_FIRMWARE_FLASH_BASE_ADDR}" STREQUAL "")
+  set(_fw_flash_base "${INF_ESC_FIRMWARE_FLASH_BASE_ADDR}")
+else()
+  set(_fw_flash_base "unknown")
+endif()
+
+file(WRITE "${FW_LAYOUT_PATH}"
+  "linker_script=${_linker_script}\n"
+  "image_layout=${_fw_image_layout}\n"
+  "flash_base=${_fw_flash_base}\n")
 
 set(_objcopy "${CMAKE_OBJCOPY}")
 if(NOT _objcopy)
@@ -107,11 +125,12 @@ add_custom_command(TARGET firmware_elf POST_BUILD
   COMMENT "Objcopy -> ${FW_BIN_PATH}"
 )
 
+add_custom_command(TARGET firmware_elf POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:firmware_elf> "${FW_ELF_PATH}"
+  COMMENT "Copy ELF -> ${FW_ELF_PATH}"
+)
+
 if(EMIT_DEBUG_ARTIFACTS)
-  add_custom_command(TARGET firmware_elf POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:firmware_elf> "${FW_DIR}/firmware.elf"
-    COMMENT "Debug artifacts kept next to firmware.bin"
-  )
   set(_objdump "${CMAKE_OBJDUMP}")
   if(NOT _objdump)
     find_program(_objdump arm-none-eabi-objdump)
@@ -125,3 +144,8 @@ if(EMIT_DEBUG_ARTIFACTS)
 endif()
 
 message(STATUS "[Infinity-ESC] Firmware output: ${FW_BIN_PATH}")
+message(STATUS "[Infinity-ESC] Firmware ELF: ${FW_ELF_PATH}")
+message(STATUS "[Infinity-ESC] Firmware layout file: ${FW_LAYOUT_PATH}")
+
+unset(_fw_image_layout)
+unset(_fw_flash_base)

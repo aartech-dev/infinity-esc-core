@@ -1,7 +1,7 @@
 # Top-level CMake for Infinity-ESC Core (modular board structure)
 # All comments are in English (per project rules).
 #
-# [placeholder-version: CMakeLists.txt v19]
+# [placeholder-version: CMakeLists.txt v21]
 
 cmake_minimum_required(VERSION 3.27)
 
@@ -66,6 +66,21 @@ set(INF_ESC_CORE_ADC_INPUT_BACKEND "${_inf_esc_default_adc_input_backend}" CACHE
 set(INF_ESC_CORE_SENSORS_BACKEND "${_inf_esc_default_sensors_backend}" CACHE STRING "Motor sensors backend (hall|observer_fast|observer_libm|observer_stub)")
 set(INF_ESC_CORE_BOARD_BACKEND "${_inf_esc_default_board_backend}" CACHE STRING "Board backend (platform|host_stub)")
 set(INF_ESC_CORE_SAFETY_BACKEND "enabled" CACHE STRING "Safety backend (enabled|noop)")
+option(INF_ESC_CORE_OUTER_WATCHDOG "Enable outer watchdog loop module" ON)
+set(INF_ESC_CORE_OUTER_WATCHDOG_MAX_EVENTS "16" CACHE STRING
+        "Max safety events drained per tick when outer watchdog is enabled (0 = drain all).")
+if (NOT INF_ESC_CORE_OUTER_WATCHDOG_MAX_EVENTS MATCHES "^[0-9]+$")
+    message(FATAL_ERROR
+            "INF_ESC_CORE_OUTER_WATCHDOG_MAX_EVENTS must be a non-negative integer.")
+endif ()
+if(INFINITY_BUILD_MCU)
+    set(_inf_esc_default_watchdog_sink "local")
+else()
+    set(_inf_esc_default_watchdog_sink "null")
+endif()
+set(INF_ESC_CORE_WATCHDOG_SINK "${_inf_esc_default_watchdog_sink}" CACHE STRING
+        "Watchdog sink backend (local|null)")
+set_property(CACHE INF_ESC_CORE_WATCHDOG_SINK PROPERTY STRINGS local null)
 option(INF_ESC_CORE_MOTOR_SENSORS_OVERRIDE "Override Core motor sensors selection" OFF)
 
 # Motor sensors unified API revision gate.
@@ -117,6 +132,7 @@ unset(_inf_esc_default_input_backend)
 unset(_inf_esc_default_adc_input_backend)
 unset(_inf_esc_default_sensors_backend)
 unset(_inf_esc_default_board_backend)
+unset(_inf_esc_default_watchdog_sink)
 
 # Sensorless startup module selection (compile-time, optional).
 option(INF_ESC_CORE_STARTUP_SENSORLESS "Enable sensorless startup module (Core)" OFF)
@@ -185,12 +201,21 @@ endif()
 add_subdirectory(src/bootloader)
 add_subdirectory(src/loop/common/adc/input)
 add_subdirectory(src/loop/common/safety)
+if(INF_ESC_CORE_OUTER_WATCHDOG)
+    add_subdirectory(src/loop/outer/watchdog)
+endif()
 
 target_sources(inf_esc_core PRIVATE
         $<TARGET_OBJECTS:inf_esc_core_board_obj>
         $<TARGET_OBJECTS:inf_esc_core_adc_input_obj>
         $<TARGET_OBJECTS:inf_esc_core_safety_obj>
 )
+
+if(INF_ESC_CORE_OUTER_WATCHDOG)
+    target_sources(inf_esc_core PRIVATE
+            $<TARGET_OBJECTS:inf_esc_core_watchdog_obj>
+    )
+endif()
 
 if(INF_ESC_CORE_BOOTLOADER)
     target_sources(inf_esc_core PRIVATE
@@ -267,6 +292,8 @@ message(STATUS "INF_ESC_CORE_INPUT_BACKEND = ${INF_ESC_CORE_INPUT_BACKEND}")
 message(STATUS "INF_ESC_CORE_DSHOT_RATE    = ${INF_ESC_CORE_DSHOT_RATE}")
 message(STATUS "INF_ESC_CORE_ADC_INPUT_BACKEND = ${INF_ESC_CORE_ADC_INPUT_BACKEND}")
 message(STATUS "INF_ESC_CORE_SAFETY_BACKEND    = ${INF_ESC_CORE_SAFETY_BACKEND}")
+message(STATUS "INF_ESC_CORE_OUTER_WATCHDOG    = ${INF_ESC_CORE_OUTER_WATCHDOG}")
+message(STATUS "INF_ESC_CORE_WATCHDOG_SINK     = ${INF_ESC_CORE_WATCHDOG_SINK}")
 message(STATUS "INF_ESC_CORE_SENSORS_BACKEND   = ${INF_ESC_CORE_SENSORS_BACKEND}")
 message(STATUS "INF_ESC_CORE_MOTOR_SENSORS_API_REV = ${INF_ESC_CORE_MOTOR_SENSORS_API_REV}")
 message(STATUS "INF_ESC_CORE_BOARD_BACKEND     = ${INF_ESC_CORE_BOARD_BACKEND}")

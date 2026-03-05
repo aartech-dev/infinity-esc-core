@@ -1,7 +1,7 @@
 # Bootloader backend selection (OBJECT library).
 # All comments are in English (per project rules).
 #
-# [placeholder-version: src/bootloader/CMakeLists.txt v2]
+# [placeholder-version: src/bootloader/CMakeLists.txt v3]
 
 add_library(inf_esc_core_bootloader_obj OBJECT)
 
@@ -9,6 +9,14 @@ target_include_directories(inf_esc_core_bootloader_obj
         PRIVATE
         ${PROJECT_SOURCE_DIR}/include
 )
+
+# Optional extension hook for external repos.
+# If provided, it may select a board bootloader TU into inf_esc_core_bootloader_obj.
+if (INF_ESC_CORE_BOOTLOADER AND INF_ESC_CORE_BOOTLOADER_BACKEND STREQUAL "board")
+    if (COMMAND inf_esc_extend_bootloader_selection)
+        inf_esc_extend_bootloader_selection(inf_esc_core_bootloader_obj)
+    endif ()
+endif ()
 
 # Override mode: Core does not select any backend TU.
 option(INF_ESC_CORE_BOOTLOADER_OVERRIDE "Override Core bootloader backend selection" OFF)

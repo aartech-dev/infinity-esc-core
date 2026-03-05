@@ -1,13 +1,18 @@
 # Safety selection (OBJECT library).
 # All comments are in English (per project rules).
 #
-# [placeholder-version: src/loop/common/safety/CMakeLists.txt v3]
+# [placeholder-version: src/loop/common/safety/CMakeLists.txt v4]
 
 add_library(inf_esc_core_safety_obj OBJECT)
 
 target_include_directories(inf_esc_core_safety_obj
         PRIVATE
         ${PROJECT_SOURCE_DIR}/include
+)
+
+# Safety detectors are shared utility logic and always compiled with safety object.
+target_sources(inf_esc_core_safety_obj PRIVATE
+        safety_detectors.cpp
 )
 
 # Override mode (engine-agnostic):
@@ -50,10 +55,23 @@ if (NOT INF_ESC_CORE_SAFETY_OVERRIDE)
     if (NOT _inf_esc_safety_sources)
         message(FATAL_ERROR "No safety TU was selected for inf_esc_core_safety_obj.")
     endif ()
-    list(LENGTH _inf_esc_safety_sources _inf_esc_safety_sources_len)
-    if (_inf_esc_safety_sources_len GREATER 1)
-        message(FATAL_ERROR "Multiple safety TUs selected for inf_esc_core_safety_obj: ${_inf_esc_safety_sources}")
+
+    # Count only backend selection TUs; shared helpers (for example safety_detectors.cpp)
+    # are allowed in addition to one backend TU.
+    set(_inf_esc_safety_backend_count 0)
+    foreach(_src IN LISTS _inf_esc_safety_sources)
+        if (_src MATCHES "safety_events_.*\\.cpp$")
+            math(EXPR _inf_esc_safety_backend_count "${_inf_esc_safety_backend_count}+1")
+        endif ()
+    endforeach ()
+
+    if (_inf_esc_safety_backend_count LESS 1)
+        message(FATAL_ERROR "No safety backend TU was selected for inf_esc_core_safety_obj.")
     endif ()
+    if (_inf_esc_safety_backend_count GREATER 1)
+        message(FATAL_ERROR "Multiple safety backend TUs selected for inf_esc_core_safety_obj: ${_inf_esc_safety_sources}")
+    endif ()
+
     unset(_inf_esc_safety_sources)
-    unset(_inf_esc_safety_sources_len)
+    unset(_inf_esc_safety_backend_count)
 endif ()
