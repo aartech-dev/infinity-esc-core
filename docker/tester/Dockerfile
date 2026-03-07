@@ -1,5 +1,5 @@
-# syntax=docker/dockerfile:1.7
-# [placeholder-version: Dockerfile v2]
+# syntax=docker/dockerfile:1
+# [placeholder-version: Dockerfile v3]
 
 FROM debian:trixie-slim
 
@@ -46,6 +46,7 @@ VOLUME ["/output"]
 
 ENV REPO_URL="https://gitlab.com/slotracing/infinity-racing/infinity-esc/infinity-esc-core.git" \
     SOURCE_MODE="clone" \
+    SOURCE_SUBDIR="" \
     GIT_FETCH_MODE="archive" \
     GIT_REF_TYPE="branch" \
     GIT_REF="latest" \
@@ -55,19 +56,25 @@ ENV REPO_URL="https://gitlab.com/slotracing/infinity-racing/infinity-esc/infinit
     REPO_SPEC_FILE="" \
     BUILD_TYPE="Release" \
     CMAKE_GENERATOR="Ninja" \
+    CMAKE_TOOLCHAIN_FILE="" \
     OUTPUT_DIR="/output" \
-    NICE_LEVEL="0" \
-    IONICE_CLASS="2" \
-    IONICE_PRIORITY="0" \
+    REQUEST_DIR="/mnt/request" \
+    REQUEST_FILE="" \
+    REQUEST_GLOB="requests/*.json" \
+    TESTER_CONTRACT_FILE="" \
     EXTRA_CMAKE_ARGS="" \
     EXTRA_CMAKE_ARGS_FILE="" \
     CTEST_ARGS="--output-on-failure" \
-    TESTSTATUSFILE="teststatus.json"
+    TEST_BUILD_TARGETS="all" \
+    TEST_NAMES="" \
+    INFINITY_BUILD_MCU="OFF" \
+    INFINITY_BUILD_HOST_TESTS="ON"
 
-COPY preflight.sh  /usr/local/bin/preflight.sh
-COPY entrypoint.sh /usr/local/bin/entrypoint.sh
-RUN chmod +x /usr/local/bin/preflight.sh /usr/local/bin/entrypoint.sh
+COPY preflight.sh      /usr/local/bin/preflight.sh
+COPY entrypoint.sh     /usr/local/bin/entrypoint.sh
+COPY tester_driver.py  /usr/local/bin/tester_driver.py
+RUN chmod +x /usr/local/bin/preflight.sh /usr/local/bin/entrypoint.sh /usr/local/bin/tester_driver.py
 
-RUN sed -i 's/\r$//' /usr/local/bin/preflight.sh /usr/local/bin/entrypoint.sh
+RUN sed -i 's/\r$//' /usr/local/bin/preflight.sh /usr/local/bin/entrypoint.sh /usr/local/bin/tester_driver.py
 
 ENTRYPOINT ["entrypoint.sh"]
