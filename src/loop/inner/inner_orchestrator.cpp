@@ -4,7 +4,7 @@
  *
  * This TU collects common raw snapshots and calls selected pipelines.
  *
- * [placeholder-version: inner_orchestrator.cpp v5]
+ * [placeholder-version: inner_orchestrator.cpp v7]
  */
 
 #include <inf_esc_core/base/types.hpp>
@@ -13,13 +13,17 @@
 #include <inf_esc_core/loop/common/safety/api_safety.hpp>
 #include <inf_esc_core/loop/common/safety/safety_detectors.hpp>
 #include <inf_esc_core/loop/inner/pipeline/adc/api/api_adc_output.hpp>
+#include <inf_esc_core/loop/inner/pipeline/motor/api/api_trace.hpp>
 #include <inf_esc_core/loop/outer/watchdog/api_watchdog.hpp>
+#include <inf_esc_core/loop/outer/watchdog/api_validation.hpp>
 
 namespace adc_in_api = inf_esc_core::loop::common::adc::input::api;
 namespace safety_api = inf_esc_core::loop::common::safety::api;
 namespace safety_det_api = inf_esc_core::loop::common::safety;
 namespace adc_out_api = inf_esc_core::loop::inner::pipeline::adc::api;
+namespace motor_trace_api = inf_esc_core::loop::inner::pipeline::motor::trace::api;
 namespace watchdog_api = inf_esc_core::loop::outer::watchdog::api;
+namespace validation_api = inf_esc_core::loop::outer::watchdog::validation::api;
 
 #ifndef INF_ESC_CORE_ENABLE_SAFETY
 #define INF_ESC_CORE_ENABLE_SAFETY 1
@@ -35,6 +39,10 @@ namespace watchdog_api = inf_esc_core::loop::outer::watchdog::api;
 
 #ifndef INF_ESC_CORE_ENABLE_RUNTIME_CONFIG_PUBLISHER
 #define INF_ESC_CORE_ENABLE_RUNTIME_CONFIG_PUBLISHER 0
+#endif
+
+#ifndef INF_ESC_CORE_ENABLE_MOTOR_TRACE
+#define INF_ESC_CORE_ENABLE_MOTOR_TRACE 0
 #endif
 
 #ifndef INF_ESC_CORE_ENABLE_OUTER_WATCHDOG
@@ -73,26 +81,36 @@ namespace {
 extern "C" {
 
 void inf_esc_core_inner_orchestrator_init() noexcept {
+  validation_api::set_boot_stage(validation_api::BootStage::inner_init);
   adc_in_api::init();
 
 #if INF_ESC_CORE_ENABLE_SAFETY
   safety_api::init();
 #endif
 
+#if INF_ESC_CORE_ENABLE_OUTER_WATCHDOG
+  watchdog_api::loop::inf_esc_core_watchdog_init();
+#endif
+
 #if INF_ESC_CORE_ENABLE_RUNTIME_CONFIG_PUBLISHER
+  // Runtime-config publishers may emit UnifiedState extension records on init,
+  // so the selected watchdog sink must be ready first.
   inf_esc_engine_outer_runtime_config_publish_init();
 #endif
 
-#if INF_ESC_CORE_ENABLE_OUTER_WATCHDOG
-  watchdog_api::loop::inf_esc_core_watchdog_init();
+#if INF_ESC_CORE_ENABLE_MOTOR_TRACE
+  motor_trace_api::loop::inf_esc_core_motor_trace_init();
 #endif
 
 #if INF_ESC_CORE_ENABLE_ADC_OUTPUT_PIPELINE
   inf_esc_core_adc_pipeline_init();
 #endif
+
+  validation_api::set_boot_stage(validation_api::BootStage::runtime_ready);
 }
 
 void inf_esc_core_inner_orchestrator_tick() noexcept {
+  validation_api::set_boot_stage(validation_api::BootStage::runtime_active);
   ++g_inner_tick_counter;
 
 #if INF_ESC_CORE_ENABLE_RUNTIME_CONFIG_PUBLISHER

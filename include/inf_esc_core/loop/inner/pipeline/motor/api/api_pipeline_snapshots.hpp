@@ -10,7 +10,7 @@
  *
  * This header is POD-like and avoids the standard library.
  *
- * [placeholder-version: api_pipeline_snapshots.hpp v6]
+ * [placeholder-version: api_pipeline_snapshots.hpp v7]
  */
 
 #include <inf_esc_core/base/types.hpp>
@@ -42,6 +42,10 @@ namespace inf_esc_core::loop::inner::pipeline::motor::api {
         u16 poweroff_enter_counter = 0;
         u16 poweroff_release_counter = 0;
         u16 poweroff_hold_counter = 0;
+        u16 poweroff_prev_vbus_raw = 0;
+        u16 poweroff_prev_valid = 0;
+        u16 poweroff_drop_counter = 0;
+        u16 poweroff_brake_ramp_q15 = 0;
     };
 
     struct PipelineStateSnapshot {

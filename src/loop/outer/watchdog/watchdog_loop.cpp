@@ -3,10 +3,11 @@
  * @brief Watchdog loop implementation (Core).
  *
  * Responsibility:
- * - Drain events from Safety and push to the selected sink.
- * - Push latched SafetyState to the sink.
+ * - Drain events from Safety, convert them into UnifiedState records, and push
+ *   them to the selected sink.
+ * - Convert latched SafetyState into a UnifiedState record and push it to the sink.
  *
-* [placeholder-version: watchdog_loop.cpp v2]
+* [placeholder-version: watchdog_loop.cpp v4]
  */
 
 #include <inf_esc_core/loop/outer/watchdog/api_watchdog.hpp>
@@ -14,6 +15,41 @@
 
 namespace safety_api = inf_esc_core::loop::common::safety::api;
 namespace watchdog_api = inf_esc_core::loop::outer::watchdog::api;
+namespace unified_state_api = inf_esc_core::loop::outer::watchdog::unified_state::api;
+
+namespace {
+
+inf_esc_core::base::u32 g_watchdog_record_sequence = 0;
+bool g_watchdog_initialized = false;
+
+inline inf_esc_core::base::u32 next_record_sequence() noexcept {
+    ++g_watchdog_record_sequence;
+    return g_watchdog_record_sequence;
+}
+
+inline unified_state_api::UnifiedStateRecord sanitize_record(
+    const unified_state_api::UnifiedStateRecord& source) noexcept {
+    unified_state_api::UnifiedStateRecord sanitized = source;
+    sanitized.header.abi_rev = unified_state_api::kUnifiedStateAbiRev;
+    sanitized.header.sequence = next_record_sequence();
+    return sanitized;
+}
+
+inline inf_esc_core::base::u8 publish_record_to_sink(
+    const unified_state_api::UnifiedStateRecord& source) noexcept {
+    if (!g_watchdog_initialized) {
+        return 0u;
+    }
+    if (source.header.payload_size > unified_state_api::kUnifiedStatePayloadBytes) {
+        return 0u;
+    }
+
+    const auto sanitized = sanitize_record(source);
+    watchdog_api::detail::inf_esc_core_watchdog_sink_on_record(&sanitized);
+    return 1u;
+}
+
+} // namespace
 
 extern "C" {
 
@@ -22,7 +58,10 @@ void inf_esc_core_watchdog_init() noexcept {
     void (*volatile rev)() noexcept = &watchdog_api::detail::inf_esc_core_watchdog_sink_api_rev_1;
     (void)rev;
 
+    g_watchdog_initialized = false;
+    g_watchdog_record_sequence = 0;
     watchdog_api::detail::inf_esc_core_watchdog_sink_init();
+    g_watchdog_initialized = true;
 }
 
 void inf_esc_core_watchdog_tick(inf_esc_core::base::u32 max_events_per_tick) noexcept {
@@ -31,7 +70,9 @@ void inf_esc_core_watchdog_tick(inf_esc_core::base::u32 max_events_per_tick) noe
 
     // 1) DRAIN EVENTS
     while (safety_api::pop_event(event) != 0) {
-        watchdog_api::detail::inf_esc_core_watchdog_sink_on_event(&event);
+        const auto record =
+            unified_state_api::make_safety_event_record(event, next_record_sequence());
+        watchdog_api::detail::inf_esc_core_watchdog_sink_on_record(&record);
 
         count++;
         if (max_events_per_tick > 0 && count >= max_events_per_tick) {
@@ -42,7 +83,17 @@ void inf_esc_core_watchdog_tick(inf_esc_core::base::u32 max_events_per_tick) noe
     // 2) PUSH LATCHED STATE
     safety_api::SafetyState state{};
     safety_api::get_state(state);
-    watchdog_api::detail::inf_esc_core_watchdog_sink_on_state(&state);
+    const auto record =
+        unified_state_api::make_safety_state_record(state, next_record_sequence());
+    watchdog_api::detail::inf_esc_core_watchdog_sink_on_record(&record);
+}
+
+inf_esc_core::base::u8 inf_esc_core_watchdog_publish_record(
+    const unified_state_api::UnifiedStateRecord* record) noexcept {
+    if (!record) {
+        return 0u;
+    }
+    return publish_record_to_sink(*record);
 }
 
 } // extern "C"

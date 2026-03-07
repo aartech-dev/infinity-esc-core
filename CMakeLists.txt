@@ -1,7 +1,7 @@
 # Top-level CMake for Infinity-ESC Core (modular board structure)
 # All comments are in English (per project rules).
 #
-# [placeholder-version: CMakeLists.txt v21]
+# [placeholder-version: CMakeLists.txt v23]
 
 cmake_minimum_required(VERSION 3.27)
 
@@ -73,14 +73,29 @@ if (NOT INF_ESC_CORE_OUTER_WATCHDOG_MAX_EVENTS MATCHES "^[0-9]+$")
     message(FATAL_ERROR
             "INF_ESC_CORE_OUTER_WATCHDOG_MAX_EVENTS must be a non-negative integer.")
 endif ()
+set(INF_ESC_CORE_WATCHDOG_CAPTURE_CAPACITY "64" CACHE STRING
+        "UnifiedState capture ring capacity when INF_ESC_CORE_WATCHDOG_SINK=capture.")
+if (NOT INF_ESC_CORE_WATCHDOG_CAPTURE_CAPACITY MATCHES "^[1-9][0-9]*$")
+    message(FATAL_ERROR
+            "INF_ESC_CORE_WATCHDOG_CAPTURE_CAPACITY must be a positive integer.")
+endif ()
 if(INFINITY_BUILD_MCU)
     set(_inf_esc_default_watchdog_sink "local")
 else()
     set(_inf_esc_default_watchdog_sink "null")
 endif()
 set(INF_ESC_CORE_WATCHDOG_SINK "${_inf_esc_default_watchdog_sink}" CACHE STRING
-        "Watchdog sink backend (local|null)")
-set_property(CACHE INF_ESC_CORE_WATCHDOG_SINK PROPERTY STRINGS local null)
+        "Watchdog sink backend (local|null|capture)")
+set_property(CACHE INF_ESC_CORE_WATCHDOG_SINK PROPERTY STRINGS local null capture)
+option(INF_ESC_CORE_MOTOR_TRACE "Enable motor determinism trace module" ON)
+if(INFINITY_BUILD_MCU)
+    set(_inf_esc_default_motor_trace_sink "local")
+else()
+    set(_inf_esc_default_motor_trace_sink "null")
+endif()
+set(INF_ESC_CORE_MOTOR_TRACE_SINK "${_inf_esc_default_motor_trace_sink}" CACHE STRING
+        "Motor trace sink backend (local|null|unified_state)")
+set_property(CACHE INF_ESC_CORE_MOTOR_TRACE_SINK PROPERTY STRINGS local null unified_state)
 option(INF_ESC_CORE_MOTOR_SENSORS_OVERRIDE "Override Core motor sensors selection" OFF)
 
 # Motor sensors unified API revision gate.
@@ -133,6 +148,7 @@ unset(_inf_esc_default_adc_input_backend)
 unset(_inf_esc_default_sensors_backend)
 unset(_inf_esc_default_board_backend)
 unset(_inf_esc_default_watchdog_sink)
+unset(_inf_esc_default_motor_trace_sink)
 
 # Sensorless startup module selection (compile-time, optional).
 option(INF_ESC_CORE_STARTUP_SENSORLESS "Enable sensorless startup module (Core)" OFF)
@@ -191,6 +207,11 @@ if(INF_ESC_CORE_PIPELINE STREQUAL "motor")
             $<TARGET_OBJECTS:inf_esc_core_motor_modulation_obj>
             $<TARGET_OBJECTS:inf_esc_core_motor_startup_obj>
     )
+    if(INF_ESC_CORE_MOTOR_TRACE)
+        target_sources(inf_esc_core PRIVATE
+                $<TARGET_OBJECTS:inf_esc_core_motor_trace_obj>
+        )
+    endif()
 else()
     message(FATAL_ERROR "Unsupported INF_ESC_CORE_PIPELINE for Core: ${INF_ESC_CORE_PIPELINE}")
 endif()
@@ -287,13 +308,22 @@ inf_esc_core_fail_on_libatomic()
 # -----------------------------
 # Diagnostics
 # -----------------------------
+set(_inf_esc_input_summary "${INF_ESC_CORE_INPUT_BACKEND}")
+if (INF_ESC_CORE_INPUT_BACKEND STREQUAL "dshot")
+    set(_inf_esc_input_summary "${INF_ESC_CORE_INPUT_BACKEND}@${INF_ESC_CORE_DSHOT_RATE}")
+endif ()
+
 message(STATUS "INF_ESC_CORE_PIPELINE      = ${INF_ESC_CORE_PIPELINE}")
-message(STATUS "INF_ESC_CORE_INPUT_BACKEND = ${INF_ESC_CORE_INPUT_BACKEND}")
-message(STATUS "INF_ESC_CORE_DSHOT_RATE    = ${INF_ESC_CORE_DSHOT_RATE}")
+message(STATUS "INF_ESC_CORE_INPUT         = ${_inf_esc_input_summary}")
 message(STATUS "INF_ESC_CORE_ADC_INPUT_BACKEND = ${INF_ESC_CORE_ADC_INPUT_BACKEND}")
 message(STATUS "INF_ESC_CORE_SAFETY_BACKEND    = ${INF_ESC_CORE_SAFETY_BACKEND}")
 message(STATUS "INF_ESC_CORE_OUTER_WATCHDOG    = ${INF_ESC_CORE_OUTER_WATCHDOG}")
 message(STATUS "INF_ESC_CORE_WATCHDOG_SINK     = ${INF_ESC_CORE_WATCHDOG_SINK}")
+if (INF_ESC_CORE_WATCHDOG_SINK STREQUAL "capture")
+    message(STATUS "INF_ESC_CORE_WATCHDOG_CAPTURE_CAPACITY = ${INF_ESC_CORE_WATCHDOG_CAPTURE_CAPACITY}")
+endif ()
+message(STATUS "INF_ESC_CORE_MOTOR_TRACE       = ${INF_ESC_CORE_MOTOR_TRACE}")
+message(STATUS "INF_ESC_CORE_MOTOR_TRACE_SINK  = ${INF_ESC_CORE_MOTOR_TRACE_SINK}")
 message(STATUS "INF_ESC_CORE_SENSORS_BACKEND   = ${INF_ESC_CORE_SENSORS_BACKEND}")
 message(STATUS "INF_ESC_CORE_MOTOR_SENSORS_API_REV = ${INF_ESC_CORE_MOTOR_SENSORS_API_REV}")
 message(STATUS "INF_ESC_CORE_BOARD_BACKEND     = ${INF_ESC_CORE_BOARD_BACKEND}")
@@ -305,6 +335,7 @@ message(STATUS "INF_ESC_CORE_BOOTLOADER_BACKEND = ${INF_ESC_CORE_BOOTLOADER_BACK
 message(STATUS "INF_ESC_PLATFORM_HAL = ${INF_ESC_PLATFORM_HAL}")
 message(STATUS "INFINITY_BUILD_MCU    = ${INFINITY_BUILD_MCU}")
 message(STATUS "EMIT_DEBUG_ARTIFACTS  = ${EMIT_DEBUG_ARTIFACTS}")
+unset(_inf_esc_input_summary)
 
 # -----------------------------
 # Optional: Host tests

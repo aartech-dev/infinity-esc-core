@@ -1,0 +1,19 @@
+{
+  "format": "tester_request_v1",
+  "request_id": "docker-workspace-chains-smoke",
+  "metadata": {
+    "purpose": "tester smoke for workspace-owned validator chains"
+  },
+  "test": {
+    "type": "Release",
+    "generator": "Ninja",
+    "include_native_ctest": false,
+    "auto_workspace_chains": true,
+    "workspace_chains": [
+      "boards__private__infinity-esc-board-private-remora__tests__validator__run_validator_smoke",
+      "boards__public__infinity-esc-board-public-remora__tests__validator__run_validator_smoke"
+    ],
+    "infinity_build_mcu": false,
+    "infinity_build_host_tests": false
+  }
+}

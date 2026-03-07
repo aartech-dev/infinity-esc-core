@@ -11,7 +11,7 @@
  * - Expensive derivations are precomputed on the publisher side (Outer).
  * - Inner consumes precomputed values with constant-time math (mul + clamp).
  *
- * [placeholder-version: api_pipeline_config.hpp v7]
+ * [placeholder-version: api_pipeline_config.hpp v10]
  */
 
 #include <inf_esc_core/base/types.hpp>
@@ -139,11 +139,27 @@ namespace inf_esc_core::loop::inner::pipeline::api {
         u16 brake_profile_count = 0; // Number of valid entries in brake_profiles[].
         MotorBrakeProfileConfig brake_profiles[kMotorBrakeProfileCapacity]{};
 
+        // Motor run gate threshold.
+        // If > 0, startup and drive are blocked while vbus_raw < motor_start_vbus_raw.
+        u16 motor_start_vbus_raw = 0;
+        // If non-zero, poweroff state follows motor_start_vbus_raw gate directly:
+        // - vbus < motor_start_vbus_raw  => poweroff active
+        // - vbus >= motor_start_vbus_raw => poweroff inactive
+        u16 poweroff_follow_motor_start = 0;
+
         // Power-off brake policy (vbus-based, independent of input).
+        // Entry requires:
+        // - vbus <= poweroff_brake_enter_vbus_raw, and
+        // - either vbus <= poweroff_brake_hard_vbus_raw OR fast drop confirmation.
         u16 poweroff_brake_enter_vbus_raw   = 0;
         u16 poweroff_brake_release_vbus_raw = 0;
+        u16 poweroff_brake_hard_vbus_raw    = 0;
+        u16 poweroff_brake_drop_min_raw     = 0;
+        u16 poweroff_brake_drop_ticks       = 1;
         u16 poweroff_brake_strength_q15     = 0;
         u16 poweroff_brake_itotal_min_raw   = 0;
+        u16 poweroff_brake_ramp_ticks       = 0;
+        u16 poweroff_brake_ramp_step_q15    = 0;   // Precomputed: 32767 / poweroff_brake_ramp_ticks
         u16 poweroff_brake_enter_ticks      = 2;
         u16 poweroff_brake_release_ticks    = 32;
         u16 poweroff_brake_hold_ticks       = 96;
@@ -296,6 +312,23 @@ namespace inf_esc_core::loop::inner::pipeline::api {
         }
         if (cfg.motor.brake_release_ramp_step_q15 == 0) {
             cfg.motor.brake_release_ramp_step_q15 = compute_step_q15_from_ticks(cfg.motor.brake_release_ramp_ticks);
+        }
+        if (cfg.motor.poweroff_brake_ramp_step_q15 == 0) {
+            cfg.motor.poweroff_brake_ramp_step_q15 = compute_step_q15_from_ticks(cfg.motor.poweroff_brake_ramp_ticks);
+        }
+
+        if (cfg.motor.motor_start_vbus_raw > 0 && cfg.motor.poweroff_brake_hard_vbus_raw == 0) {
+            cfg.motor.poweroff_brake_hard_vbus_raw = cfg.motor.motor_start_vbus_raw;
+        }
+        if (cfg.motor.poweroff_brake_hard_vbus_raw > cfg.motor.poweroff_brake_enter_vbus_raw) {
+            cfg.motor.poweroff_brake_enter_vbus_raw = cfg.motor.poweroff_brake_hard_vbus_raw;
+        }
+        if (cfg.motor.poweroff_brake_release_vbus_raw < cfg.motor.poweroff_brake_enter_vbus_raw) {
+            cfg.motor.poweroff_brake_release_vbus_raw = cfg.motor.poweroff_brake_enter_vbus_raw;
+        }
+        if (cfg.motor.poweroff_brake_hard_vbus_raw == 0
+            || cfg.motor.poweroff_brake_hard_vbus_raw > cfg.motor.poweroff_brake_enter_vbus_raw) {
+            cfg.motor.poweroff_brake_hard_vbus_raw = cfg.motor.poweroff_brake_enter_vbus_raw;
         }
 
         if (cfg.motor.brake_profile_count > kMotorBrakeProfileCapacity) {

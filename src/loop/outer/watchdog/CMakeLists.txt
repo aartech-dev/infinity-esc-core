@@ -1,7 +1,7 @@
 # Watchdog selection (OBJECT library).
 # All comments are in English (per project rules).
 #
-# [placeholder-version: src/loop/outer/watchdog/CMakeLists.txt v3]
+# [placeholder-version: src/loop/outer/watchdog/CMakeLists.txt v4]
 
 add_library(inf_esc_core_watchdog_obj OBJECT)
 
@@ -13,6 +13,28 @@ target_include_directories(inf_esc_core_watchdog_obj
 # Always include watchdog loop engine.
 target_sources(inf_esc_core_watchdog_obj PRIVATE
         watchdog_loop.cpp
+        watchdog_capture.cpp
+        watchdog_validation.cpp
+)
+
+if (CMAKE_CONFIGURATION_TYPES)
+    set(_inf_esc_validation_build_profile "MultiConfig")
+elseif (CMAKE_BUILD_TYPE)
+    set(_inf_esc_validation_build_profile "${CMAKE_BUILD_TYPE}")
+else ()
+    set(_inf_esc_validation_build_profile "Unknown")
+endif ()
+
+if (INF_ESC_CORE_WATCHDOG_SINK STREQUAL "capture")
+    set(_inf_esc_watchdog_capture_active 1)
+else ()
+    set(_inf_esc_watchdog_capture_active 0)
+endif ()
+
+target_compile_definitions(inf_esc_core_watchdog_obj PRIVATE
+        INF_ESC_CORE_WATCHDOG_CAPTURE_CAPACITY=${INF_ESC_CORE_WATCHDOG_CAPTURE_CAPACITY}
+        INF_ESC_CORE_VALIDATION_BUILD_PROFILE_NAME="${_inf_esc_validation_build_profile}"
+        INF_ESC_CORE_WATCHDOG_CAPTURE_ACTIVE=${_inf_esc_watchdog_capture_active}
 )
 
 # Override mode (engine-agnostic):
@@ -30,6 +52,9 @@ if (COMMAND inf_esc_extend_watchdog_sink_selection)
     inf_esc_extend_watchdog_sink_selection(inf_esc_core_watchdog_obj)
 endif ()
 
+unset(_inf_esc_validation_build_profile)
+unset(_inf_esc_watchdog_capture_active)
+
 if (NOT INF_ESC_CORE_WATCHDOG_SINK_OVERRIDE)
 
     if (NOT INF_ESC_CORE_WATCHDOG_SINK_SELECTED)
@@ -41,8 +66,12 @@ if (NOT INF_ESC_CORE_WATCHDOG_SINK_OVERRIDE)
             target_sources(inf_esc_core_watchdog_obj PRIVATE
                     watchdog_sink_null.cpp
             )
+        elseif (INF_ESC_CORE_WATCHDOG_SINK STREQUAL "capture")
+            target_sources(inf_esc_core_watchdog_obj PRIVATE
+                    watchdog_sink_capture.cpp
+            )
         else ()
-            message(FATAL_ERROR "Unsupported INF_ESC_CORE_WATCHDOG_SINK: ${INF_ESC_CORE_WATCHDOG_SINK} (allowed: local, null)")
+            message(FATAL_ERROR "Unsupported INF_ESC_CORE_WATCHDOG_SINK: ${INF_ESC_CORE_WATCHDOG_SINK} (allowed: local, null, capture)")
         endif ()
     endif ()
 

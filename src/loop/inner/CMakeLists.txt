@@ -1,7 +1,7 @@
 # Inner loop composition (OBJECT library).
 # All comments are in English (per project rules).
 #
-# [placeholder-version: src/loop/inner/CMakeLists.txt v5]
+# [placeholder-version: src/loop/inner/CMakeLists.txt v6]
 
 add_library(inf_esc_core_inner_loop_obj OBJECT)
 
@@ -22,6 +22,16 @@ if (INF_ESC_CORE_OUTER_WATCHDOG)
 else ()
     target_compile_definitions(inf_esc_core_inner_loop_obj PRIVATE
             INF_ESC_CORE_ENABLE_OUTER_WATCHDOG=0
+    )
+endif ()
+
+if (INF_ESC_CORE_MOTOR_TRACE)
+    target_compile_definitions(inf_esc_core_inner_loop_obj PRIVATE
+            INF_ESC_CORE_ENABLE_MOTOR_TRACE=1
+    )
+else ()
+    target_compile_definitions(inf_esc_core_inner_loop_obj PRIVATE
+            INF_ESC_CORE_ENABLE_MOTOR_TRACE=0
     )
 endif ()
 

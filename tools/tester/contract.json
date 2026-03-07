@@ -1,0 +1,13 @@
+{
+  "format": "tester_contract_v1",
+  "project": "inf_esc_core",
+  "adapter_version": "1",
+  "discover_command": [
+    "python3",
+    "tools/tester/discover.py"
+  ],
+  "test_command": [
+    "python3",
+    "tools/tester/test.py"
+  ]
+}

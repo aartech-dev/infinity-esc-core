@@ -85,6 +85,14 @@ Per-request output directory:
 - `ctest` when the generator exposes tests normally via `ctest`
 - `direct` when the adapter must launch selected test executables directly
 
+It also reports:
+- `test.available_workspace_chains`
+- `test.executed_workspace_chains`
+
+These are auto-discovered from mounted repos under:
+- `tests/validator/run_*.py`
+- `tests/tester/run_*.py`
+
 ## Local Example
 
 Compose-first command:
@@ -103,3 +111,5 @@ for later Jenkins usage as well.
 - The direct-executable fallback exists mainly for generators/environments where
   `ctest --show-only=json-v1` does not expose the selected tests even though the
   test binaries were built successfully.
+- Workspace-owned chains let each mounted repo contribute its own smoke or
+  validator runs without changing the tester container image.
