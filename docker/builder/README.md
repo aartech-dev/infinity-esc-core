@@ -1,25 +1,109 @@
-[placeholder-version: README.md v10]
+[placeholder-version: README.md v11]
 
-# Infinity ESC Core Builder (Docker)
-
-## Contents
-
-- [Purpose](#purpose)
-- [Quick Start](#quick-start)
-- [Inputs](#inputs)
-- [Multi-Repo Input](#multi-repo-input)
-- [Free-Form CMake Arguments](#free-form-cmake-arguments)
-- [Local Source Mode](#local-source-mode)
-- [Outputs](#outputs)
-- [Output Controls](#output-controls)
-- [Notes](#notes)
+# Infinity ESC Generic Builder (Docker)
 
 ## Purpose
 
-- Provide a minimal, isolated firmware build container for Core.
-- Allow free-form CMake parameters via env or a mounted params file.
+- Provide a stateless build container.
+- Keep the container generic: it must not know board families, product lines, or repo-specific build rules.
+- Delegate build discovery and execution to the checked-out repo via `tools/builder/contract.json`.
 
-## Quick Start
+## Architecture
+
+The container has two layers:
+
+1. Generic builder runtime
+   - fetches or mounts source trees
+   - reads request JSON files
+   - runs repo adapter commands
+   - writes root-level and per-request JSON outputs
+2. Repo adapter
+   - lives in the source tree
+   - tells the builder what the repo supports
+   - performs the actual configure/build/artifact copy flow
+
+## Inputs
+
+Source inputs:
+- `SOURCE_MODE=clone|local|mount|multi`
+- `SOURCE_SUBDIR=<relative path inside /work/src>` when the mounted workspace contains multiple repos
+- `REPO_URL`
+- `GIT_REF_TYPE=branch|tag|sha`
+- `GIT_REF`
+- `GIT_TAG_GLOB`
+- `GIT_DEPTH`
+- `REPOS` or `REPO_SPEC_FILE` for overlaying multiple repos into `/work/src`
+
+Request inputs:
+- `REQUEST_DIR=/mnt/request`
+- `REQUEST_FILE=/mnt/request/requests/example.json` for one explicit request
+- `REQUEST_GLOB=requests/*.json` for batch mode
+
+Fallback request inputs:
+- `EXTRA_CMAKE_ARGS`
+- `EXTRA_CMAKE_ARGS_FILE`
+- `BUILD_TYPE`
+- `CMAKE_GENERATOR`
+- `CMAKE_TOOLCHAIN_FILE`
+
+## Repo Contract
+
+Default contract path:
+
+```text
+tools/builder/contract.json
+```
+
+Contract example:
+
+```json
+{
+  "format": "builder_contract_v1",
+  "project": "inf_esc_core",
+  "discover_command": ["python3", "tools/builder/discover.py"],
+  "build_command": ["python3", "tools/builder/build.py"]
+}
+```
+
+The builder runs:
+
+- `discover_command --source-root <...> --output <...>`
+- `build_command --source-root <...> --request-file <...> --output-dir <...> --work-root <...>`
+
+## Request Model
+
+Preferred mode:
+- request JSON files under `/mnt/request/requests`
+
+Fallback mode:
+- no request files found -> builder synthesizes one request from env vars and free-form CMake args
+
+The container never interprets board-specific fields. Repo-specific meaning belongs to the adapter.
+
+## Outputs
+
+Root output files:
+- `capabilities.json`
+- `builder_manifest.json`
+
+Per-request output directory:
+- `/output/<request_id>/build_result.json`
+- `/output/<request_id>/build_status.json`
+- `/output/<request_id>/build.log`
+- copied artifacts in the same request directory
+
+This keeps every request in one directory only.
+
+## Request Attachments
+
+The generic builder supports stateless file-driven builds:
+
+- request JSON can point to attached files under `/mnt/request`
+- request JSON can also embed inline JSON/text payloads that the adapter materializes into files
+
+This is intended for future DB/form-driven build requests.
+
+## Local Example
 
 Build the image:
 
@@ -27,102 +111,21 @@ Build the image:
 docker build -t infinity-esc-core-builder:debian -f docker/builder/Dockerfile docker/builder
 ```
 
-Run in clone mode:
+Run against a local workspace root that contains multiple repos:
 
 ```bash
 docker run --rm \
-  -e SOURCE_MODE=clone \
-  -e GIT_REF_TYPE=branch \
-  -e GIT_REF=latest \
+  -e SOURCE_MODE=local \
+  -e SOURCE_SUBDIR=infinity-esc-core \
+  -e REQUEST_DIR=/mnt/request \
+  -e REQUEST_GLOB=requests/*.json \
+  -v "$(pwd)/..:/mnt/local:ro" \
+  -v "$(pwd)/docker/builder/requests:/mnt/request:ro" \
   -v "$(pwd)/artifacts:/output" \
   infinity-esc-core-builder:debian
 ```
 
-## Inputs
-
-Core inputs:
-- SOURCE_MODE: clone | local | mount
-- BOARDS: auto or comma-separated list
-- BUILD_TYPE: Release by default
-- INFINITY_BUILD_EXAMPLES: ON or OFF (default ON)
-
-Repo selection inputs:
-- REPO_URL
-- GIT_REF_TYPE: branch | tag | sha
-- GIT_REF
-- GIT_TAG_GLOB
-- GIT_DEPTH
-
-## Multi-Repo Input
-
-Use REPOS or REPO_SPEC_FILE to load multiple repos or local folders.
-Each line uses the format:
-
-```
-<source>|<dest>
-```
-
-Examples:
-
-```
-https://gitlab.com/slotracing/infinity-racing/infinity-esc/infinity-esc-core.git|/work/src
-/mnt/local/remora|/work/src/boards/public/remora
-```
-
-Notes:
-- When REPOS or REPO_SPEC_FILE is set, SOURCE_MODE is ignored.
-- Repos are merged in order. Later entries can override earlier files.
-- Example file: docker/builder/params/repos.txt
-
-## Free-Form CMake Arguments
-
-Use one of the following:
-- EXTRA_CMAKE_ARGS for inline flags.
-- EXTRA_CMAKE_ARGS_FILE for a mounted file with one argument per line.
-
-Params file rules:
-- One argument per line.
-- Empty lines and lines starting with # are ignored.
-- Example line: -DINF_ESC_CORE_INPUT_BACKEND=host_stub
-
-## Local Source Mode
-
-- SOURCE_MODE=local expects a bind mount to /mnt/local with a full repo.
-- docker-compose.yml uses SOURCE_MODE=local by default.
-
-## Outputs
-
-- Artifacts are written under /output and cleaned by postbuild-clean.sh.
-- Each board produces a single output path (no mode matrix).
-- build_info.json is generated when enabled.
-- manifest.json is generated by the builder.
-- build_status.json is generated per board.
-- build.log is written per board.
-
-## Output Controls
-
-Packaging and upload:
-- OUTPUT_TARGET: local | remote
-- OUTPUT_ARCHIVE_MODE: auto | always | never
-- OUTPUT_ARCHIVE_FORMAT: tgz | zip
-- OUTPUT_UPLOAD_COMMAND: custom upload command (optional)
-
-File selection and naming:
-- OUTPUT_FILES_MODE: firmware_only | full
-- FW_OUTPUT_NAME: custom firmware filename (default firmware.bin)
-- EMIT_BUILD_INFO: auto | on | off
-
-Manifest fields:
-- MANIFEST_PROJECT
-- MANIFEST_VERSION
-- MANIFEST_COMPILER
-- MANIFEST_PACKAGES
-- MANIFEST_COMMIT
-
-Status output:
-- BUILD_STATUS_FILE: override build status filename (default build_status.json)
-
 ## Notes
 
-- The container is execution-only. Validation belongs to the caller.
-- Use OUTPUT_TARGET=remote to enable automatic archive creation.
+- The container is execution-only. Build semantics come from the repo adapter.
+- If no request file exists and no fallback args are usable, the adapter is expected to fail fast.

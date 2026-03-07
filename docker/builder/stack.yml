@@ -12,8 +12,9 @@ services:
       GIT_REF_TYPE: "branch"
       GIT_REF: "latest"
       GIT_TAG_GLOB: "v*"
-      BOARDS: "auto"
       OUTPUT_DIR: "/output"
+      REQUEST_DIR: "/mnt/request"
+      REQUEST_GLOB: "requests/*.json"
       EXTRA_CMAKE_ARGS: ""
       EXTRA_CMAKE_ARGS_FILE: ""
     volumes:
@@ -21,6 +22,10 @@ services:
         source: artifacts
         target: /output
         read_only: false
+      - type: bind
+        source: requests
+        target: /mnt/request
+        read_only: true
     networks:
       - default
     deploy:

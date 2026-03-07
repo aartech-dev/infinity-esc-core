@@ -1,27 +1,28 @@
-version: "3.9"
-# [placeholder-version: docker-compose.yml v2]
+# [placeholder-version: docker-compose.yml v3]
 
 services:
   esc-builder:
     image: infinity-esc-core-builder:debian
     build:
-      context: docker/builder
+      context: .
       dockerfile: Dockerfile
     container_name: infinity-esc-builder
     restart: "no"
 
     environment:
       SOURCE_MODE: "local"
+      SOURCE_SUBDIR: "infinity-esc-core"
       REPO_URL: "https://gitlab.com/slotracing/infinity-racing/infinity-esc/infinity-esc-core.git"
       GIT_REF_TYPE: "branch"
       GIT_REF: "latest"
       GIT_TAG_GLOB: "v*"
       GIT_DEPTH: "1"
 
-      BOARDS: "auto"
       BUILD_TYPE: "Release"
       CMAKE_GENERATOR: "Ninja"
       OUTPUT_DIR: "/output"
+      REQUEST_DIR: "/mnt/request"
+      REQUEST_GLOB: "requests/*.json"
       EXTRA_CMAKE_ARGS: ""
       EXTRA_CMAKE_ARGS_FILE: "/mnt/params/cmake_args.txt"
 
@@ -29,7 +30,7 @@ services:
 
     volumes:
       - type: bind
-        source: .
+        source: ../../..
         target: /mnt/local
         read_only: true
       - type: bind
@@ -37,7 +38,11 @@ services:
         target: /output
         read_only: false
       - type: bind
-        source: docker/builder/params
+        source: requests
+        target: /mnt/request
+        read_only: true
+      - type: bind
+        source: params
         target: /mnt/params
         read_only: true
 

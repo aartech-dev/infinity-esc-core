@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1
 # [placeholder-version: Dockerfile v6]
 
 FROM debian:trixie-slim
@@ -74,6 +74,7 @@ EOF
 
 ENV REPO_URL="https://gitlab.com/slotracing/infinity-racing/infinity-esc/infinity-esc-core.git" \
     SOURCE_MODE="clone" \
+    SOURCE_SUBDIR="" \
     GIT_FETCH_MODE="archive" \
     GIT_REF_TYPE="branch" \
     GIT_REF="latest" \
@@ -81,10 +82,13 @@ ENV REPO_URL="https://gitlab.com/slotracing/infinity-racing/infinity-esc/infinit
     GIT_DEPTH="1" \
     REPOS="" \
     REPO_SPEC_FILE="" \
-    BOARDS="auto" \
     BUILD_TYPE="Release" \
     CMAKE_GENERATOR="Ninja" \
     OUTPUT_DIR="/output" \
+    REQUEST_DIR="/mnt/request" \
+    REQUEST_FILE="" \
+    REQUEST_GLOB="requests/*.json" \
+    BUILDER_CONTRACT_FILE="" \
     NICE_LEVEL="0" \
     IONICE_CLASS="2" \
     IONICE_PRIORITY="0" \
@@ -107,9 +111,10 @@ ENV REPO_URL="https://gitlab.com/slotracing/infinity-racing/infinity-esc/infinit
 
 COPY preflight.sh  /usr/local/bin/preflight.sh
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY builder_driver.py /usr/local/bin/builder_driver.py
 COPY postbuild-clean.sh /usr/local/bin/postbuild-clean.sh
-RUN chmod +x /usr/local/bin/preflight.sh /usr/local/bin/entrypoint.sh /usr/local/bin/postbuild-clean.sh
+RUN chmod +x /usr/local/bin/preflight.sh /usr/local/bin/entrypoint.sh /usr/local/bin/postbuild-clean.sh /usr/local/bin/builder_driver.py
 
-RUN sed -i 's/\r$//' /usr/local/bin/preflight.sh /usr/local/bin/entrypoint.sh /usr/local/bin/postbuild-clean.sh
+RUN sed -i 's/\r$//' /usr/local/bin/preflight.sh /usr/local/bin/entrypoint.sh /usr/local/bin/postbuild-clean.sh /usr/local/bin/builder_driver.py
 
 ENTRYPOINT ["entrypoint.sh"]
