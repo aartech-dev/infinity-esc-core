@@ -1,0 +1,40 @@
+{
+  "format": "builder_request_v1",
+  "request_id": "docker-angle-smoke",
+  "metadata": {
+    "purpose": "docker builder smoke for workspace overlays and engine angle generation"
+  },
+  "attachments": [
+    {
+      "source": "../attachments/engine/angle/generic.json",
+      "dest": "infinity-esc-engine/config/motor/angle/generic.json"
+    },
+    {
+      "source": "../attachments/engine/profile/generic.json",
+      "dest": "infinity-esc-engine/config/motor/profile/generic.json"
+    }
+  ],
+  "build": {
+    "type": "Release",
+    "generator": "Ninja",
+    "toolchain_file": "/usr/local/share/cmake/toolchains/arm-none-eabi-gcc.cmake",
+    "targets": ["inf_esc_core_motor_control_obj"],
+    "infinity_build_mcu": false,
+    "infinity_build_examples": false,
+    "infinity_enable_tests": false,
+    "output_files_mode": "full",
+    "cmake_cache": {
+      "INF_ESC_CORE_BOARD_ENTRY": "${WORKSPACE_ROOT}/boards/private/infinity-esc-board-private-remora/board.cmake",
+      "INF_ESC_ENGINE_ROOT": "${WORKSPACE_ROOT}/infinity-esc-engine",
+      "INF_ESC_ENGINE_MOTOR_ANGLE_PROFILE": "${WORKSPACE_ROOT}/infinity-esc-engine/config/motor/angle/generic.json",
+      "REMORA_BOARD": "v12",
+      "REMORA_UPDATE_ROUTE": "bootloader_transport",
+      "REMORA_PRIVATE_INPUT_BACKEND": "pwm",
+      "REMORA_PRIVATE_COMMUTATION_MODEL": "core_6step",
+      "REMORA_PRIVATE_ENABLE_TORQUE_SHAPE": false,
+      "REMORA_PRIVATE_ENABLE_BRAKE_INTENT": false,
+      "REMORA_PRIVATE_ENABLE_POWEROFF_BRAKE": false,
+      "REMORA_PRIVATE_ENABLE_ANGLE": true
+    }
+  }
+}
