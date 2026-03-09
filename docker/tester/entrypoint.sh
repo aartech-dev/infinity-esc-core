@@ -82,6 +82,38 @@ load_repo_specs(){
   echo "${lines[@]}"
 }
 
+request_uses_sources(){
+  python3 - <<'PY'
+import glob
+import json
+import os
+import sys
+from pathlib import Path
+
+request_file = os.environ.get("REQUEST_FILE", "").strip()
+paths: list[Path] = []
+if request_file:
+    paths = [Path(request_file)]
+else:
+    request_dir = Path(os.environ.get("REQUEST_DIR", "/mnt/request"))
+    request_glob = os.environ.get("REQUEST_GLOB", "requests/*.json")
+    if request_dir.is_dir():
+        paths = [Path(raw) for raw in sorted(glob.glob(str(request_dir / request_glob), recursive=True))]
+
+for path in paths:
+    if not path.is_file():
+        continue
+    try:
+        with path.open("r", encoding="utf-8") as handle:
+            data = json.load(handle)
+    except Exception:
+        continue
+    if isinstance(data, dict) and isinstance(data.get("sources"), list) and data["sources"]:
+        sys.exit(0)
+sys.exit(1)
+PY
+}
+
 resolve_ref(){
   case "$GIT_REF_TYPE" in
     branch)
@@ -189,10 +221,17 @@ fetch_multi_repos(){
 rm -rf /work/src /work/build /work/run 2>/dev/null || true
 mkdir -p /work/src /work/build /work/run "$OUTPUT_DIR"
 
+if request_uses_sources; then
+  SOURCE_MODE="request"
+fi
+
 if fetch_multi_repos; then
   SOURCE_MODE="multi"
 else
   case "$SOURCE_MODE" in
+    request)
+      log "[entrypoint] request-provided sources detected; skipping base source fetch"
+      ;;
     mount)
       [[ -d /work/src ]] || { log "[entrypoint] missing mounted /work/src"; exit 97; }
       log "[entrypoint] using mounted /work/src"

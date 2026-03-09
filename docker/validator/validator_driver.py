@@ -14,6 +14,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+try:
+    from request_sources import SourceContext, resolve_source_context
+except ImportError:
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "common"))
+    from request_sources import SourceContext, resolve_source_context
+
 
 def utc_now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -116,6 +122,7 @@ def default_request() -> dict[str, Any]:
 class RequestItem:
     request_id: str
     request_file: Path
+    request_data: dict[str, Any]
     generated: bool = False
 
 
@@ -132,7 +139,7 @@ def collect_requests(output_root: Path) -> list[RequestItem]:
             raise FileNotFoundError(f"REQUEST_FILE not found: {path}")
         data = load_json(path)
         request_id = str(data.get("request_id") or request_id_from_file(path))
-        return [RequestItem(request_id=request_id, request_file=path)]
+        return [RequestItem(request_id=request_id, request_file=path, request_data=data)]
 
     request_dir = Path(os.environ.get("REQUEST_DIR", "/mnt/request"))
     request_glob = os.environ.get("REQUEST_GLOB", "requests/*.json")
@@ -144,13 +151,14 @@ def collect_requests(output_root: Path) -> list[RequestItem]:
                 continue
             data = load_json(path)
             request_id = str(data.get("request_id") or request_id_from_file(path))
-            found.append(RequestItem(request_id=request_id, request_file=path))
+            found.append(RequestItem(request_id=request_id, request_file=path, request_data=data))
         if found:
             return found
 
     generated_request = output_root / "_generated_validation_request.json"
-    write_json(generated_request, default_request())
-    return [RequestItem(request_id="env-request", request_file=generated_request, generated=True)]
+    generated_data = default_request()
+    write_json(generated_request, generated_data)
+    return [RequestItem(request_id="env-request", request_file=generated_request, request_data=generated_data, generated=True)]
 
 
 def ensure_unique_request_ids(items: list[RequestItem]) -> list[RequestItem]:
@@ -162,7 +170,14 @@ def ensure_unique_request_ids(items: list[RequestItem]) -> list[RequestItem]:
         if counts[base] == 1:
             out.append(item)
             continue
-        out.append(RequestItem(request_id=f"{base}-{counts[base]}", request_file=item.request_file, generated=item.generated))
+        out.append(
+            RequestItem(
+                request_id=f"{base}-{counts[base]}",
+                request_file=item.request_file,
+                request_data=item.request_data,
+                generated=item.generated,
+            )
+        )
     return out
 
 
@@ -214,41 +229,76 @@ def write_fallback_validation_result(result_dir: Path, request_id: str, request_
     write_json(result_dir / "validation_result.json", data)
 
 
+def discover_context(
+    request: RequestItem,
+    fallback_workspace_root: Path,
+    fallback_source_root: Path,
+    context_root: Path,
+) -> SourceContext:
+    return resolve_source_context(
+        request=request.request_data,
+        request_file=request.request_file,
+        fallback_workspace_root=fallback_workspace_root,
+        fallback_source_root=fallback_source_root,
+        cache_root=context_root,
+    )
+
+
 def main() -> int:
     output_root = Path(os.environ["OUTPUT_DIR"]).resolve()
-    source_root = Path(os.environ["SOURCE_ROOT"]).resolve()
-    workspace_root = Path(os.environ.get("WORKSPACE_ROOT", str(source_root))).resolve()
+    fallback_source_root = Path(os.environ["SOURCE_ROOT"]).resolve()
+    fallback_workspace_root = Path(os.environ.get("WORKSPACE_ROOT", str(fallback_source_root))).resolve()
     output_root.mkdir(parents=True, exist_ok=True)
 
-    contract = load_contract(source_root)
-    capabilities_path = output_root / "validation_capabilities.json"
-    discover_rc = run_contract_command(
-        source_root=source_root,
-        contract=contract,
-        key="discover_command",
-        extra_args=["--workspace-root", str(workspace_root), "--source-root", str(source_root), "--output", str(capabilities_path)],
-        extra_env={"VALIDATOR_CONTRACT_PATH": str(contract["_path"])},
-    )
-    if discover_rc != 0:
-        log(f"[validator] discover failed with exit code {discover_rc}")
-        return discover_rc
-
     requests = ensure_unique_request_ids(collect_requests(output_root))
+    context_root = output_root / "_contexts"
+    context_cache: dict[str, tuple[SourceContext, dict[str, Any], Path]] = {}
+    context_request_ids: dict[str, list[str]] = {}
     manifest_entries: list[dict[str, Any]] = []
     failed = False
 
     for item in requests:
+        source_context = discover_context(
+            request=item,
+            fallback_workspace_root=fallback_workspace_root,
+            fallback_source_root=fallback_source_root,
+            context_root=context_root,
+        )
+        if source_context.context_id not in context_cache:
+            contract = load_contract(source_context.source_root)
+            context_capabilities_path = context_root / source_context.context_id / "validation_capabilities.json"
+            discover_rc = run_contract_command(
+                source_root=source_context.source_root,
+                contract=contract,
+                key="discover_command",
+                extra_args=[
+                    "--workspace-root",
+                    str(source_context.workspace_root),
+                    "--source-root",
+                    str(source_context.source_root),
+                    "--output",
+                    str(context_capabilities_path),
+                ],
+                extra_env={"VALIDATOR_CONTRACT_PATH": str(contract["_path"])},
+            )
+            if discover_rc != 0:
+                log(f"[validator] discover failed with exit code {discover_rc}")
+                return discover_rc
+            context_cache[source_context.context_id] = (source_context, contract, context_capabilities_path)
+        context_request_ids.setdefault(source_context.context_id, []).append(item.request_id)
+        _, contract, context_capabilities_path = context_cache[source_context.context_id]
+
         result_dir = output_root / item.request_id
         result_dir.mkdir(parents=True, exist_ok=True)
         rc = run_contract_command(
-            source_root=source_root,
+            source_root=source_context.source_root,
             contract=contract,
             key="validate_command",
             extra_args=[
                 "--workspace-root",
-                str(workspace_root),
+                str(source_context.workspace_root),
                 "--source-root",
-                str(source_root),
+                str(source_context.source_root),
                 "--request-file",
                 str(item.request_file),
                 "--output-dir",
@@ -277,19 +327,64 @@ def main() -> int:
                 "generated_request": item.generated,
                 "result_dir": str(result_dir),
                 "validation_result": str(result_path),
+                "capabilities": str(context_capabilities_path),
+                "source_context": {
+                    "context_id": source_context.context_id,
+                    "mode": source_context.mode,
+                    "workspace_root": str(source_context.workspace_root),
+                    "source_root": str(source_context.source_root),
+                    "primary_mount_as": source_context.primary_mount_as,
+                    "request_has_sources": source_context.request_has_sources,
+                    "sources": source_context.sources,
+                },
                 "status": status,
                 "exit_code": exit_code,
             }
         )
 
+    capabilities_path = output_root / "validation_capabilities.json"
+    if len(context_cache) == 1:
+        _, _, only_capabilities = next(iter(context_cache.values()))
+        write_json(capabilities_path, load_json(only_capabilities))
+    else:
+        write_json(
+            capabilities_path,
+            {
+                "format": "generic_validator_capabilities_index_v1",
+                "timestamp_utc": utc_now(),
+                "contexts": [
+                    {
+                        "context_id": context_id,
+                        "request_ids": context_request_ids.get(context_id, []),
+                        "capabilities": str(cap_path),
+                        "contract_file": str(contract["_path"]),
+                        "workspace_root": str(source_context.workspace_root),
+                        "source_root": str(source_context.source_root),
+                    }
+                    for context_id, (source_context, contract, cap_path) in context_cache.items()
+                ],
+            },
+        )
+
     manifest = {
         "format": "generic_validator_manifest_v1",
         "timestamp_utc": utc_now(),
-        "source_root": str(source_root),
-        "contract_file": str(contract["_path"]),
+        "source_root": str(fallback_source_root),
         "capabilities": str(capabilities_path),
         "request_count": len(manifest_entries),
         "status": "error" if failed else "ok",
+        "contexts": [
+            {
+                "context_id": context_id,
+                "request_ids": context_request_ids.get(context_id, []),
+                "contract_file": str(contract["_path"]),
+                "workspace_root": str(source_context.workspace_root),
+                "source_root": str(source_context.source_root),
+                "mode": source_context.mode,
+                "request_has_sources": source_context.request_has_sources,
+            }
+            for context_id, (source_context, contract, _) in context_cache.items()
+        ],
         "requests": manifest_entries,
     }
     write_json(output_root / "validator_manifest.json", manifest)

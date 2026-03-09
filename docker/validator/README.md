@@ -27,6 +27,7 @@ The container has two layers:
 Source inputs:
 - `SOURCE_MODE=clone|local|mount|multi`
 - `SOURCE_SUBDIR=<relative path inside /work/src>` when the mounted workspace contains multiple repos
+- `LOCAL_ROOT=/mnt/local` for request-driven `sources[].path` expansion
 - `REPO_URL`
 - `GIT_REF_TYPE=branch|tag|sha`
 - `GIT_REF`
@@ -38,6 +39,10 @@ Request inputs:
 - `REQUEST_DIR=/mnt/request`
 - `REQUEST_FILE=/mnt/request/requests/example.json` for one explicit request
 - `REQUEST_GLOB=requests/*.json` for batch mode
+
+Request JSON may define top-level `sources[]`; when present the runtime
+materializes the listed repos automatically and uses the first source as the
+primary repo.
 
 Fallback request inputs:
 - `VALIDATION_MODE`
@@ -86,6 +91,11 @@ Implemented now:
 - `artifact_inspect`
 - `build_inspect`
 
+`build_inspect` rebuilds firmware through the repo builder adapter. Because of
+that the validator image must include the same ARM bare-metal toolchain family
+as the builder image (`arm-none-eabi-gcc`, `arm-none-eabi-g++`, `objcopy`,
+newlib, and libstdc++ for bare metal).
+
 Reserved for later project work:
 - `existing_artifact_flash`
 - `build_flash_observe`
@@ -98,6 +108,10 @@ First-phase realistic scope on Windows Docker Desktop:
 
 Not assumed in-container in this phase:
 - direct USB/debug probe passthrough
+
+Core ships one public demo validator request:
+
+- `docker/validator/requests/requests/b01-public-demo-build-inspect.json`
 - direct serial-device ownership
 - pretending that flash/observe is safe without a host-side helper path
 
@@ -136,4 +150,6 @@ for later Jenkins usage as well.
 
 - The container is execution-only. Validation semantics come from the repo adapter.
 - `build_inspect` is expected to reuse the repo's builder adapter instead of duplicating build logic.
+- Rebuild the validator image after toolchain changes before expecting
+  `build_inspect` to work for MCU firmware requests.
 - Hardware-backed flash and observe flows stay out of this first validator step and are handled by later work.

@@ -27,6 +27,7 @@ The container has two layers:
 Source inputs:
 - `SOURCE_MODE=clone|local|mount|multi`
 - `SOURCE_SUBDIR=<relative path inside /work/src>` when the mounted workspace contains multiple repos
+- `LOCAL_ROOT=/mnt/local` for request-driven `sources[].path` expansion
 - `REPO_URL`
 - `GIT_REF_TYPE=branch|tag|sha`
 - `GIT_REF`
@@ -74,11 +75,17 @@ The builder runs:
 
 Preferred mode:
 - request JSON files under `/mnt/request/requests`
+- request may define top-level `sources[]`; when present the runtime materializes
+  the listed repos automatically and uses the first source as the primary repo
 
 Fallback mode:
 - no request files found -> builder synthesizes one request from env vars and free-form CMake args
 
 The container never interprets board-specific fields. Repo-specific meaning belongs to the adapter.
+
+Core ships one public demo request:
+
+- `docker/builder/requests/requests/b01-public-demo-firmware.json`
 
 ## Outputs
 

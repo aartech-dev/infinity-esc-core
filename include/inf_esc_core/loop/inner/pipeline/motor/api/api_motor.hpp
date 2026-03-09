@@ -20,6 +20,9 @@ namespace inf_esc_core::loop::inner::pipeline::motor::api {
   using base::u16;
   using base::u32;
 
+  static constexpr u16 kControlFlagMotorRunBlocked = (1u << 0);
+  static constexpr u16 kControlFlagPoweroffActive = (1u << 1);
+
   struct InputSnapshot {
     u16 command_q15 = 0; // [0..32767] (Q15)
     u16 flags = 0;

@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# [placeholder-version: Dockerfile v1]
+# [placeholder-version: Dockerfile v2]
 
 FROM debian:trixie-slim
 
@@ -20,6 +20,10 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
         cmake \
         ninja-build \
         pkg-config \
+        gcc-arm-none-eabi \
+        binutils-arm-none-eabi \
+        libnewlib-arm-none-eabi \
+        libstdc++-arm-none-eabi-newlib \
         python3 \
         build-essential \
         rsync \
@@ -73,8 +77,9 @@ ENV REPO_URL="https://gitlab.com/slotracing/infinity-racing/infinity-esc/infinit
 COPY preflight.sh        /usr/local/bin/preflight.sh
 COPY entrypoint.sh       /usr/local/bin/entrypoint.sh
 COPY validator_driver.py /usr/local/bin/validator_driver.py
-RUN chmod +x /usr/local/bin/preflight.sh /usr/local/bin/entrypoint.sh /usr/local/bin/validator_driver.py
+COPY request_sources.py /usr/local/bin/request_sources.py
+RUN chmod +x /usr/local/bin/preflight.sh /usr/local/bin/entrypoint.sh /usr/local/bin/validator_driver.py /usr/local/bin/request_sources.py
 
-RUN sed -i 's/\r$//' /usr/local/bin/preflight.sh /usr/local/bin/entrypoint.sh /usr/local/bin/validator_driver.py
+RUN sed -i 's/\r$//' /usr/local/bin/preflight.sh /usr/local/bin/entrypoint.sh /usr/local/bin/validator_driver.py /usr/local/bin/request_sources.py
 
 ENTRYPOINT ["entrypoint.sh"]

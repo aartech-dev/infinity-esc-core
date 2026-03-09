@@ -30,6 +30,7 @@ add_subdirectory(sensors)
 add_subdirectory(commutation)
 add_subdirectory(control)
 add_subdirectory(modulation)
+add_subdirectory(apply_actuation)
 add_subdirectory(startup)
 if (INF_ESC_CORE_MOTOR_TRACE)
     add_subdirectory(trace)
@@ -51,5 +52,6 @@ target_link_libraries(inf_esc_core_motor_pipeline
         inf_esc_core_motor_scheme_obj
         inf_esc_core_motor_control_obj
         inf_esc_core_motor_modulation_obj
+        inf_esc_core_motor_apply_actuation_obj
         inf_esc_core_motor_startup_obj
 )

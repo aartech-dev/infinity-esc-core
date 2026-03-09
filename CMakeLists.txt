@@ -205,6 +205,7 @@ if(INF_ESC_CORE_PIPELINE STREQUAL "motor")
             $<TARGET_OBJECTS:inf_esc_core_motor_scheme_obj>
             $<TARGET_OBJECTS:inf_esc_core_motor_control_obj>
             $<TARGET_OBJECTS:inf_esc_core_motor_modulation_obj>
+            $<TARGET_OBJECTS:inf_esc_core_motor_apply_actuation_obj>
             $<TARGET_OBJECTS:inf_esc_core_motor_startup_obj>
     )
     if(INF_ESC_CORE_MOTOR_TRACE)

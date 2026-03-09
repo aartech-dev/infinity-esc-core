@@ -16,26 +16,37 @@ target_include_directories(inf_esc_core_motor_sensors_obj
 # the unified motor sensors C symbols required by api_sensors.hpp.
 option(INF_ESC_CORE_MOTOR_SENSORS_OVERRIDE "Override Core motor sensors selection" OFF)
 
+# Optional extension hook for external repos.
+# If provided, it must select exactly one TU into inf_esc_core_motor_sensors_obj
+# and then set INF_ESC_CORE_MOTOR_SENSORS_SELECTED=ON (PARENT_SCOPE).
+set(INF_ESC_CORE_MOTOR_SENSORS_SELECTED OFF)
+
+if (COMMAND inf_esc_extend_motor_sensors_selection)
+    inf_esc_extend_motor_sensors_selection(inf_esc_core_motor_sensors_obj)
+endif ()
+
 if (NOT INF_ESC_CORE_MOTOR_SENSORS_OVERRIDE)
 
-    if (INF_ESC_CORE_SENSORS_BACKEND STREQUAL "hall")
-        target_sources(inf_esc_core_motor_sensors_obj PRIVATE
-                sensors_hall.cpp
-        )
-    elseif (INF_ESC_CORE_SENSORS_BACKEND STREQUAL "observer_fast")
-        target_sources(inf_esc_core_motor_sensors_obj PRIVATE
-                sensors_observer_fast.cpp
-        )
-    elseif (INF_ESC_CORE_SENSORS_BACKEND STREQUAL "observer_libm")
-        target_sources(inf_esc_core_motor_sensors_obj PRIVATE
-                sensors_observer.cpp
-        )
-    elseif (INF_ESC_CORE_SENSORS_BACKEND STREQUAL "observer_stub")
-        target_sources(inf_esc_core_motor_sensors_obj PRIVATE
-                sensors_observer_stub.cpp
-        )
-    else ()
-        message(FATAL_ERROR "Unsupported INF_ESC_CORE_SENSORS_BACKEND: ${INF_ESC_CORE_SENSORS_BACKEND} (allowed: hall, observer_fast, observer_libm, observer_stub)")
+    if (NOT INF_ESC_CORE_MOTOR_SENSORS_SELECTED)
+        if (INF_ESC_CORE_SENSORS_BACKEND STREQUAL "hall")
+            target_sources(inf_esc_core_motor_sensors_obj PRIVATE
+                    sensors_hall.cpp
+            )
+        elseif (INF_ESC_CORE_SENSORS_BACKEND STREQUAL "observer_fast")
+            target_sources(inf_esc_core_motor_sensors_obj PRIVATE
+                    sensors_observer_fast.cpp
+            )
+        elseif (INF_ESC_CORE_SENSORS_BACKEND STREQUAL "observer_libm")
+            target_sources(inf_esc_core_motor_sensors_obj PRIVATE
+                    sensors_observer.cpp
+            )
+        elseif (INF_ESC_CORE_SENSORS_BACKEND STREQUAL "observer_stub")
+            target_sources(inf_esc_core_motor_sensors_obj PRIVATE
+                    sensors_observer_stub.cpp
+            )
+        else ()
+            message(FATAL_ERROR "Unsupported INF_ESC_CORE_SENSORS_BACKEND: ${INF_ESC_CORE_SENSORS_BACKEND} (allowed: hall, observer_fast, observer_libm, observer_stub)")
+        endif ()
     endif ()
 
 endif ()

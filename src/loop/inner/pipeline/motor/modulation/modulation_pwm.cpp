@@ -34,15 +34,9 @@ void inf_esc_core_motor_modulation_step(
   if (!state || !frame) {
     return;
   }
+  (void)cfg;
 
-  const motor_api::PipelineConfigSnapshot default_cfg{};
-  const motor_api::PipelineConfigSnapshot* c = cfg ? cfg : &default_cfg;
-
-  const motor_api::u32 brake_mask =
-      (motor_api::kCfgFlagEnableBrakeIntent | motor_api::kCfgFlagEnablePoweroffBrake);
-  const bool brake_enabled = (c->motor.flags & brake_mask) != 0u;
-
-  const motor_api::u16 brake_strength = brake_enabled ? state->brake_strength_q15 : 0;
+  const motor_api::u16 brake_strength = state->brake_strength_q15;
   const motor_api::u16 drive = state->control.drive_q15;
 
   if (brake_strength > 0) {

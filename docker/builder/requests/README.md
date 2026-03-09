@@ -1,18 +1,27 @@
 # Request Volume
 
-Put build request JSON files under:
+Generic builder request convention.
+
+Put request JSON files under:
 
 ```text
 requests/*.json
 ```
 
-Optional attachments can live anywhere under this mounted tree. Request files can then
-refer to them with relative paths.
+Optional attachments can live anywhere under the mounted request tree and request
+files may refer to them with relative paths.
 
-Example:
+The runtime now supports top-level `sources[]` for request-driven workspace
+materialization:
 
-```text
-requests/b2.json
-attachments/engine/config/motor/profile/custom.json
-attachments/engine/config/motor/angle/custom.json
-```
+- `type=local` with `path`
+- `type=git` with `url` and optional `branch`, `tag` or `commit`
+- `mount_as` defines where the repo lands under `${WORKSPACE_ROOT}`
+- the first source is the primary repo and owns the builder contract
+
+Core keeps only a public sample/demo request pack here:
+
+- `requests/b01-public-demo-firmware.json`
+
+Product-, board- and Engine-specific request packs still belong in the
+consuming repo.

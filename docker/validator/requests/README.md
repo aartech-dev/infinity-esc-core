@@ -1,6 +1,6 @@
 # Validator Requests
 
-This directory contains example request files and optional attachments for the generic Docker validator.
+This directory contains only generic validator request examples.
 
 ## Layout
 
@@ -9,5 +9,10 @@ This directory contains example request files and optional attachments for the g
 
 ## Notes
 
-- `docker-artifact-inspect-smoke.json` is a container-safe smoke request that inspects an attached sample artifact.
-- `docker-build-inspect-smoke.json` demonstrates build-and-inspect by delegating the build stage to the repo builder adapter.
+- `docker-artifact-inspect-smoke.json` is a container-safe generic artifact-inspect smoke request.
+- requests may define top-level `sources[]`; when present the validator runtime
+  materializes the listed repos automatically and uses the first source as the
+  primary contract owner.
+- Core keeps only the public demo build-inspect sample here:
+  - `requests/b01-public-demo-build-inspect.json`
+- Product-, board- and Engine-specific build-inspect or flash flows belong in the consuming repo, not here.

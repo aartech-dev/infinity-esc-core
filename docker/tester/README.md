@@ -27,6 +27,7 @@ The container has two layers:
 Source inputs:
 - `SOURCE_MODE=clone|local|mount|multi`
 - `SOURCE_SUBDIR=<relative path inside /work/src>` when the mounted workspace contains multiple repos
+- `LOCAL_ROOT=/mnt/local` for request-driven `sources[].path` expansion
 - `REPO_URL`
 - `GIT_REF_TYPE=branch|tag|sha`
 - `GIT_REF`
@@ -38,6 +39,10 @@ Request inputs:
 - `REQUEST_DIR=/mnt/request`
 - `REQUEST_FILE=/mnt/request/requests/example.json` for one explicit request
 - `REQUEST_GLOB=requests/*.json` for batch mode
+
+Request JSON may define top-level `sources[]`; when present the runtime
+materializes the listed repos automatically and uses the first source as the
+primary repo.
 
 Fallback request inputs:
 - `BUILD_TYPE`
@@ -88,6 +93,10 @@ Per-request output directory:
 It also reports:
 - `test.available_workspace_chains`
 - `test.executed_workspace_chains`
+
+Core ships one public demo tester request:
+
+- `docker/tester/requests/requests/b01-public-demo-host-tests.json`
 
 These are auto-discovered from mounted repos under:
 - `tests/validator/run_*.py`

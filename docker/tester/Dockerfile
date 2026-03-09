@@ -73,8 +73,9 @@ ENV REPO_URL="https://gitlab.com/slotracing/infinity-racing/infinity-esc/infinit
 COPY preflight.sh      /usr/local/bin/preflight.sh
 COPY entrypoint.sh     /usr/local/bin/entrypoint.sh
 COPY tester_driver.py  /usr/local/bin/tester_driver.py
-RUN chmod +x /usr/local/bin/preflight.sh /usr/local/bin/entrypoint.sh /usr/local/bin/tester_driver.py
+COPY request_sources.py /usr/local/bin/request_sources.py
+RUN chmod +x /usr/local/bin/preflight.sh /usr/local/bin/entrypoint.sh /usr/local/bin/tester_driver.py /usr/local/bin/request_sources.py
 
-RUN sed -i 's/\r$//' /usr/local/bin/preflight.sh /usr/local/bin/entrypoint.sh /usr/local/bin/tester_driver.py
+RUN sed -i 's/\r$//' /usr/local/bin/preflight.sh /usr/local/bin/entrypoint.sh /usr/local/bin/tester_driver.py /usr/local/bin/request_sources.py
 
 ENTRYPOINT ["entrypoint.sh"]

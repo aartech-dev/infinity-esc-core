@@ -61,7 +61,7 @@ def copy_source_tree(workspace_root: Path, workspace_copy_root: Path) -> None:
             if name in {".git", ".venv", "__pycache__"}:
                 ignored.add(name)
                 continue
-            if name.startswith("build"):
+            if name == "build" or name.startswith("build-") or name.startswith("build_"):
                 ignored.add(name)
         return ignored
 

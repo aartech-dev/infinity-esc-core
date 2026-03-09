@@ -40,11 +40,3 @@ endif ()
 if (COMMAND inf_esc_extend_inner_loop_selection)
     inf_esc_extend_inner_loop_selection(inf_esc_core_inner_loop_obj)
 endif ()
-
-# Host builds must not require board/MCU repos.
-# Provide a stub implementation of the board apply ABI only for host builds.
-if (NOT INFINITY_BUILD_MCU)
-    target_sources(inf_esc_core_inner_loop_obj PRIVATE
-            board_apply_actuation_host_stub.cpp
-    )
-endif ()

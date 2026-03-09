@@ -12,6 +12,7 @@ services:
     environment:
       SOURCE_MODE: "local"
       SOURCE_SUBDIR: "infinity-esc-core"
+      LOCAL_ROOT: "/mnt/local"
       REPO_URL: "https://gitlab.com/slotracing/infinity-racing/infinity-esc/infinity-esc-core.git"
       GIT_REF_TYPE: "branch"
       GIT_REF: "latest"

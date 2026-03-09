@@ -375,6 +375,7 @@ def main() -> int:
             "WORKSPACE_ROOT": str(workspace_copy_root),
             "SOURCE_ROOT": str(workspace_source),
         }
+        toolchain_file = expand_placeholders(toolchain_file, placeholder_map)
         cmake_args = [expand_placeholders(arg, placeholder_map) for arg in cmake_args]
         for key, value in list(command_env.items()):
             command_env[key] = expand_placeholders(str(value), placeholder_map)

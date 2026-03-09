@@ -99,6 +99,7 @@ def main() -> int:
             "supports_structured_cmake_cache": True,
             "supports_attachment_overlays": True,
             "supports_generated_files": True,
+            "supports_request_sources": True,
             "supports_env_fallback_request": True,
         },
         "defaults": {
@@ -111,6 +112,7 @@ def main() -> int:
             "root_files": ["capabilities.json", "builder_manifest.json"],
             "per_request_files": ["build_result.json", "build_status.json", "build.log"],
             "artifact_directory_mode": "single_request_directory",
+            "multi_context_capabilities_index": True,
         },
         "discovery": {
             "has_top_level_cmake": top_cmake.is_file(),
@@ -119,6 +121,16 @@ def main() -> int:
             "engine": discover_engine_tools(workspace_root),
         },
         "request_schema": {
+            "source_fields": [
+                "sources[].type (local|git)",
+                "sources[].mount_as",
+                "sources[].path",
+                "sources[].url",
+                "sources[].branch",
+                "sources[].tag",
+                "sources[].commit",
+                "sources[].depth",
+            ],
             "build_fields": [
                 "type",
                 "generator",
@@ -143,6 +155,8 @@ def main() -> int:
                 "generated_files[].json",
             ],
             "path_placeholders": [
+                "${LOCAL_ROOT}",
+                "${REQUEST_ROOT}",
                 "${WORKSPACE_ROOT}",
                 "${SOURCE_ROOT}",
             ],

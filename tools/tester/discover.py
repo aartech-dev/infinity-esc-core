@@ -116,6 +116,7 @@ def main() -> int:
             "supports_structured_cmake_cache": True,
             "supports_attachment_overlays": True,
             "supports_generated_files": True,
+            "supports_request_sources": True,
             "supports_env_fallback_request": True,
         },
         "defaults": {
@@ -130,6 +131,7 @@ def main() -> int:
             "root_files": ["test_capabilities.json", "tester_manifest.json"],
             "per_request_files": ["test_result.json", "test_status.json", "test.log"],
             "artifact_directory_mode": "single_request_directory",
+            "multi_context_capabilities_index": True,
         },
         "discovery": {
             "has_top_level_cmake": top_cmake.is_file(),
@@ -138,6 +140,16 @@ def main() -> int:
             "workspace_test_chains": discover_workspace_test_chains(workspace_root),
         },
         "request_schema": {
+            "source_fields": [
+                "sources[].type (local|git)",
+                "sources[].mount_as",
+                "sources[].path",
+                "sources[].url",
+                "sources[].branch",
+                "sources[].tag",
+                "sources[].commit",
+                "sources[].depth",
+            ],
             "test_fields": [
                 "type",
                 "generator",
@@ -163,6 +175,8 @@ def main() -> int:
                 "generated_files[].json",
             ],
             "path_placeholders": [
+                "${LOCAL_ROOT}",
+                "${REQUEST_ROOT}",
                 "${WORKSPACE_ROOT}",
                 "${SOURCE_ROOT}",
             ],

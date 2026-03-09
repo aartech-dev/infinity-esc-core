@@ -10,7 +10,7 @@
  *
  * This header is POD-like and avoids the standard library.
  *
- * [placeholder-version: api_pipeline_snapshots.hpp v7]
+ * [placeholder-version: api_pipeline_snapshots.hpp v8]
  */
 
 #include <inf_esc_core/base/types.hpp>
@@ -26,26 +26,16 @@ namespace inf_esc_core::loop::inner::pipeline::motor::api {
     // Re-export shared config snapshot type for motor pipeline convenience.
     using PipelineConfigSnapshot = inf_esc_core::loop::inner::pipeline::api::PipelineConfigSnapshot;
 
-    // Re-export motor feature flags.
-    static constexpr u32 kCfgFlagEnableTorqueShape = inf_esc_core::loop::inner::pipeline::api::kMotorCfgFlagEnableTorqueShape;
-    static constexpr u32 kCfgFlagEnableBrakeIntent = inf_esc_core::loop::inner::pipeline::api::kMotorCfgFlagEnableBrakeIntent;
-    static constexpr u32 kCfgFlagEnableObserverConfig = inf_esc_core::loop::inner::pipeline::api::kMotorCfgFlagEnableObserverConfig;
-    static constexpr u32 kCfgFlagEnablePoweroffBrake = inf_esc_core::loop::inner::pipeline::api::kMotorCfgFlagEnablePoweroffBrake;
+    // Re-export Core-owned motor feature flags.
+    static constexpr u32 kCfgFlagEnableObserverConfig =
+        inf_esc_core::loop::inner::pipeline::api::kMotorCfgFlagEnableObserverConfig;
+
+    static constexpr u16 kControlStateWordCapacity =
+        inf_esc_core::loop::inner::pipeline::api::kMotorControlStateWordCapacity;
 
     struct PipelinePersistentState {
-        u16 brake_prev_command_q15 = 0;
-        u16 brake_filtered_command_q15 = 0;
-        u16 brake_ramp_state_q15 = 0;
-        u16 torque_limit_prev_q15 = 32767;
-
-        u16 poweroff_brake_active = 0;
-        u16 poweroff_enter_counter = 0;
-        u16 poweroff_release_counter = 0;
-        u16 poweroff_hold_counter = 0;
-        u16 poweroff_prev_vbus_raw = 0;
-        u16 poweroff_prev_valid = 0;
-        u16 poweroff_drop_counter = 0;
-        u16 poweroff_brake_ramp_q15 = 0;
+        u32 control_extension_schema = 0;
+        u32 control_extension_words[kControlStateWordCapacity]{};
     };
 
     struct PipelineStateSnapshot {

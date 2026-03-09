@@ -73,7 +73,8 @@ def main() -> int:
             "supports_generated_files": True,
             "supports_env_fallback_request": True,
             "supports_inline_build_request": True,
-            "supports_build_request_file": True
+            "supports_build_request_file": True,
+            "supports_request_sources": True
         },
         "modes": {
             "implemented": ["artifact_inspect", "build_inspect"],
@@ -89,7 +90,8 @@ def main() -> int:
         "outputs": {
             "root_files": ["validation_capabilities.json", "validator_manifest.json"],
             "per_request_files": ["validation_result.json", "validation_status.json", "validation.log", "artifact_report.json", "summary.md"],
-            "artifact_directory_mode": "single_request_directory"
+            "artifact_directory_mode": "single_request_directory",
+            "multi_context_capabilities_index": True
         },
         "integration": {
             "builder_contract_present": builder_contract.is_file(),
@@ -97,9 +99,10 @@ def main() -> int:
             "route_policy_files": discover_route_policy_files(workspace_root),
         },
         "request_schema": {
+            "source_fields": ["sources[].type (local|git)", "sources[].mount_as", "sources[].path", "sources[].url", "sources[].branch", "sources[].tag", "sources[].commit", "sources[].depth"],
             "validation_fields": ["mode", "artifact_path", "artifact_manifest", "expected_artifacts", "build_request_file", "build_request", "env"],
             "overlay_fields": ["attachments[].source", "attachments[].dest (workspace-relative)", "generated_files[].dest (workspace-relative)", "generated_files[].content", "generated_files[].json"],
-            "path_placeholders": ["${WORKSPACE_ROOT}", "${SOURCE_ROOT}"]
+            "path_placeholders": ["${LOCAL_ROOT}", "${REQUEST_ROOT}", "${WORKSPACE_ROOT}", "${SOURCE_ROOT}"]
         }
     }
     write_json(output_path, data)
