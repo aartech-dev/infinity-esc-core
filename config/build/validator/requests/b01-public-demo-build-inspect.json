@@ -1,0 +1,34 @@
+{
+  "format": "validator_request_v1",
+  "request_id": "b01-public-demo-build-inspect",
+  "metadata": {
+    "matrix_build": "B1",
+    "purpose": "validator build_inspect for public Remora firmware baseline",
+    "lane": "public_mit_hal"
+  },
+  "sources": [
+    {
+      "id": "core",
+      "type": "local",
+      "role": "primary",
+      "path": "${LOCAL_ROOT}/infinity-esc-core",
+      "mount_as": "infinity-esc-core"
+    },
+    {
+      "id": "boards",
+      "type": "local",
+      "path": "${LOCAL_ROOT}/boards",
+      "mount_as": "boards"
+    }
+  ],
+  "validation": {
+    "mode": "build_inspect",
+    "expected_artifacts": [
+      "firmware.bin",
+      "firmware.elf",
+      "firmware_layout.txt",
+      "CMakeCache.txt"
+    ],
+    "build_request_file": "${WORKSPACE_ROOT}/infinity-esc-core/config/build/builder/requests/b01-public-demo-firmware.json"
+  }
+}
