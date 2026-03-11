@@ -76,15 +76,39 @@ def bool_env(name: str, default: str) -> bool:
     return os.environ.get(name, default).strip().upper() == "ON"
 
 
+def safe_name(value: str, fallback: str) -> str:
+    out = []
+    for char in value.strip():
+        if char.isalnum() or char in ("-", "_", "."):
+            out.append(char)
+        else:
+            out.append("-")
+    return "".join(out).strip("-") or fallback
+
+
+def build_name_from_request(data: dict[str, Any], fallback_request_id: str) -> str:
+    explicit = str(data.get("build_name") or "").strip()
+    if explicit:
+        return safe_name(explicit, "build")
+    metadata = data.get("metadata", {})
+    if isinstance(metadata, dict):
+        matrix_build = str(metadata.get("matrix_build") or "").strip()
+        if matrix_build:
+            return safe_name(matrix_build, "build")
+    return safe_name(fallback_request_id, "build")
+
+
 def default_request() -> dict[str, Any]:
     targets = split_targets(os.environ.get("TARGETS", "all"))
     build_examples = os.environ.get("INFINITY_BUILD_EXAMPLES", "ON").strip().upper()
     if not targets:
         targets = ["firmware_elf"] if build_examples == "ON" else ["all"]
 
+    request_id = safe_name("env-request", "request")
     return {
         "format": "builder_request_v1",
-        "request_id": "env-request",
+        "request_id": request_id,
+        "build_name": safe_name(os.environ.get("BUILD_NAME", "").strip() or request_id, "build"),
         "metadata": {
             "origin": "docker_env_fallback",
         },
@@ -107,6 +131,7 @@ def default_request() -> dict[str, Any]:
 @dataclass
 class RequestItem:
     request_id: str
+    build_name: str
     request_file: Path
     request_data: dict[str, Any]
     generated: bool = False
@@ -114,7 +139,7 @@ class RequestItem:
 
 def request_id_from_file(path: Path) -> str:
     stem = path.stem.strip()
-    return stem or "request"
+    return safe_name(stem, "request")
 
 
 def collect_requests(output_root: Path) -> list[RequestItem]:
@@ -124,8 +149,9 @@ def collect_requests(output_root: Path) -> list[RequestItem]:
         if not path.is_file():
             raise FileNotFoundError(f"REQUEST_FILE not found: {path}")
         data = load_json(path)
-        request_id = str(data.get("request_id") or request_id_from_file(path))
-        return [RequestItem(request_id=request_id, request_file=path, request_data=data)]
+        request_id = safe_name(str(data.get("request_id") or request_id_from_file(path)), "request")
+        build_name = build_name_from_request(data, request_id)
+        return [RequestItem(request_id=request_id, build_name=build_name, request_file=path, request_data=data)]
 
     request_dir = Path(os.environ.get("REQUEST_DIR", "/mnt/request"))
     request_glob = os.environ.get("REQUEST_GLOB", "requests/*.json")
@@ -136,29 +162,41 @@ def collect_requests(output_root: Path) -> list[RequestItem]:
             if not path.is_file():
                 continue
             data = load_json(path)
-            request_id = str(data.get("request_id") or request_id_from_file(path))
-            found.append(RequestItem(request_id=request_id, request_file=path, request_data=data))
+            request_id = safe_name(str(data.get("request_id") or request_id_from_file(path)), "request")
+            build_name = build_name_from_request(data, request_id)
+            found.append(RequestItem(request_id=request_id, build_name=build_name, request_file=path, request_data=data))
         if found:
             return found
 
     generated_request = output_root / "_generated_request.json"
     generated_data = default_request()
     write_json(generated_request, generated_data)
-    return [RequestItem(request_id="env-request", request_file=generated_request, request_data=generated_data, generated=True)]
+    return [
+        RequestItem(
+            request_id=safe_name(str(generated_data.get("request_id") or "env-request"), "request"),
+            build_name=build_name_from_request(generated_data, "env-request"),
+            request_file=generated_request,
+            request_data=generated_data,
+            generated=True,
+        )
+    ]
 
 
-def ensure_unique_request_ids(items: list[RequestItem]) -> list[RequestItem]:
-    counts: dict[str, int] = {}
+def ensure_unique_request_items(items: list[RequestItem]) -> list[RequestItem]:
+    request_counts: dict[str, int] = {}
+    build_counts: dict[str, int] = {}
     out: list[RequestItem] = []
     for item in items:
-        base = item.request_id
-        counts[base] = counts.get(base, 0) + 1
-        if counts[base] == 1:
-            out.append(item)
-            continue
+        request_base = item.request_id
+        build_base = item.build_name
+        request_counts[request_base] = request_counts.get(request_base, 0) + 1
+        build_counts[build_base] = build_counts.get(build_base, 0) + 1
+        request_id = request_base if request_counts[request_base] == 1 else f"{request_base}-{request_counts[request_base]}"
+        build_name = build_base if build_counts[build_base] == 1 else f"{build_base}-{build_counts[build_base]}"
         out.append(
             RequestItem(
-                request_id=f"{base}-{counts[base]}",
+                request_id=request_id,
+                build_name=build_name,
                 request_file=item.request_file,
                 request_data=item.request_data,
                 generated=item.generated,
@@ -215,6 +253,7 @@ def run_contract_command(
 def write_fallback_build_result(
     result_dir: Path,
     request_id: str,
+    build_name: str,
     request_file: Path,
     return_code: int,
     error: str,
@@ -223,6 +262,7 @@ def write_fallback_build_result(
         "format": "builder_build_result_v1",
         "timestamp_utc": utc_now(),
         "request_id": request_id,
+        "build_name": build_name,
         "request_file": str(request_file),
         "status": "error",
         "exit_code": return_code,
@@ -231,7 +271,7 @@ def write_fallback_build_result(
         },
         "artifacts": [],
     }
-    write_json(result_dir / "build_result.json", data)
+    write_json(result_dir / "meta" / "build_result.json", data)
 
 
 def discover_context(
@@ -254,8 +294,10 @@ def main() -> int:
     fallback_source_root = Path(os.environ["SOURCE_ROOT"]).resolve()
     fallback_workspace_root = Path(os.environ.get("WORKSPACE_ROOT", str(fallback_source_root))).resolve()
     output_root.mkdir(parents=True, exist_ok=True)
+    artifacts_root = output_root / "artifacts"
+    artifacts_root.mkdir(parents=True, exist_ok=True)
 
-    requests = ensure_unique_request_ids(collect_requests(output_root))
+    requests = ensure_unique_request_items(collect_requests(output_root))
     context_root = output_root / "_contexts"
     context_cache: dict[str, tuple[SourceContext, dict[str, Any], Path]] = {}
     context_request_ids: dict[str, list[str]] = {}
@@ -295,7 +337,7 @@ def main() -> int:
         context_request_ids.setdefault(source_context.context_id, []).append(item.request_id)
         _, contract, context_capabilities_path = context_cache[source_context.context_id]
 
-        result_dir = output_root / item.request_id
+        result_dir = artifacts_root / item.build_name
         result_dir.mkdir(parents=True, exist_ok=True)
         rc = run_contract_command(
             source_root=source_context.source_root,
@@ -315,15 +357,17 @@ def main() -> int:
             ],
             extra_env={
                 "BUILDER_REQUEST_ID": item.request_id,
+                "BUILDER_BUILD_NAME": item.build_name,
                 "BUILDER_REQUEST_FILE": str(item.request_file),
                 "BUILDER_OUTPUT_DIR": str(result_dir),
             },
         )
-        result_path = result_dir / "build_result.json"
+        result_path = result_dir / "meta" / "build_result.json"
         if rc != 0 and not result_path.is_file():
             write_fallback_build_result(
                 result_dir=result_dir,
                 request_id=item.request_id,
+                build_name=item.build_name,
                 request_file=item.request_file,
                 return_code=rc,
                 error="adapter build command failed before emitting build_result.json",
@@ -339,6 +383,7 @@ def main() -> int:
         manifest_entries.append(
             {
                 "request_id": item.request_id,
+                "build_name": item.build_name,
                 "request_file": str(item.request_file),
                 "generated_request": item.generated,
                 "result_dir": str(result_dir),
@@ -386,6 +431,7 @@ def main() -> int:
         "format": "generic_builder_manifest_v1",
         "timestamp_utc": utc_now(),
         "source_root": str(fallback_source_root),
+        "artifacts_root": str(artifacts_root),
         "capabilities": str(capabilities_path),
         "request_count": len(manifest_entries),
         "status": "error" if failed else "ok",

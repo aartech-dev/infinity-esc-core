@@ -85,7 +85,7 @@ The container never interprets board-specific fields. Repo-specific meaning belo
 
 Core ships one public demo request:
 
-- `docker/builder/requests/requests/b01-public-demo-firmware.json`
+- `config/build/builder/requests/b01-public-demo-firmware.json`
 
 ## Outputs
 
@@ -94,12 +94,12 @@ Root output files:
 - `builder_manifest.json`
 
 Per-request output directory:
-- `/output/<request_id>/build_result.json`
-- `/output/<request_id>/build_status.json`
-- `/output/<request_id>/build.log`
-- copied artifacts in the same request directory
+- `/output/artifacts/<build_name>/meta/build_result.json`
+- `/output/artifacts/<build_name>/meta/build_status.json`
+- `/output/artifacts/<build_name>/logs/build.log`
+- copied firmware artifacts under `/output/artifacts/<build_name>/firmware`
 
-This keeps every request in one directory only.
+This keeps every build variation in one directory only while separating firmware, logs, and metadata.
 
 ## Request Attachments
 
@@ -127,7 +127,7 @@ docker run --rm \
   -e REQUEST_DIR=/mnt/request \
   -e REQUEST_GLOB=requests/*.json \
   -v "$(pwd)/..:/mnt/local:ro" \
-  -v "$(pwd)/docker/builder/requests:/mnt/request:ro" \
+  -v "$(pwd)/config/build/builder:/mnt/request:ro" \
   -v "$(pwd)/artifacts:/output" \
   infinity-esc-core-builder:debian
 ```

@@ -551,7 +551,11 @@ def run_builder_stage(source_root: Path, workspace_root_input: Path, request_wor
     env["BUILD_STATUS_FILE"] = "builder_status.json"
     command = [sys.executable, str(builder_script), "--workspace-root", str(workspace_root_input), "--source-root", str(source_root), "--request-file", str(build_request_path), "--output-dir", str(build_output_dir), "--work-root", str(build_work_root)]
     run_streaming(command, cwd=source_root, log_path=log_path, env=env)
-    result_path = build_output_dir / "build_result.json"
+    result_path = build_output_dir / "meta" / "build_result.json"
+    if not result_path.is_file():
+        legacy_result_path = build_output_dir / "build_result.json"
+        if legacy_result_path.is_file():
+            result_path = legacy_result_path
     if not result_path.is_file():
         raise FileNotFoundError(f"builder stage did not emit build_result.json: {result_path}")
     return {"request_file": str(build_request_path), "result_file": str(result_path), "result": load_json(result_path)}

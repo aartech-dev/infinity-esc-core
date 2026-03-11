@@ -18,6 +18,7 @@ Example:
 {
   "format": "builder_request_v1",
   "request_id": "example",
+  "build_name": "B1",
   "build": {
     "type": "Release",
     "generator": "Ninja",
@@ -43,6 +44,41 @@ Two overlay modes are supported:
 
 This is intended for future DB/form-driven payloads where the caller sends
 JSON content and the builder materializes it into the repo workspace before CMake runs.
+
+## Output layout
+
+The builder writes one build under one build root:
+
+```text
+<output>/artifacts/<build_name>/
+  firmware/
+  logs/
+  meta/
+```
+
+- `firmware/`: copied build artifacts such as `firmware.elf` and `firmware.bin`
+- `logs/`: streamed build log output
+- `meta/`: request copy, status, result JSON, and optional build metadata such as `CMakeCache.txt`
+
+## Remora release contract
+
+For Remora builds, board repos provide official release metadata through CMake:
+
+- `INF_ESC_FIRMWARE_ARTIFACT_ROLE`
+- `INF_ESC_FIRMWARE_IMAGE_LAYOUT`
+- `INF_ESC_FIRMWARE_RELEASE_FILENAME_TEMPLATE`
+- `INF_ESC_FIRMWARE_RELEASE_FILENAME`
+
+The builder validates that:
+
+- official release is `artifact_role=release`
+- official release is `image_layout=app`
+- bootloader/full-flash base is not accepted as release
+- exactly one official `.bin` is emitted for release
+- the emitted release filename matches board policy
+- the accepted official release file is recorded into `build_result.json`
+
+For Remora, the builder must not invent its own release filename.
 
 ## Path placeholders
 

@@ -106,11 +106,30 @@ if(DEFINED INF_ESC_FIRMWARE_FLASH_BASE_ADDR AND NOT "${INF_ESC_FIRMWARE_FLASH_BA
 else()
   set(_fw_flash_base "unknown")
 endif()
+if(DEFINED INF_ESC_FIRMWARE_ARTIFACT_ROLE AND NOT "${INF_ESC_FIRMWARE_ARTIFACT_ROLE}" STREQUAL "")
+  set(_fw_artifact_role "${INF_ESC_FIRMWARE_ARTIFACT_ROLE}")
+else()
+  set(_fw_artifact_role "release")
+endif()
+if(DEFINED INF_ESC_FIRMWARE_RELEASE_FILENAME_TEMPLATE
+    AND NOT "${INF_ESC_FIRMWARE_RELEASE_FILENAME_TEMPLATE}" STREQUAL "")
+  set(_fw_release_filename_template "${INF_ESC_FIRMWARE_RELEASE_FILENAME_TEMPLATE}")
+else()
+  set(_fw_release_filename_template "")
+endif()
+if(DEFINED INF_ESC_FIRMWARE_RELEASE_FILENAME AND NOT "${INF_ESC_FIRMWARE_RELEASE_FILENAME}" STREQUAL "")
+  set(_fw_release_filename "${INF_ESC_FIRMWARE_RELEASE_FILENAME}")
+else()
+  set(_fw_release_filename "")
+endif()
 
 file(WRITE "${FW_LAYOUT_PATH}"
   "linker_script=${_linker_script}\n"
   "image_layout=${_fw_image_layout}\n"
-  "flash_base=${_fw_flash_base}\n")
+  "artifact_role=${_fw_artifact_role}\n"
+  "flash_base=${_fw_flash_base}\n"
+  "official_release_filename_template=${_fw_release_filename_template}\n"
+  "official_release_filename=${_fw_release_filename}\n")
 
 set(_objcopy "${CMAKE_OBJCOPY}")
 if(NOT _objcopy)
@@ -148,4 +167,7 @@ message(STATUS "[Infinity-ESC] Firmware ELF: ${FW_ELF_PATH}")
 message(STATUS "[Infinity-ESC] Firmware layout file: ${FW_LAYOUT_PATH}")
 
 unset(_fw_image_layout)
+unset(_fw_artifact_role)
 unset(_fw_flash_base)
+unset(_fw_release_filename_template)
+unset(_fw_release_filename)

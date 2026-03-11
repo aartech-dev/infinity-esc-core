@@ -96,7 +96,7 @@ It also reports:
 
 Core ships one public demo tester request:
 
-- `docker/tester/requests/requests/b01-public-demo-host-tests.json`
+- `config/build/tester/requests/b01-public-demo-host-tests.json`
 
 These are auto-discovered from mounted repos under:
 - `tests/validator/run_*.py`

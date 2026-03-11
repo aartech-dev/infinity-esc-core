@@ -46,7 +46,7 @@ services:
         target: /output
         read_only: false
       - type: bind
-        source: requests
+        source: ../../config/build/validator
         target: /mnt/request
         read_only: true
 

@@ -23,8 +23,12 @@ services:
         target: /output
         read_only: false
       - type: bind
-        source: requests
+        source: ../../config/build/builder
         target: /mnt/request
+        read_only: true
+      - type: bind
+        source: ../../config/build/builder/params
+        target: /mnt/params
         read_only: true
     networks:
       - default

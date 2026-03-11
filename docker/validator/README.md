@@ -111,7 +111,7 @@ Not assumed in-container in this phase:
 
 Core ships one public demo validator request:
 
-- `docker/validator/requests/requests/b01-public-demo-build-inspect.json`
+- `config/build/validator/requests/b01-public-demo-build-inspect.json`
 - direct serial-device ownership
 - pretending that flash/observe is safe without a host-side helper path
 

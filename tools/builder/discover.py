@@ -110,8 +110,9 @@ def main() -> int:
         },
         "outputs": {
             "root_files": ["capabilities.json", "builder_manifest.json"],
-            "per_request_files": ["build_result.json", "build_status.json", "build.log"],
-            "artifact_directory_mode": "single_request_directory",
+            "per_request_files": ["meta/build_result.json", "meta/build_status.json", "logs/build.log"],
+            "per_request_directories": ["firmware", "logs", "meta"],
+            "artifact_directory_mode": "build_root_with_subdirectories",
             "multi_context_capabilities_index": True,
         },
         "discovery": {
@@ -121,6 +122,15 @@ def main() -> int:
             "engine": discover_engine_tools(workspace_root),
         },
         "request_schema": {
+            "top_level_fields": [
+                "request_id",
+                "build_name",
+                "metadata",
+                "sources",
+                "build",
+                "attachments",
+                "generated_files",
+            ],
             "source_fields": [
                 "sources[].type (local|git)",
                 "sources[].mount_as",

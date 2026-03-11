@@ -6,7 +6,7 @@ set -euo pipefail
 
 IMAGE_NAME="${IMAGE_NAME:-infinity-esc-core-builder:debian}"
 ARTIFACTS_DIR="${ARTIFACTS_DIR:-$(pwd)/artifacts}"
-REQUEST_DIR_HOST="${REQUEST_DIR_HOST:-$(pwd)/docker/builder/requests}"
+REQUEST_DIR_HOST="${REQUEST_DIR_HOST:-$(pwd)/config/build/builder}"
 LOCAL_SOURCE_PATH="${LOCAL_SOURCE_PATH:-$(pwd)}"
 
 SOURCE_MODE="${SOURCE_MODE:-clone}"

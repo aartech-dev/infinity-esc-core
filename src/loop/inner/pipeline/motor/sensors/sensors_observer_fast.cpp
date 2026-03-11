@@ -43,6 +43,8 @@ struct ObserverState {
 static obs_detail::ObserverConfig g_cfg{};
 static obs_detail::ObserverConfig g_cfg_hal{};
 static bool g_cfg_override_enabled = false;
+static float g_i_lpf_tau_inv = 1.0f / kEps;
+static float g_emf_lpf_tau_inv = 1.0f / kEps;
 static ObserverState g_st{};
 static u8 g_last_sector = 0;
 static u16 g_last_flags = 0;
@@ -97,6 +99,11 @@ static inline void sanitize_config(obs_detail::ObserverConfig& cfg) noexcept {
   if (cfg.vbus_min_enable < 0.0f) cfg.vbus_min_enable = 0.0f;
 }
 
+static inline void refresh_config_cache() noexcept {
+  g_i_lpf_tau_inv = 1.0f / g_cfg.i_lpf_tau_s;
+  g_emf_lpf_tau_inv = 1.0f / g_cfg.emf_lpf_tau_s;
+}
+
 static inline void reset_state(float theta0 = 0.0f, float fe0_hz = 0.0f) noexcept {
   g_st = {};
   g_st.theta_e = wrap_0_2pi(theta0);
@@ -124,6 +131,7 @@ static inline void apply_config_from_snapshot(const cfg_api::MotorObserverConfig
 
   g_cfg.vbus_min_enable = src.vbus_min_enable;
   sanitize_config(g_cfg);
+  refresh_config_cache();
 }
 
 static inline void update_trig(float dtheta) noexcept {
@@ -152,7 +160,7 @@ static inline float update_observer(const obs_detail::ObserverSample& in) noexce
   const bool pll_enabled = (in.vbus >= g_cfg.vbus_min_enable);
 
   if (pll_enabled) {
-    const float ai = clampf(dt / maxf(kEps, g_cfg.i_lpf_tau_s), 0.0f, 1.0f);
+    const float ai = clampf(dt * g_i_lpf_tau_inv, 0.0f, 1.0f);
     g_st.i_alpha_f += ai * (in.i_alpha - g_st.i_alpha_f);
     g_st.i_beta_f += ai * (in.i_beta - g_st.i_beta_f);
 
@@ -163,7 +171,7 @@ static inline float update_observer(const obs_detail::ObserverSample& in) noexce
     const float e_alpha_raw = in.v_alpha - g_cfg.Rs * in.i_alpha - g_cfg.Lq * didt_alpha;
     const float e_beta_raw = in.v_beta - g_cfg.Rs * in.i_beta - g_cfg.Lq * didt_beta;
 
-    const float ae = clampf(dt / maxf(kEps, g_cfg.emf_lpf_tau_s), 0.0f, 1.0f);
+    const float ae = clampf(dt * g_emf_lpf_tau_inv, 0.0f, 1.0f);
     g_st.emf_alpha += ae * (e_alpha_raw - g_st.emf_alpha);
     g_st.emf_beta += ae * (e_beta_raw - g_st.emf_beta);
 
@@ -202,6 +210,7 @@ void inf_esc_core_motor_sensors_init() noexcept {
   g_cfg_hal = cfg;
   g_cfg_override_enabled = false;
   sanitize_config(g_cfg);
+  refresh_config_cache();
   reset_state();
 }
 
@@ -219,6 +228,7 @@ void inf_esc_core_motor_sensors_configure(
       g_cfg = g_cfg_hal;
       g_cfg_override_enabled = false;
       sanitize_config(g_cfg);
+      refresh_config_cache();
     }
     return;
   }
