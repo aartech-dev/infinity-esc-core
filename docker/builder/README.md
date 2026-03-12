@@ -39,6 +39,7 @@ Request inputs:
 - `REQUEST_DIR=/mnt/request`
 - `REQUEST_FILE=/mnt/request/requests/example.json` for one explicit request
 - `REQUEST_GLOB=requests/*.json` for batch mode
+- `FORCE_CONTEXT_REFRESH=1` to invalidate cached request source contexts under `/output/_contexts`
 
 Fallback request inputs:
 - `EXTRA_CMAKE_ARGS`

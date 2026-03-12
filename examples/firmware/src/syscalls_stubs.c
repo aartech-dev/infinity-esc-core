@@ -1,6 +1,6 @@
 // Minimal newlib syscalls for bare-metal firmware.
 // Goal: provide safe stubs to satisfy linker requirements without
-// pretending I/O actually works. Unsupported ops return -1 and set errno=ENOSYS.
+// pretending I/O actually works. Unsupported ops return -1.
 // Keep this file C (not C++).
 //
 // [placeholder-version: syscalls_stubs.c v1]
@@ -9,7 +9,6 @@
 #include <sys/stat.h>
 #include <sys/time.h>
 #include <unistd.h>
-#include <errno.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -20,7 +19,6 @@
 struct _reent;
 
 static int enosys(void) {
-  errno = ENOSYS;
   return -1;
 }
 

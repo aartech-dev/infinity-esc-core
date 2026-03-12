@@ -82,6 +82,7 @@ target_compile_definitions(firmware_elf PRIVATE INF_ESC_CORE_ENABLE_SAFETY=1)
 target_link_options(firmware_elf PRIVATE
   -Wl,--gc-sections
   -Wl,--as-needed
+  -nostartfiles
   -specs=nosys.specs
   -specs=sync-none.specs
   "-Wl,-Map,${CMAKE_BINARY_DIR}/examples/firmware/firmware.map"

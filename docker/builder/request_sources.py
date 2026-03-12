@@ -111,6 +111,10 @@ def _request_bool(value: Any) -> bool:
     return False
 
 
+def _force_context_refresh() -> bool:
+    return _request_bool(os.environ.get("FORCE_CONTEXT_REFRESH", "0"))
+
+
 def _unique_prefixes(values: list[str]) -> tuple[str, ...]:
     normalized = sorted({_normalize_rel_path(value) for value in values if value})
     selected: list[str] = []
@@ -896,6 +900,10 @@ def resolve_source_context(
     workspace_root = context_root / "workspace"
     primary_mount_as = str(normalized_sources[0]["mount_as"])
     source_root = _resolve_workspace_dest(workspace_root, primary_mount_as)
+
+    if _force_context_refresh() and context_root.exists():
+        _log_copy(f"refresh context {context_id}")
+        shutil.rmtree(context_root)
 
     if not _context_is_complete(context_root, workspace_root, normalized_sources):
         if context_root.exists():

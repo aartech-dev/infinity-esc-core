@@ -60,6 +60,16 @@ The builder writes one build under one build root:
 - `logs/`: streamed build log output
 - `meta/`: request copy, status, result JSON, and optional build metadata such as `CMakeCache.txt`
 
+Path safety:
+
+- If `--output-dir` or `--work-root` is omitted, the adapter defaults to:
+  - `<source_root>/output/builder/<build_name>`
+  - `<source_root>/output/_builder_work`
+- In-tree output is allowed only under `<source_root>/output`
+- The adapter refuses `docker/**` artifact or work paths
+- The workspace copy excludes the active output/work trees to prevent self-copy recursion
+- On Windows, stale per-request work trees are renamed aside first and then removed so a previous failed run does not block the next build path
+
 ## Remora release contract
 
 For Remora builds, board repos provide official release metadata through CMake:

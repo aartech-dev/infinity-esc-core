@@ -11,6 +11,7 @@ set -euo pipefail
 : "${REQUEST_DIR:=/mnt/request}"
 : "${REQUEST_FILE:=}"
 : "${REQUEST_GLOB:=requests/*.json}"
+: "${FORCE_CONTEXT_REFRESH:=0}"
 : "${BUILDER_CONTRACT_FILE:=}"
 : "${BUILD_TYPE:=Release}"
 : "${CMAKE_GENERATOR:=Ninja}"

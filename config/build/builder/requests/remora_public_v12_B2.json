@@ -9,7 +9,7 @@
   },
   "build": {
     "type": "Release",
-    "generator": "Ninja",
+    "generator": "Visual Studio 17 2022",
     "toolchain_file": "${SOURCE_ROOT}/toolchains/arm-gcc-at32f421.cmake",
     "targets": [
       "firmware_elf"

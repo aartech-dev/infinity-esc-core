@@ -102,6 +102,14 @@ def is_within_path(path: Path, root: Path) -> bool:
         return False
 
 
+def default_output_dir(source_root: Path, build_name: str) -> Path:
+    return (source_root / "output" / "builder" / build_name).resolve()
+
+
+def default_work_root(source_root: Path) -> Path:
+    return (source_root / "output" / "_builder_work").resolve()
+
+
 def validate_builder_paths(
     *,
     workspace_root: Path,
@@ -117,27 +125,38 @@ def validate_builder_paths(
         raise ValueError(
             "source_root must be inside workspace_root so builder can copy one bounded workspace tree."
         )
-    if is_within_path(output_dir, workspace_root):
-        raise ValueError(
-            "output_dir must stay outside workspace_root. Builder refuses self-copying workspace/output recursion."
-        )
-    if is_within_path(work_root, workspace_root):
-        raise ValueError(
-            "work_root must stay outside workspace_root. Builder refuses self-copying workspace/work recursion."
-        )
     if output_dir.resolve() == work_root.resolve():
         raise ValueError("output_dir and work_root must be different directories.")
+    if is_within_path(output_dir, work_root) or is_within_path(work_root, output_dir):
+        raise ValueError("output_dir and work_root must not be nested inside each other.")
+
+    allowed_workspace_output_root = (source_root / "output").resolve()
+    if is_within_path(output_dir, workspace_root) and not is_within_path(output_dir, allowed_workspace_output_root):
+        raise ValueError(
+            "output_dir may live inside workspace_root only under source_root/output. "
+            "Builder refuses arbitrary in-tree artifact paths."
+        )
+    if is_within_path(work_root, workspace_root) and not is_within_path(work_root, allowed_workspace_output_root):
+        raise ValueError(
+            "work_root may live inside workspace_root only under source_root/output. "
+            "Builder refuses arbitrary in-tree work paths."
+        )
+
+    docker_roots = [
+        (workspace_root / "docker").resolve(),
+        (source_root / "docker").resolve(),
+    ]
+    for docker_root in docker_roots:
+        if docker_root.exists() and (is_within_path(output_dir, docker_root) or is_within_path(work_root, docker_root)):
+            raise ValueError(
+                "Builder refuses docker/** artifact or work paths. Use source_root/output instead."
+            )
 
 
 def remove_tree(path: Path) -> None:
     if not path.exists():
         return
-    try:
-        shutil.rmtree(path)
-        return
-    except Exception as exc:
-        if os.name != "nt":
-            raise
+    if os.name == "nt":
         completed = subprocess.run(
             ["cmd.exe", "/c", "rmdir", "/s", "/q", str(path)],
             check=False,
@@ -150,22 +169,82 @@ def remove_tree(path: Path) -> None:
             return
         stderr = (completed.stderr or "").strip()
         stdout = (completed.stdout or "").strip()
-        details = stderr or stdout or str(exc)
-        raise RuntimeError(f"Failed to remove existing work tree '{path}': {details}") from exc
+        try:
+            shutil.rmtree(path)
+            return
+        except Exception as exc:
+            details = stderr or stdout or str(exc)
+            raise RuntimeError(f"Failed to remove existing work tree '{path}': {details}") from exc
+    shutil.rmtree(path)
 
 
-def copy_source_tree(workspace_root: Path, workspace_copy_root: Path) -> None:
+def _stale_worktree_name(path: Path) -> Path:
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    candidate = path.with_name(f"{path.name}.stale-{timestamp}")
+    suffix = 1
+    while candidate.exists():
+        candidate = path.with_name(f"{path.name}.stale-{timestamp}-{suffix}")
+        suffix += 1
+    return candidate
+
+
+def prepare_request_work_root(path: Path) -> None:
+    if path.exists():
+        if os.name == "nt":
+            stale_path = _stale_worktree_name(path)
+            try:
+                path.rename(stale_path)
+            except OSError:
+                remove_tree(path)
+            else:
+                try:
+                    remove_tree(stale_path)
+                except Exception:
+                    # The renamed stale tree no longer blocks the active build path.
+                    pass
+        else:
+            remove_tree(path)
+    path.mkdir(parents=True, exist_ok=True)
+
+
+def copy_source_tree(
+    workspace_root: Path,
+    workspace_copy_root: Path,
+    ignore_roots: list[Path] | None = None,
+    ignore_scope_root: Path | None = None,
+) -> None:
     if workspace_copy_root.exists():
         remove_tree(workspace_copy_root)
 
+    resolved_ignore_roots = [item.resolve() for item in (ignore_roots or [])]
+    resolved_ignore_scope_root = ignore_scope_root.resolve() if ignore_scope_root else None
+
     def _ignore(path: str, names: list[str]) -> set[str]:
         ignored: set[str] = set()
+        current = Path(path).resolve()
         for name in names:
             if name in {".git", ".venv", "__pycache__"}:
                 ignored.add(name)
                 continue
             if name.startswith("build"):
                 ignored.add(name)
+        ignore_scope_active = (
+            resolved_ignore_scope_root is None
+            or current == resolved_ignore_scope_root
+            or is_within_path(current, resolved_ignore_scope_root)
+        )
+        if not ignore_scope_active:
+            return ignored
+        for ignore_root in resolved_ignore_roots:
+            if current == ignore_root:
+                ignored.update(names)
+                continue
+            try:
+                relative_ignore = ignore_root.relative_to(current)
+            except ValueError:
+                continue
+            if relative_ignore.parts:
+                ignored.add(relative_ignore.parts[0])
         return ignored
 
     shutil.copytree(workspace_root, workspace_copy_root, ignore=_ignore)
@@ -270,6 +349,34 @@ def collect_cmake_args(build_cfg: dict[str, Any]) -> list[str]:
         for key, value in cache_values.items():
             args.append(f"-D{key}={cmake_value(value)}")
     return args
+
+
+def toolchain_declares_arm_gcc(toolchain_file: str) -> bool:
+    if not toolchain_file:
+        return False
+    path = Path(toolchain_file)
+    if not path.is_file():
+        return False
+    text = path.read_text(encoding="utf-8", errors="replace")
+    return "arm-none-eabi-gcc" in text or "arm-none-eabi-g++" in text
+
+
+def validate_toolchain_environment(generator: str, toolchain_file: str) -> None:
+    if not toolchain_declares_arm_gcc(toolchain_file):
+        return
+    if generator.startswith("Visual Studio"):
+        raise ValueError(
+            "ARM GCC firmware build does not support Visual Studio generator. "
+            "Use Ninja or another make-style generator with GNU Arm Embedded toolchain in PATH."
+        )
+    missing: list[str] = []
+    for exe_name in ("arm-none-eabi-gcc", "arm-none-eabi-g++", "arm-none-eabi-objcopy"):
+        if shutil.which(exe_name) is None:
+            missing.append(exe_name)
+    if missing:
+        raise ValueError(
+            "GNU Arm Embedded toolchain is incomplete in PATH. Missing: " + ", ".join(missing)
+        )
 
 
 def expand_placeholders(value: str, mapping: dict[str, str]) -> str:
@@ -596,6 +703,7 @@ def build_summary_lines(
     input_backend = _summary_value(cache, "INF_ESC_CORE_INPUT_BACKEND")
     sensors_backend = _summary_value(cache, "INF_ESC_CORE_SENSORS_BACKEND")
     bootloader = _summary_value(cache, "INF_ESC_CORE_BOOTLOADER")
+    startup_sensorless = _summary_value(cache, "INF_ESC_CORE_STARTUP_SENSORLESS")
     flash_base = _summary_value(cache, "INF_ESC_FIRMWARE_FLASH_BASE_ADDR")
     image_layout = _summary_value(cache, "INF_ESC_FIRMWARE_IMAGE_LAYOUT")
     artifact_role = _summary_value(cache, "INF_ESC_FIRMWARE_ARTIFACT_ROLE", "release")
@@ -627,12 +735,14 @@ def build_summary_lines(
     if sensors_backend:
         lines.append(f"  Sensors backend         : {sensors_backend}")
     if bootloader:
-        lines.append(f"  Bootloader              : {bootloader}")
+        lines.append(f"  Update route requires bootloader : {bootloader}")
+    if startup_sensorless:
+        lines.append(f"  Startup sensorless      : {startup_sensorless}")
     if control_profile:
         lines.append(f"  Control profile         : {control_profile}")
     lines.extend(
         [
-            f"  Targets built           : {', '.join(targets) if targets else '-'}",
+            f"  CMake targets built     : {', '.join(targets) if targets else '-'}",
             f"  Artifacts emitted       : {artifact_names}",
             f"  MCU build               : {'ON' if build_mcu else 'OFF'}",
             f"  Examples                : {'ON' if build_examples else 'OFF'}",
@@ -765,15 +875,13 @@ def main() -> int:
     parser.add_argument("--workspace-root", required=False)
     parser.add_argument("--source-root", required=True)
     parser.add_argument("--request-file", required=True)
-    parser.add_argument("--output-dir", required=True)
-    parser.add_argument("--work-root", required=True)
+    parser.add_argument("--output-dir", required=False)
+    parser.add_argument("--work-root", required=False)
     args = parser.parse_args()
 
     workspace_root_input = Path(args.workspace_root or args.source_root).resolve()
     source_root = Path(args.source_root).resolve()
     request_file = Path(args.request_file).resolve()
-    output_dir = Path(args.output_dir).resolve()
-    work_root = Path(args.work_root).resolve()
 
     request = load_json(request_file)
     if request.get("format") != "builder_request_v1":
@@ -785,6 +893,8 @@ def main() -> int:
     build_name = safe_request_id(
         str(os.environ.get("BUILDER_BUILD_NAME") or request.get("build_name") or matrix_build or request_id)
     )
+    output_dir = Path(args.output_dir).resolve() if args.output_dir else default_output_dir(source_root, build_name)
+    work_root = Path(args.work_root).resolve() if args.work_root else default_work_root(source_root)
     build_cfg = request.get("build", {})
     if not isinstance(build_cfg, dict):
         raise ValueError("build must be an object")
@@ -839,10 +949,13 @@ def main() -> int:
             output_dir=output_dir,
             work_root=work_root,
         )
-        if request_work_root.exists():
-            remove_tree(request_work_root)
-        request_work_root.mkdir(parents=True, exist_ok=True)
-        copy_source_tree(workspace_root_input, workspace_copy_root)
+        prepare_request_work_root(request_work_root)
+        copy_source_tree(
+            workspace_root_input,
+            workspace_copy_root,
+            ignore_roots=[output_dir, work_root],
+            ignore_scope_root=source_root,
+        )
         overlays["attachments"] = apply_attachments(request, request_file, workspace_copy_root)
         overlays["generated_files"] = apply_generated_files(request, workspace_copy_root)
         placeholder_map = {
@@ -853,6 +966,7 @@ def main() -> int:
         cmake_args = [expand_placeholders(arg, placeholder_map) for arg in cmake_args]
         for key, value in list(command_env.items()):
             command_env[key] = expand_placeholders(str(value), placeholder_map)
+        validate_toolchain_environment(generator, toolchain_file)
 
         configure_cmd = [
             "cmake",
@@ -884,6 +998,7 @@ def main() -> int:
                 "cmake",
                 "--build",
                 str(build_dir),
+                "--verbose",
                 "--target",
                 target,
                 "-j",

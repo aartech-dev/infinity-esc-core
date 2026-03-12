@@ -19,9 +19,10 @@ materialization:
 - `mount_as` defines where the repo lands under `${WORKSPACE_ROOT}`
 - the first source is the primary repo and owns the builder contract
 
-Core keeps only a public sample/demo request pack here:
+Core keeps only Core-only public request packs here:
 
 - `requests/b01-public-demo-firmware.json`
+- `requests/remora_public_v12_B1.json`
 
 Product-, board- and Engine-specific request packs still belong in the
 consuming repo.
