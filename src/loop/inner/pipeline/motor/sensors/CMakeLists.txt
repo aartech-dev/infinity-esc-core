@@ -32,6 +32,10 @@ if (NOT INF_ESC_CORE_MOTOR_SENSORS_OVERRIDE)
             target_sources(inf_esc_core_motor_sensors_obj PRIVATE
                     sensors_hall.cpp
             )
+        elseif (INF_ESC_CORE_SENSORS_BACKEND STREQUAL "observer")
+            target_sources(inf_esc_core_motor_sensors_obj PRIVATE
+                    sensors_observer.cpp
+            )
         elseif (INF_ESC_CORE_SENSORS_BACKEND STREQUAL "observer_fast")
             target_sources(inf_esc_core_motor_sensors_obj PRIVATE
                     sensors_observer_fast.cpp
@@ -45,7 +49,7 @@ if (NOT INF_ESC_CORE_MOTOR_SENSORS_OVERRIDE)
                     sensors_observer_stub.cpp
             )
         else ()
-            message(FATAL_ERROR "Unsupported INF_ESC_CORE_SENSORS_BACKEND: ${INF_ESC_CORE_SENSORS_BACKEND} (allowed: hall, observer_fast, observer_libm, observer_stub)")
+            message(FATAL_ERROR "Unsupported INF_ESC_CORE_SENSORS_BACKEND: ${INF_ESC_CORE_SENSORS_BACKEND} (allowed: hall, observer, observer_fast, observer_libm, observer_stub)")
         endif ()
     endif ()
 

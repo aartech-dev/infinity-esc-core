@@ -43,7 +43,7 @@
       "INF_ESC_CORE_BOARD_ENTRY": "${WORKSPACE_ROOT}/boards/public/infinity-esc-board-public-remora/board.cmake",
       "INF_ESC_CORE_INPUT_BACKEND": "pwm",
       "INF_ESC_CORE_ADC_INPUT_BACKEND": "platform",
-      "INF_ESC_CORE_SENSORS_BACKEND": "observer_fast",
+    "INF_ESC_CORE_SENSORS_BACKEND": "observer",
       "INF_ESC_CORE_STARTUP_SENSORLESS": true,
       "REMORA_BOARD": "v12",
       "REMORA_UPDATE_ROUTE": "stlink_openocd",

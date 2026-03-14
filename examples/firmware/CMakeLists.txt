@@ -32,7 +32,7 @@ option(EMIT_DEBUG_ARTIFACTS "Keep ELF/MAP/LST next to firmware.bin" OFF)
 
 set(INF_ESC_CORE_INPUT_BACKEND "pwm" CACHE STRING "Motor input backend (dshot|pwm|can|host_stub)")
 set(INF_ESC_CORE_ADC_INPUT_BACKEND "platform" CACHE STRING "ADC input backend (platform|host_stub)")
-set(INF_ESC_CORE_SENSORS_BACKEND "observer_fast" CACHE STRING "Motor sensors backend (hall|observer_fast|observer_libm|observer_stub)")
+set(INF_ESC_CORE_SENSORS_BACKEND "observer" CACHE STRING "Motor sensors backend (hall|observer|observer_fast|observer_libm|observer_stub)")
 set(INF_ESC_CORE_BOARD_BACKEND "platform" CACHE STRING "Board backend (platform|host_stub)")
 set(INF_ESC_CORE_STARTUP_SENSORLESS ON CACHE BOOL "Enable sensorless startup module (Core)")
 
