@@ -40,6 +40,20 @@ Two overlay modes are supported:
 2. `generated_files`
    - emit text or JSON files directly from the request
 
+## Workspace audit
+
+Optional `validation.workspace_audit` lets one validator request scan selected
+workspace roots for forbidden token strings.
+
+Supported fields:
+- `roots`
+- `forbidden_tokens`
+- `ignore_case`
+- `max_hits`
+
+If `workspace_audit` is present, `artifact_inspect` may run without
+`artifact_path` or `artifact_manifest`.
+
 ## Result format
 
 The adapter emits:

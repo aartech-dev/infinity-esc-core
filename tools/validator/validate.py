@@ -166,6 +166,75 @@ def split_tokens(value: Any) -> list[str]:
     return []
 
 
+def _iter_audit_files(path: Path) -> list[Path]:
+    if path.is_file():
+        return [path]
+    if path.is_dir():
+        return sorted(item for item in path.rglob("*") if item.is_file())
+    raise FileNotFoundError(f"workspace_audit root not found: {path}")
+
+
+def run_workspace_audit(
+    audit_cfg: dict[str, Any],
+    request_file: Path,
+    workspace_copy_root: Path,
+    placeholder_map: dict[str, str],
+) -> dict[str, Any]:
+    raw_roots = audit_cfg.get("roots", [])
+    if not isinstance(raw_roots, list) or not raw_roots:
+        raise ValueError("workspace_audit.roots must be a non-empty list")
+
+    forbidden_tokens = split_tokens(audit_cfg.get("forbidden_tokens", []))
+    if not forbidden_tokens:
+        raise ValueError("workspace_audit.forbidden_tokens must be a non-empty list")
+
+    ignore_case = bool(audit_cfg.get("ignore_case", True))
+    max_hits = int(audit_cfg.get("max_hits", 50) or 50)
+    resolved_roots: list[Path] = []
+    hits: list[dict[str, Any]] = []
+
+    for item in raw_roots:
+        expanded = expand_placeholders(str(item), placeholder_map)
+        resolved_roots.append(resolve_input_path(expanded, request_file, workspace_copy_root))
+
+    token_pairs = [
+        (token, token.lower() if ignore_case else token)
+        for token in forbidden_tokens
+    ]
+
+    for root in resolved_roots:
+        for path in _iter_audit_files(root):
+            lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
+            for line_number, line in enumerate(lines, start=1):
+                haystack = line.lower() if ignore_case else line
+                for raw_token, token in token_pairs:
+                    if token in haystack:
+                        hits.append(
+                            {
+                                "file": rel(path, workspace_copy_root),
+                                "line": line_number,
+                                "token": raw_token,
+                                "text": line.strip(),
+                            }
+                        )
+                        break
+                if len(hits) >= max_hits:
+                    break
+            if len(hits) >= max_hits:
+                break
+        if len(hits) >= max_hits:
+            break
+
+    return {
+        "enabled": True,
+        "ignore_case": ignore_case,
+        "roots": [rel(path, workspace_copy_root) for path in resolved_roots],
+        "forbidden_tokens": forbidden_tokens,
+        "hit_count": len(hits),
+        "hits": hits,
+    }
+
+
 def run_streaming(command: list[str], cwd: Path, log_path: Path, env: dict[str, str]) -> None:
     log_path.parent.mkdir(parents=True, exist_ok=True)
     with log_path.open("a", encoding="utf-8", newline="\n") as handle:
@@ -561,12 +630,23 @@ def run_builder_stage(source_root: Path, workspace_root_input: Path, request_wor
     return {"request_file": str(build_request_path), "result_file": str(result_path), "result": load_json(result_path)}
 
 
-def write_summary(output_dir: Path, request_id: str, mode: str, status: str, inspected: list[dict[str, Any]], missing_expected: list[str], build_stage: dict[str, Any] | None) -> None:
+def write_summary(
+    output_dir: Path,
+    request_id: str,
+    mode: str,
+    status: str,
+    inspected: list[dict[str, Any]],
+    missing_expected: list[str],
+    build_stage: dict[str, Any] | None,
+    workspace_audit: dict[str, Any] | None,
+) -> None:
     lines = [f"# Validation Summary: {request_id}", "", f"- mode: `{mode}`", f"- status: `{status}`", f"- inspected artifacts: `{len(inspected)}`"]
     if missing_expected:
         lines.append(f"- missing expected artifacts: `{len(missing_expected)}`")
     if build_stage:
         lines.append(f"- builder stage: `{build_stage.get('status', 'unknown')}`")
+    if workspace_audit:
+        lines.append(f"- workspace audit hits: `{workspace_audit.get('hit_count', 0)}`")
     route_policies = collect_route_policies(inspected)
     if route_policies:
         lines.append(f"- route policies: `{len(route_policies)}`")
@@ -585,7 +665,20 @@ def write_summary(output_dir: Path, request_id: str, mode: str, status: str, ins
                 f"- policy=`{item.get('policy_id', 'unknown')}` lane=`{item.get('board_lane', 'unknown')}` "
                 f"class=`{item.get('route_class', 'unknown')}` route=`{item.get('update_route', '')}` "
                 f"status=`{item.get('status', 'unknown')}`"
-            )
+                )
+    if workspace_audit:
+        lines.append("")
+        lines.append("## Workspace Audit")
+        lines.append("")
+        lines.append(f"- scanned roots: `{len(workspace_audit.get('roots', []))}`")
+        for item in workspace_audit.get("roots", []):
+            lines.append(f"- root: `{item}`")
+        if workspace_audit.get("hits"):
+            lines.append("")
+            for item in workspace_audit["hits"]:
+                lines.append(
+                    f"- hit: token=`{item.get('token', '')}` file=`{item.get('file', '')}` line=`{item.get('line', 0)}`"
+                )
     if missing_expected:
         lines.append("")
         lines.append("## Missing Expected Artifacts")
@@ -660,6 +753,7 @@ def main() -> int:
     inspected_reports: list[dict[str, Any]] = []
     route_policy_sources: list[dict[str, Any]] = []
     route_policy_keys: set[str] = set()
+    workspace_audit_report: dict[str, Any] | None = None
 
     try:
         if request_work_root.exists():
@@ -677,6 +771,9 @@ def main() -> int:
         artifacts_to_inspect: list[Path] = []
         manifest_path_value = str(validation_cfg.get("artifact_manifest", "")).strip()
         artifact_path_value = str(validation_cfg.get("artifact_path", "")).strip()
+        workspace_audit_cfg = validation_cfg.get("workspace_audit")
+        if workspace_audit_cfg is not None and not isinstance(workspace_audit_cfg, dict):
+            raise ValueError("workspace_audit must be an object when provided")
 
         if mode == "artifact_inspect":
             if manifest_path_value:
@@ -698,7 +795,7 @@ def main() -> int:
                     missing_expected.extend(missing)
                 else:
                     raise FileNotFoundError(f"artifact_path not found: {artifact_path}")
-            else:
+            elif not workspace_audit_cfg:
                 raise ValueError("artifact_inspect requires validation.artifact_path or validation.artifact_manifest")
         elif mode == "build_inspect":
             build_stage_info = run_builder_stage(source_root, workspace_root_input, request_work_root, validation_cfg, placeholder_map, output_dir, log_path, request_file)
@@ -721,6 +818,15 @@ def main() -> int:
             )
         else:
             raise ValueError(f"unsupported validation mode: {mode}")
+
+        if workspace_audit_cfg:
+            workspace_audit_report = run_workspace_audit(workspace_audit_cfg, request_file, workspace_copy_root, placeholder_map)
+            if workspace_audit_report.get("hit_count", 0):
+                preview = [
+                    f"{item.get('token', '')}@{item.get('file', '')}:{item.get('line', 0)}"
+                    for item in workspace_audit_report.get("hits", [])[:5]
+                ]
+                raise ValueError("workspace audit found forbidden tokens: " + ", ".join(preview))
 
         for artifact in artifacts_to_inspect:
             inspected_reports.append(
@@ -749,6 +855,7 @@ def main() -> int:
         "mode": mode,
         "inspected_artifacts": inspected_reports,
         "route_policies": collect_route_policies(inspected_reports),
+        "workspace_audit": workspace_audit_report,
         "missing_expected": missing_expected,
         "route_policy_sources": [
             {
@@ -760,7 +867,7 @@ def main() -> int:
         ],
     }
     write_json(output_dir / "artifact_report.json", artifact_report)
-    write_summary(output_dir, request_id, mode, status, inspected_reports, missing_expected, build_stage_info)
+    write_summary(output_dir, request_id, mode, status, inspected_reports, missing_expected, build_stage_info, workspace_audit_report)
 
     result = {
         "format": "validator_validation_result_v1",
@@ -784,6 +891,7 @@ def main() -> int:
             "summary_file": "summary.md",
             "expected_artifacts": expected_artifacts,
             "inspected_count": len(inspected_reports),
+            "workspace_audit": workspace_audit_report,
             "route_policies": collect_route_policies(inspected_reports),
             "route_policy_sources": [
                 {

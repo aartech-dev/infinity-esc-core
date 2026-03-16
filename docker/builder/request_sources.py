@@ -593,8 +593,6 @@ def _copy_plan_for_local_source(spec: dict[str, Any], request: dict[str, Any]) -
             prefixes.append("examples")
         if _request_bool(build.get("infinity_enable_tests")):
             prefixes.append("tests")
-        if board_repo_prefix == "private/infinity-esc-board-private-remora":
-            prefixes.append("legacy/boards/mcu/at32f421/firmware/startup")
         return SourceCopyPlan(include_prefixes=_unique_prefixes(prefixes))
 
     if source_name == "infinity-esc-engine":
