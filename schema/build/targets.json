@@ -1,0 +1,72 @@
+{
+  "schema_id": "inf_esc_core_build_targets",
+  "repo": "infinity-esc-core",
+  "module_id": "build_targets",
+  "layer": "core",
+  "language": "json",
+  "owner": "infinity-esc-core",
+  "status": "draft",
+  "provides": [
+    "canonical Core build target inventory"
+  ],
+  "consumes": [
+    "board entrypoint selection",
+    "optional Engine extension hooks"
+  ],
+  "depends_on_repos": [],
+  "depends_on_modules": [
+    "builder_contract",
+    "validator_contract",
+    "board_selection"
+  ],
+  "api_headers": [],
+  "abi_symbols": [],
+  "cmake_entrypoints": [
+    "CMakeLists.txt",
+    "examples/firmware/CMakeLists.txt",
+    "tests/CMakeLists.txt"
+  ],
+  "linked_into": [
+    "inf_esc_core",
+    "firmware_elf",
+    "host test targets"
+  ],
+  "selected_by": [
+    "INFINITY_BUILD_MCU",
+    "INFINITY_BUILD_HOST_TESTS",
+    "INFINITY_BUILD_EXAMPLES"
+  ],
+  "source_files": [
+    "CMakeLists.txt",
+    "examples/firmware/CMakeLists.txt",
+    "tests/CMakeLists.txt"
+  ],
+  "generated_files": [
+    "compile_commands.json"
+  ],
+  "build_params": [
+    "INFINITY_BUILD_MCU",
+    "INFINITY_BUILD_HOST_TESTS",
+    "INFINITY_BUILD_EXAMPLES",
+    "EMIT_DEBUG_ARTIFACTS"
+  ],
+  "runtime_params": [],
+  "test_contract": {
+    "required_artifacts": [
+      "configure/build review"
+    ],
+    "acceptance": [
+      "Core build target map stays current with active CMake entrypoints"
+    ]
+  },
+  "artifacts": [
+    "Core target inventory"
+  ],
+  "validators": [
+    "CMake configure validation"
+  ],
+  "forbidden_dependencies": [
+    "product-specific build target ownership in Core generic target inventory"
+  ],
+  "notes": []
+}

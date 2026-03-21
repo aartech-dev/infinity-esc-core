@@ -31,14 +31,12 @@ endif()
 list(REMOVE_DUPLICATES INF_ESC_TEST_SOURCES)
 
 set(INF_ESC_TEST_INCLUDE_DIRS "")
-if (DEFINED INF_ESC_ENGINE_ROOT AND NOT "${INF_ESC_ENGINE_ROOT}" STREQUAL "")
-    list(APPEND INF_ESC_TEST_INCLUDE_DIRS
-            "${INF_ESC_ENGINE_ROOT}/include"
-    )
-elseif (EXISTS "${PROJECT_SOURCE_DIR}/../infinity-esc-engine/include")
-    list(APPEND INF_ESC_TEST_INCLUDE_DIRS
-            "${PROJECT_SOURCE_DIR}/../infinity-esc-engine/include"
-    )
+set(INF_ESC_TEST_EXTERNAL_INCLUDE_DIRS "")
+if (COMMAND inf_esc_extend_test_include_dirs)
+    inf_esc_extend_test_include_dirs(INF_ESC_TEST_EXTERNAL_INCLUDE_DIRS)
+endif()
+if (INF_ESC_TEST_EXTERNAL_INCLUDE_DIRS)
+    list(APPEND INF_ESC_TEST_INCLUDE_DIRS ${INF_ESC_TEST_EXTERNAL_INCLUDE_DIRS})
 endif()
 
 foreach(test_src IN LISTS INF_ESC_TEST_SOURCES)

@@ -1,0 +1,89 @@
+{
+  "schema_id": "inf_esc_core_vector_relocation_contract",
+  "repo": "infinity-esc-core",
+  "module_id": "vector_relocation_contract",
+  "layer": "core",
+  "language": "json",
+  "owner": "infinity-esc-core",
+  "status": "draft",
+  "provides": [
+    "generic vector-relocation contract for native bootstrap and bootloader layouts",
+    "stable policy ids for fixed-at-image-base vs relocate-via-vtor selection"
+  ],
+  "consumes": [
+    "bootstrap ABI vector_policy field",
+    "bootloader header family vector relocation header"
+  ],
+  "depends_on_repos": [],
+  "depends_on_modules": [
+    "startup_bootstrap_contract",
+    "bootloader_header_family"
+  ],
+  "api_headers": [
+    "include/inf_esc_core/bootstrap/api/api_bootstrap.hpp",
+    "include/inf_esc_core/bootloader/api/api_bootloader_headers.hpp"
+  ],
+  "abi_symbols": [
+    "inf_esc_core_bootstrap_api_rev_1",
+    "inf_esc_core_bootstrap_get_contract"
+  ],
+  "cmake_entrypoints": [],
+  "linked_into": [
+    "board bootstrap backends",
+    "future validator/tool parsers"
+  ],
+  "selected_by": [
+    "INF_ESC_BOOT_VTOR_POLICY_ID",
+    "INF_ESC_BOOT_VTOR_RELOCATION_REQUIRED",
+    "INF_ESC_BOOT_VECTOR_ALIGNMENT_BYTES",
+    "INF_ESC_BOOT_VTOR_APP_OFFSET"
+  ],
+  "source_files": [
+    "include/inf_esc_core/bootstrap/api/api_bootstrap.hpp",
+    "include/inf_esc_core/bootloader/api/api_bootloader_headers.hpp"
+  ],
+  "generated_files": [],
+  "build_params": [
+    "INF_ESC_BOOT_VTOR_POLICY_ID",
+    "INF_ESC_BOOT_VTOR_RELOCATION_REQUIRED",
+    "INF_ESC_BOOT_VECTOR_ALIGNMENT_BYTES",
+    "INF_ESC_BOOT_VTOR_APP_OFFSET"
+  ],
+  "runtime_params": [],
+  "test_contract": {
+    "required_artifacts": [
+      "compile-time offset/alignment assertions",
+      "board-local startup contract review"
+    ],
+    "acceptance": [
+      "policy ids stay project-owned and stable for validators and tools",
+      "boards that require VTOR relocation declare the requirement explicitly instead of relying on implicit CPU defaults"
+    ]
+  },
+  "artifacts": [
+    {
+      "artifact_id": "core_vector_relocation_contract_v1",
+      "kind": "vector_relocation_contract",
+      "policy_ids": {
+        "fixed_at_image_base": 1,
+        "relocate_via_vtor": 2
+      },
+      "required_symbols": [
+        "_isr_vector",
+        "Reset_Handler"
+      ]
+    }
+  ],
+  "validators": [
+    "VTOR app offset must stay word-aligned",
+    "vector alignment must stay an explicit VTOR-safe power of two when relocation is required"
+  ],
+  "forbidden_dependencies": [
+    "board-specific vector semantics inside Core generic enums",
+    "assuming VTOR relocation implicitly without an owned contract field"
+  ],
+  "notes": [
+    "Boards that do not need VTOR relocation must still declare a project-owned fixed-at-image-base policy rather than silently depending on MCU defaults.",
+    "Current private Remora uses relocate-via-vtor with zero app offset."
+  ]
+}

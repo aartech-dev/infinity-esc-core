@@ -63,7 +63,7 @@ endif()
 set(INF_ESC_CORE_INPUT_BACKEND "${_inf_esc_default_input_backend}" CACHE STRING "Motor input backend (dshot|pwm|can|host_stub)")
 set(INF_ESC_CORE_DSHOT_RATE "600" CACHE STRING "DShot rate for dshot backend (150|300|600)")
 set(INF_ESC_CORE_ADC_INPUT_BACKEND "${_inf_esc_default_adc_input_backend}" CACHE STRING "ADC input backend (platform|host_stub)")
-set(INF_ESC_CORE_SENSORS_BACKEND "${_inf_esc_default_sensors_backend}" CACHE STRING "Motor sensors backend (hall|observer|observer_fast|observer_libm|observer_stub)")
+set(INF_ESC_CORE_SENSORS_BACKEND "${_inf_esc_default_sensors_backend}" CACHE STRING "Motor sensors backend (hall|observer|observer_libm|observer_stub)")
 set(INF_ESC_CORE_BOARD_BACKEND "${_inf_esc_default_board_backend}" CACHE STRING "Board backend (platform|host_stub)")
 set(INF_ESC_CORE_SAFETY_BACKEND "enabled" CACHE STRING "Safety backend (enabled|noop)")
 option(INF_ESC_CORE_OUTER_WATCHDOG "Enable outer watchdog loop module" ON)
@@ -135,7 +135,7 @@ endif()
 
 if(NOT INFINITY_BUILD_MCU AND NOT INF_ESC_CORE_SENSORS_BACKEND STREQUAL "observer_stub")
     message(STATUS "INFINITY_BUILD_MCU=OFF: forcing INF_ESC_CORE_SENSORS_BACKEND=observer_stub to avoid board/MCU ABI dependency.")
-    set(INF_ESC_CORE_SENSORS_BACKEND "observer_stub" CACHE STRING "Motor sensors backend (hall|observer|observer_fast|observer_libm|observer_stub)" FORCE)
+    set(INF_ESC_CORE_SENSORS_BACKEND "observer_stub" CACHE STRING "Motor sensors backend (hall|observer|observer_libm|observer_stub)" FORCE)
 endif()
 
 if(NOT INFINITY_BUILD_MCU AND INF_ESC_CORE_BOARD_BACKEND STREQUAL "platform")
@@ -221,6 +221,7 @@ endif()
 # Common infra selection
 # -----------------------------
 add_subdirectory(src/bootloader)
+add_subdirectory(src/bootstrap)
 add_subdirectory(src/loop/common/adc/input)
 add_subdirectory(src/loop/common/safety)
 if(INF_ESC_CORE_OUTER_WATCHDOG)
@@ -228,6 +229,7 @@ if(INF_ESC_CORE_OUTER_WATCHDOG)
 endif()
 
 target_sources(inf_esc_core PRIVATE
+        $<TARGET_OBJECTS:inf_esc_core_bootstrap_obj>
         $<TARGET_OBJECTS:inf_esc_core_board_obj>
         $<TARGET_OBJECTS:inf_esc_core_adc_input_obj>
         $<TARGET_OBJECTS:inf_esc_core_safety_obj>
@@ -245,6 +247,7 @@ if(INF_ESC_CORE_BOOTLOADER)
     )
 endif()
 
+inf_esc_core_bootstrap_validate()
 inf_esc_core_bootloader_validate()
 
 # -----------------------------
@@ -333,6 +336,7 @@ message(STATUS "INF_ESC_CORE_BOARD_ENTRY       = ${INF_ESC_CORE_BOARD_ENTRY}")
 message(STATUS "INF_ESC_CORE_MOTOR_SCHEME  = ${INF_ESC_CORE_MOTOR_SCHEME}")
 message(STATUS "INF_ESC_CORE_BOOTLOADER    = ${INF_ESC_CORE_BOOTLOADER}")
 message(STATUS "INF_ESC_CORE_BOOTLOADER_BACKEND = ${INF_ESC_CORE_BOOTLOADER_BACKEND}")
+message(STATUS "INF_ESC_CORE_BOOTSTRAP_BACKEND = ${INF_ESC_CORE_BOOTSTRAP_BACKEND}")
 message(STATUS "INF_ESC_PLATFORM_HAL = ${INF_ESC_PLATFORM_HAL}")
 message(STATUS "INFINITY_BUILD_MCU    = ${INFINITY_BUILD_MCU}")
 message(STATUS "EMIT_DEBUG_ARTIFACTS  = ${EMIT_DEBUG_ARTIFACTS}")

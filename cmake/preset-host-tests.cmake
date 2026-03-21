@@ -20,5 +20,5 @@ set(INF_ESC_CORE_PIPELINE "motor" CACHE STRING "Core pipeline selection (motor)"
 set(INF_ESC_CORE_INPUT_BACKEND "host_stub" CACHE STRING "Motor input backend (dshot|pwm|can|host_stub)" FORCE)
 set(INF_ESC_CORE_DSHOT_RATE "600" CACHE STRING "DShot rate for dshot backend (150|300|600)" FORCE)
 set(INF_ESC_CORE_ADC_INPUT_BACKEND "host_stub" CACHE STRING "ADC input backend (platform|host_stub)" FORCE)
-set(INF_ESC_CORE_SENSORS_BACKEND "observer_stub" CACHE STRING "Motor sensors backend (hall|observer|observer_fast|observer_libm|observer_stub)" FORCE)
+set(INF_ESC_CORE_SENSORS_BACKEND "observer_stub" CACHE STRING "Motor sensors backend (hall|observer|observer_libm|observer_stub)" FORCE)
 set(INF_ESC_CORE_BOARD_BACKEND "host_stub" CACHE STRING "Board backend (platform|host_stub)" FORCE)

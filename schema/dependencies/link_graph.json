@@ -1,0 +1,78 @@
+{
+  "schema_id": "inf_esc_core_link_graph",
+  "repo": "infinity-esc-core",
+  "module_id": "link_graph",
+  "layer": "core",
+  "language": "json",
+  "owner": "infinity-esc-core",
+  "status": "draft",
+  "provides": [
+    "canonical Core link and ABI dependency graph"
+  ],
+  "consumes": [
+    "board entrypoint hooks",
+    "optional Engine hooks"
+  ],
+  "depends_on_repos": [],
+  "depends_on_modules": [
+    "board_selection",
+    "runtime_contracts",
+    "observability_contract"
+  ],
+  "api_headers": [
+    "include/inf_esc_core/loop/common/adc/input/api_adc_input.hpp",
+    "include/inf_esc_core/loop/outer/watchdog/api_watchdog.hpp"
+  ],
+  "abi_symbols": [
+    "inf_esc_core_board_selected",
+    "inf_esc_core_motor_pipeline_tick",
+    "inf_esc_core_outer_runtime_config_publish_init"
+  ],
+  "cmake_entrypoints": [
+    "src/board/CMakeLists.txt",
+    "src/loop/inner/CMakeLists.txt"
+  ],
+  "linked_into": [
+    "inf_esc_core"
+  ],
+  "selected_by": [
+    "INF_ESC_CORE_BOARD_ENTRY"
+  ],
+  "source_files": [
+    "src/board/CMakeLists.txt",
+    "src/loop/inner/inner_orchestrator.cpp"
+  ],
+  "generated_files": [],
+  "build_params": [
+    "INF_ESC_CORE_BOARD_ENTRY"
+  ],
+  "runtime_params": [],
+  "test_contract": {
+    "required_artifacts": [
+      "configure/build review"
+    ],
+    "acceptance": [
+      "link graph names allowed links and forbidden ownership leaks"
+    ]
+  },
+  "artifacts": [
+    {
+      "artifact_id": "core_link_edges",
+      "kind": "dependency_graph",
+      "edges": [
+        "Core generic modules link into inf_esc_core",
+        "external board entrypoint may link board-owned TUs into inf_esc_core_board_obj",
+        "external Engine hooks may link optional extension TUs through generic Core hook points"
+      ]
+    }
+  ],
+  "validators": [
+    "CMake configure/build validation"
+  ],
+  "forbidden_dependencies": [
+    "direct board-family naming inside Core generic link graph"
+  ],
+  "notes": [
+    "Source-of-truth path for board-entry multi-TU selection is core/src/board/CMakeLists.txt."
+  ]
+}

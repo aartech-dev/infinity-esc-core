@@ -12,14 +12,20 @@
       "id": "core",
       "type": "local",
       "role": "primary",
-      "path": "${LOCAL_ROOT}/infinity-esc-core",
-      "mount_as": "infinity-esc-core"
+      "path": "${LOCAL_ROOT}/core",
+      "mount_as": "core"
     },
     {
-      "id": "boards",
+      "id": "boards_public_remora",
       "type": "local",
-      "path": "${LOCAL_ROOT}/boards",
-      "mount_as": "boards"
+      "path": "${LOCAL_ROOT}/boards.public.remora",
+      "mount_as": "boards.public.remora"
+    },
+    {
+      "id": "boards_common_remora",
+      "type": "local",
+      "path": "${LOCAL_ROOT}/boards.common.remora",
+      "mount_as": "boards.common.remora"
     }
   ],
   "build": {
@@ -33,11 +39,19 @@
     "infinity_build_examples": true,
     "infinity_enable_tests": false,
     "output_files_mode": "full",
+    "emit_debug_artifacts": true,
     "cmake_cache": {
-      "INF_ESC_CORE_BOARD_ENTRY": "${WORKSPACE_ROOT}/boards/public/infinity-esc-board-public-remora/board.cmake",
+      "INF_ESC_CORE_BOARD_ENTRY": "${WORKSPACE_ROOT}/boards.public.remora/board.cmake",
       "REMORA_BOARD": "v12",
       "REMORA_UPDATE_ROUTE": "stlink_openocd"
-    }
+    },
+    "required_build_outputs": [
+      "examples/firmware/firmware.bin",
+      "examples/firmware/firmware.elf",
+      "examples/firmware/firmware.map",
+      "examples/firmware/firmware.lst",
+      "examples/firmware/firmware_layout.txt",
+      "CMakeCache.txt"
+    ]
   }
 }
-

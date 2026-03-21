@@ -1,0 +1,66 @@
+{
+  "schema_id": "inf_esc_core_observer_hal_abi",
+  "repo": "infinity-esc-core",
+  "module_id": "observer_hal_abi",
+  "layer": "core",
+  "language": "json",
+  "owner": "infinity-esc-core",
+  "status": "draft",
+  "provides": [
+    "Core generic observer HAL ABI",
+    "public HAL lane compatible observer-facing ABI/API surface"
+  ],
+  "consumes": [
+    "Core motor sensor API",
+    "public HAL board bindings"
+  ],
+  "depends_on_repos": [],
+  "depends_on_modules": [
+    "motor_sensors_api"
+  ],
+  "api_headers": [
+    "include/inf_esc_core"
+  ],
+  "abi_symbols": [
+    "Core observer ABI symbols"
+  ],
+  "cmake_entrypoints": [
+    "src/loop/inner/pipeline/motor/sensors/CMakeLists.txt"
+  ],
+  "linked_into": [
+    "inf_esc_core"
+  ],
+  "selected_by": [
+    "INF_ESC_CORE_SENSORS_BACKEND=observer"
+  ],
+  "source_files": [
+    "src/loop/inner/pipeline/motor/sensors/CMakeLists.txt",
+    "src/loop/inner/pipeline/motor/sensors/sensors_observer.cpp"
+  ],
+  "generated_files": [],
+  "build_params": [
+    "INF_ESC_CORE_SENSORS_BACKEND"
+  ],
+  "runtime_params": [],
+  "test_contract": {
+    "required_artifacts": [
+      "host configure/build review",
+      "public HAL lane review"
+    ],
+    "acceptance": [
+      "Core observer ABI stays generic and does not expose Engine-owned backend names"
+    ]
+  },
+  "artifacts": [
+    "observer HAL ABI contract"
+  ],
+  "validators": [
+    "future observer boundary parity validation"
+  ],
+  "forbidden_dependencies": [
+    "private register-lane Engine provider/backend naming inside Core observer ABI"
+  ],
+  "notes": [
+    "Public HAL consumers may bind to this generic observer ABI; Engine-owned premium variants remain outside Core."
+  ]
+}

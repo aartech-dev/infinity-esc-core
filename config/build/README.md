@@ -1,13 +1,14 @@
 # Core Build Request Packs
+[placeholder-version: config/build/README.md v2]
 
-This tree owns the public `B1` request packs consumed by the generic Docker
-builder, tester and validator runtimes from this repo.
+This tree is for Core-owned request packs only.
 
 Subtrees:
+- `builder/`
+- `tester/`
+- `validator/`
 
-- `builder/`: firmware build requests and builder-side params
-- `tester/`: host regression requests
-- `validator/`: build-inspect and artifact-inspect requests
-
-`B2` upward lives in `infinity-esc-engine/config/build/...`, so Core keeps only
-the public sample lane here and leaves Docker runtime logic under `docker/...`.
+Rules:
+- Core may keep the public demo lane here.
+- Product- or private-lane request packs do not belong here as Core source-of-truth.
+- Engine-owned request packs belong in `engine/config/build/...`.

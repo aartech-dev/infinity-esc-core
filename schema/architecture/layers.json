@@ -1,0 +1,68 @@
+{
+  "schema_id": "inf_esc_core_architecture_layers",
+  "repo": "infinity-esc-core",
+  "module_id": "architecture_layers",
+  "layer": "core",
+  "language": "json",
+  "owner": "infinity-esc-core",
+  "status": "draft",
+  "provides": [
+    "canonical Core layer inventory",
+    "generic ABI/API ownership boundaries"
+  ],
+  "consumes": [],
+  "depends_on_repos": [],
+  "depends_on_modules": [
+    "repo_identity"
+  ],
+  "api_headers": [
+    "include/inf_esc_core/bootstrap/api/api_bootstrap.hpp",
+    "include/inf_esc_core/bootloader/api/api_bootloader_headers.hpp"
+  ],
+  "abi_symbols": [
+    "inf_esc_core_bootstrap_api_rev_1",
+    "inf_esc_core_bootloader_header_family_api_rev_1"
+  ],
+  "cmake_entrypoints": [
+    "CMakeLists.txt"
+  ],
+  "linked_into": [
+    "inf_esc_core"
+  ],
+  "selected_by": [
+    "INF_ESC_CORE_PIPELINE"
+  ],
+  "source_files": [
+    "src/board/CMakeLists.txt",
+    "src/loop/inner/CMakeLists.txt",
+    "src/bootloader/CMakeLists.txt",
+    "src/bootstrap/CMakeLists.txt"
+  ],
+  "generated_files": [],
+  "build_params": [
+    "INF_ESC_CORE_PIPELINE",
+    "INF_ESC_CORE_BOARD_ENTRY"
+  ],
+  "runtime_params": [],
+  "test_contract": {
+    "required_artifacts": [
+      "schema review"
+    ],
+    "acceptance": [
+      "Core stays board-agnostic at layer ownership level",
+      "board and Engine extensions remain opt-in hooks"
+    ]
+  },
+  "artifacts": [
+    "Core layer map"
+  ],
+  "validators": [
+    "manual schema parity review"
+  ],
+  "forbidden_dependencies": [
+    "board-family ownership inside Core architecture layer inventory"
+  ],
+  "notes": [
+    "This file is the repo-local source-of-truth for the Core layer map required by B10.10/B11.*."
+  ]
+}

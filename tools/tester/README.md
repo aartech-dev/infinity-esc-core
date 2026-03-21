@@ -25,15 +25,18 @@ Example:
     "tests": ["unit_test_watchdog_capture"],
     "ctest_args": ["--output-on-failure"],
     "cmake_cache": {
-      "INF_ESC_CORE_BOARD_ENTRY": "${WORKSPACE_ROOT}/boards/private/infinity-esc-board-private-remora/board.cmake",
-      "INF_ESC_ENGINE_ROOT": "${WORKSPACE_ROOT}/infinity-esc-engine",
-      "REMORA_BOARD": "v12",
+      "INF_ESC_CORE_BOARD_ENTRY": "${WORKSPACE_ROOT}/boards/<board-repo>/board.cmake",
+      "INF_ESC_ENGINE_ROOT": "${WORKSPACE_ROOT}/engine",
       "INF_ESC_CORE_WATCHDOG_SINK": "capture",
       "INF_ESC_CORE_MOTOR_TRACE_SINK": "unified_state"
     }
   }
 }
 ```
+
+Board-owned cache keys and allowed channels are resolved from
+`schema/parameter_source_of_truth.json` instead of being hardcoded in this
+generic tester example.
 
 Additional request fields:
 - `test.include_native_ctest`

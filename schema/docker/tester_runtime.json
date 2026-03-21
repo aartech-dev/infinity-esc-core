@@ -1,0 +1,50 @@
+{
+  "schema_id": "inf_esc_core_docker_tester_runtime",
+  "repo": "infinity-esc-core",
+  "module_id": "docker_tester_runtime",
+  "layer": "core",
+  "language": "json",
+  "owner": "infinity-esc-core",
+  "status": "draft",
+  "provides": [
+    "docker tester runtime ownership"
+  ],
+  "consumes": [
+    "tester request files"
+  ],
+  "depends_on_repos": [],
+  "depends_on_modules": [],
+  "api_headers": [],
+  "abi_symbols": [],
+  "cmake_entrypoints": [],
+  "linked_into": [
+    "docker/tester"
+  ],
+  "selected_by": [
+    "docker tester invocation"
+  ],
+  "source_files": [
+    "docker/tester/request_sources.py"
+  ],
+  "generated_files": [],
+  "build_params": [],
+  "runtime_params": [],
+  "test_contract": {
+    "required_artifacts": [
+      "request source materialization review"
+    ],
+    "acceptance": [
+      "tester runtime behavior is tracked inside repo-local schema"
+    ]
+  },
+  "artifacts": [
+    "docker tester runtime contract"
+  ],
+  "validators": [
+    "manual request source review"
+  ],
+  "forbidden_dependencies": [
+    "undocumented docker tester ownership outside repo-local schema"
+  ],
+  "notes": []
+}

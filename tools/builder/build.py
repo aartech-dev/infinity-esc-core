@@ -8,7 +8,6 @@ import hashlib
 import json
 import os
 import platform
-import re
 import shutil
 import subprocess
 import sys
@@ -396,6 +395,50 @@ def split_targets(value: Any, build_examples: bool) -> list[str]:
     return ["firmware_elf"] if build_examples else ["all"]
 
 
+def parse_required_build_outputs(value: Any) -> list[str]:
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise ValueError("build.required_build_outputs must be a list")
+    outputs: list[str] = []
+    for item in value:
+        text = str(item).strip().replace("\\", "/")
+        if not text:
+            continue
+        outputs.append(text)
+    return outputs
+
+
+def resolve_required_build_output(build_dir: Path, relative_path: str) -> Path:
+    candidate = (build_dir / relative_path).resolve()
+    build_dir_resolved = build_dir.resolve()
+    if candidate == build_dir_resolved or build_dir_resolved in candidate.parents:
+        return candidate
+    raise ValueError(f"build.required_build_outputs entry escapes build_dir: {relative_path}")
+
+
+def validate_required_build_outputs(build_dir: Path, required_outputs: list[str]) -> list[dict[str, Any]]:
+    results: list[dict[str, Any]] = []
+    missing: list[str] = []
+    for relative_path in required_outputs:
+        target = resolve_required_build_output(build_dir, relative_path)
+        exists = target.is_file()
+        results.append(
+            {
+                "path": relative_path,
+                "exists": exists,
+                "size_bytes": target.stat().st_size if exists else 0,
+            }
+        )
+        if not exists:
+            missing.append(relative_path)
+    if missing:
+        raise ValueError(
+            "Required build outputs missing: " + ", ".join(missing)
+        )
+    return results
+
+
 def run_streaming(command: list[str], cwd: Path, log_path: Path, env: dict[str, str]) -> None:
     log_path.parent.mkdir(parents=True, exist_ok=True)
     with log_path.open("a", encoding="utf-8", newline="\n") as handle:
@@ -481,109 +524,49 @@ def official_release_filename_template(cache: dict[str, str], layout: dict[str, 
     )
 
 
-def validate_remora_release_filename(filename: str, forbidden_tokens: list[str]) -> None:
+def validate_release_filename_contract(filename: str) -> None:
     if not filename:
-        raise ValueError("Release-blocking error: Remora official release filename is missing.")
+        raise ValueError("Release-blocking error: official release filename is missing.")
     if not filename.endswith(".bin"):
         raise ValueError(
-            f"Release-blocking error: Remora official release filename '{filename}' must end with .bin."
+            f"Release-blocking error: official release filename '{filename}' must end with .bin."
         )
     if "/" in filename or "\\" in filename:
         raise ValueError(
-            f"Release-blocking error: Remora official release filename '{filename}' must be a plain filename."
+            f"Release-blocking error: official release filename '{filename}' must be a plain filename."
         )
-    if not re.fullmatch(r"remora-v[0-9]+-[A-Za-z0-9._-]+\.bin", filename):
-        raise ValueError(
-            "Release-blocking error: Remora official release filename must match "
-            "'remora-[version]-[tag].bin'."
-        )
-    upper_name = filename.upper()
-    for token in forbidden_tokens:
-        token_upper = token.strip().upper()
-        if token_upper and token_upper in upper_name:
-            raise ValueError(
-                f"Release-blocking error: Remora official release filename '{filename}' contains forbidden token '{token}'."
-            )
 
 
-def validate_remora_critical_config(
+def collect_board_runtime_inspection(
     *,
     build_dir: Path,
     workspace_source: Path,
 ) -> dict[str, Any]:
     cache = load_cmake_cache(build_dir / "CMakeCache.txt")
-    if not is_remora_build(cache):
-        return {}
-
     board_entry = Path(_summary_value(cache, "INF_ESC_CORE_BOARD_ENTRY"))
     board_entry_text = ""
     if board_entry.is_file():
         board_entry_text = board_entry.read_text(encoding="utf-8", errors="replace")
 
     input_backend = _summary_value(cache, "INF_ESC_CORE_INPUT_BACKEND")
-    board_mode = "unknown"
-    runtime_source = None
-    if "public" in str(board_entry).lower():
-        board_mode = "public_hal"
-        runtime_source = workspace_source / "boards" / "public" / "infinity-esc-board-public-remora" / "src" / "hal" / "remora_platform_hal.cpp"
-    elif "private" in str(board_entry).lower():
-        board_mode = "private_reg"
-        runtime_source = workspace_source / "boards" / "private" / "infinity-esc-board-private-remora" / "src" / "board" / "reg" / "board_reg_hal.cpp"
+    board_mode = _summary_value(cache, "INF_ESC_BOARD_BOUNDARY_PROFILE", "unknown")
+    runtime_source_raw = _summary_value(cache, "INF_ESC_BOARD_RUNTIME_INSPECTION_SOURCE")
+    runtime_source = Path(runtime_source_raw) if runtime_source_raw else None
+    if runtime_source and not runtime_source.is_absolute():
+        runtime_source = workspace_source / runtime_source
 
     runtime_text = ""
     if runtime_source and runtime_source.is_file():
         runtime_text = runtime_source.read_text(encoding="utf-8", errors="replace")
 
-    comp_map = _summary_value(cache, "REMORA_COMP_MAP")
-    analog_pin = _summary_value(cache, "REMORA_ANALOG_PIN")
-    input_mode = _summary_value(cache, "REMORA_INPUT_MODE")
-    io_aux = _summary_value(cache, "REMORA_IO_AUX")
-
-    analog_runtime_status = "unknown"
-    if "kAnalogAdcChannel" in runtime_text and "remora_adc_read_mv" in runtime_text:
-        analog_runtime_status = "channel_runtime_path"
-        if board_mode == "private_reg" and "remora_gpioa_set_analog(6u)" in runtime_text:
-            analog_runtime_status = "gpio_pin_6_plus_channel_runtime_path"
-
-    full_duty_status = "unknown"
-    if "remora_pwm_counts_from_q15" in runtime_text and "kQ15Max" in runtime_text:
-        full_duty_status = "internal_q15_pwm_scaling"
-
-    input_mode_status = "unknown"
-    if board_mode == "public_hal":
-        input_mode_status = "board_metadata_plus_effective_backend_lock"
-    elif board_mode == "private_reg":
-        input_mode_status = "board_metadata_only_effective_backend_lock"
-
     return {
         "board_mode": board_mode,
         "board_entry": str(board_entry),
-        "comp_map": {
-            "expected": "123",
-            "resolved": comp_map,
-            "status": "active" if comp_map == "123" else "mismatch",
-        },
-        "analog_pin": {
-            "expected": "6",
-            "resolved": analog_pin,
-            "status": "metadata_plus_runtime_validation" if analog_pin == "6" else "mismatch",
-            "runtime_path": analog_runtime_status,
-        },
-        "input_mode": {
-            "expected": "1",
-            "resolved": input_mode,
-            "status": "aligned_with_effective_backend" if input_mode == "1" else "mismatch",
-            "effective_backend": input_backend,
-            "runtime_selector": input_mode_status,
-        },
-        "io_aux": {
-            "resolved": io_aux,
-            "status": "active_board_data" if io_aux == "1" else "mismatch",
-        },
-        "full_duty": {
-            "build_flag_present": "FULL_DUTY" in board_entry_text or "FULL_DUTY" in runtime_text,
-            "status": full_duty_status,
-        },
+        "runtime_inspection_source": str(runtime_source) if runtime_source else "",
+        "runtime_inspection_source_exists": bool(runtime_source and runtime_source.is_file()),
+        "effective_backend": input_backend,
+        "board_entry_mentions_full_duty": "FULL_DUTY" in board_entry_text,
+        "runtime_source_mentions_full_duty": "FULL_DUTY" in runtime_text,
     }
 
 
@@ -592,37 +575,27 @@ def _summary_value(cache: dict[str, str], key: str, fallback: str = "") -> str:
     return value or fallback
 
 
-def is_remora_build(cache: dict[str, str]) -> bool:
-    board_entry = _summary_value(cache, "INF_ESC_CORE_BOARD_ENTRY").lower()
-    return "remora" in board_entry
-
-
-def validate_remora_artifact_contract(
+def validate_board_artifact_contract(
     *,
     build_dir: Path,
     artifacts: list[dict[str, Any]],
 ) -> dict[str, Any]:
     cache = load_cmake_cache(build_dir / "CMakeCache.txt")
-    if not is_remora_build(cache):
-        return {}
-
     layout = load_layout_kv(build_dir / "examples" / "firmware" / "firmware_layout.txt")
     artifact_role = _summary_value(cache, "INF_ESC_FIRMWARE_ARTIFACT_ROLE", layout.get("artifact_role", "release"))
     image_layout = _summary_value(cache, "INF_ESC_FIRMWARE_IMAGE_LAYOUT", layout.get("image_layout", ""))
     flash_base = _summary_value(cache, "INF_ESC_FIRMWARE_FLASH_BASE_ADDR", layout.get("flash_base", ""))
     release_filename = official_release_filename(cache, layout)
     release_filename_tmpl = official_release_filename_template(cache, layout)
-    forbidden_tokens_raw = _summary_value(cache, "REMORA_FORBIDDEN_RELEASE_NAME_TOKENS")
-    forbidden_tokens = [token.strip() for token in forbidden_tokens_raw.split(";") if token.strip()]
-    boot_addr = _summary_value(cache, "REMORA_BOOT_ADDR")
-    firmware_addr = _summary_value(cache, "REMORA_FW_ADDR")
+    boot_base = _summary_value(cache, "INF_ESC_BOOT_BOOT_BASE")
+    app_base = _summary_value(cache, "INF_ESC_BOOT_APP_BASE")
     bin_artifacts = [item for item in artifacts if str(item.get("name", "")).lower().endswith(".bin")]
 
     if artifact_role not in {"release", "recovery", "factory"}:
-        raise ValueError(f"Unsupported Remora artifact role '{artifact_role}'.")
+        raise ValueError(f"Unsupported firmware artifact role '{artifact_role}'.")
 
     if not bin_artifacts:
-        raise ValueError("Remora build did not produce any .bin artifact.")
+        raise ValueError("Board build did not produce any .bin artifact.")
 
     accepted_artifact_name = ""
     accepted_artifact_path = ""
@@ -630,42 +603,45 @@ def validate_remora_artifact_contract(
     if artifact_role == "release":
         if image_layout != "app":
             raise ValueError(
-                f"Release-blocking error: Remora release artifact must use app layout, got '{image_layout or 'unknown'}'."
+                f"Release-blocking error: release artifact must use app layout, got '{image_layout or 'unknown'}'."
             )
-        validate_remora_release_filename(release_filename, forbidden_tokens)
+        validate_release_filename_contract(release_filename)
         if len(bin_artifacts) != 1:
             raise ValueError(
-                "Release-blocking error: Remora official release must produce exactly one .bin artifact."
+                "Release-blocking error: official release must produce exactly one .bin artifact."
             )
         if str(bin_artifacts[0].get("name", "")) != release_filename:
             raise ValueError(
-                "Release-blocking error: produced Remora release .bin name does not match board policy."
+                "Release-blocking error: produced release .bin name does not match board policy."
             )
         accepted_artifact_name = str(bin_artifacts[0].get("name", ""))
         accepted_artifact_path = str(bin_artifacts[0].get("path", ""))
-        if boot_addr and flash_base and flash_base == boot_addr:
+        if boot_base and flash_base and flash_base == boot_base:
             raise ValueError(
-                "Release-blocking error: Remora release artifact resolves to bootloader/full-flash base address."
+                "Release-blocking error: release artifact resolves to bootloader/full-flash base address."
             )
-        if firmware_addr and flash_base and flash_base != firmware_addr:
+        if app_base and flash_base and flash_base != app_base:
             raise ValueError(
-                f"Release-blocking error: Remora release artifact flash base '{flash_base}' does not match firmware address '{firmware_addr}'."
+                f"Release-blocking error: release artifact flash base '{flash_base}' does not match app base '{app_base}'."
             )
     elif artifact_role in {"recovery", "factory"}:
         if image_layout != "flash":
             raise ValueError(
-                f"Remora {artifact_role} artifact must use flash layout, got '{image_layout or 'unknown'}'."
+                f"{artifact_role} artifact must use flash layout, got '{image_layout or 'unknown'}'."
             )
-        if boot_addr and flash_base and flash_base != boot_addr:
+        if boot_base and flash_base and flash_base != boot_base:
             raise ValueError(
-                f"Remora {artifact_role} artifact flash base '{flash_base}' does not match boot address '{boot_addr}'."
+                f"{artifact_role} artifact flash base '{flash_base}' does not match boot base '{boot_base}'."
             )
 
     return {
-        "board_family": "Remora",
+        "board_entry": _summary_value(cache, "INF_ESC_CORE_BOARD_ENTRY"),
+        "board_boundary_profile": _summary_value(cache, "INF_ESC_BOARD_BOUNDARY_PROFILE"),
         "artifact_role": artifact_role,
         "image_layout": image_layout,
         "flash_base": flash_base,
+        "boot_base": boot_base,
+        "app_base": app_base,
         "official_release_filename_template": release_filename_tmpl,
         "official_release_filename": release_filename,
         "accepted_release_artifact_name": accepted_artifact_name,
@@ -697,8 +673,7 @@ def build_summary_lines(
     metadata = request.get("metadata", {})
     matrix_build = str(metadata.get("matrix_build", "")).strip() if isinstance(metadata, dict) else ""
     board_entry = _summary_value(cache, "INF_ESC_CORE_BOARD_ENTRY")
-    remora_board = _summary_value(cache, "REMORA_BOARD")
-    update_route = _summary_value(cache, "REMORA_UPDATE_ROUTE")
+    board_profile = _summary_value(cache, "INF_ESC_BOARD_BOUNDARY_PROFILE")
     motor_comm_model = _summary_value(cache, "MOTOR_COMM_MODEL")
     input_backend = _summary_value(cache, "INF_ESC_CORE_INPUT_BACKEND")
     sensors_backend = _summary_value(cache, "INF_ESC_CORE_SENSORS_BACKEND")
@@ -724,10 +699,8 @@ def build_summary_lines(
         lines.append(f"  Matrix build            : {matrix_build}")
     if board_entry:
         lines.append(f"  Board entry             : {board_entry}")
-    if remora_board:
-        lines.append(f"  Board variant           : {remora_board}")
-    if update_route:
-        lines.append(f"  Update route            : {update_route}")
+    if board_profile:
+        lines.append(f"  Board boundary profile  : {board_profile}")
     if motor_comm_model:
         lines.append(f"  Commutation model       : {motor_comm_model}")
     if input_backend:
@@ -926,6 +899,9 @@ def main() -> int:
     toolchain_file = str(build_cfg.get("toolchain_file", os.environ.get("CMAKE_TOOLCHAIN_FILE", "")))
     firmware_name = str(build_cfg.get("firmware_name", os.environ.get("FW_OUTPUT_NAME", "firmware.bin")))
     output_files_mode = str(build_cfg.get("output_files_mode", os.environ.get("OUTPUT_FILES_MODE", "firmware_only")))
+    required_build_outputs = parse_required_build_outputs(build_cfg.get("required_build_outputs", []))
+    if any(item.endswith((".map", ".lst")) for item in required_build_outputs):
+        emit_debug_artifacts = True
     try_compile_target_type = str(build_cfg.get("cmake_try_compile_target_type", "STATIC_LIBRARY"))
     jobs = int(build_cfg.get("jobs") or os.environ.get("BUILD_JOBS", "1"))
     targets = split_targets(build_cfg.get("targets"), build_examples)
@@ -940,6 +916,7 @@ def main() -> int:
     overlays: dict[str, Any] = {"attachments": [], "generated_files": []}
     contract: dict[str, Any] = {}
     critical_config: dict[str, Any] = {}
+    required_output_report: list[dict[str, Any]] = []
     error_message = ""
 
     try:
@@ -1006,6 +983,7 @@ def main() -> int:
             ]
             run_streaming(build_cmd, cwd=workspace_source, log_path=log_path, env=build_env)
 
+        required_output_report = validate_required_build_outputs(build_dir, required_build_outputs)
         artifacts = collect_artifacts(
             build_dir=build_dir,
             build_root=output_dir,
@@ -1014,11 +992,11 @@ def main() -> int:
             firmware_name=firmware_name,
             output_files_mode=output_files_mode,
         )
-        contract = validate_remora_artifact_contract(
+        contract = validate_board_artifact_contract(
             build_dir=build_dir,
             artifacts=artifacts,
         )
-        critical_config = validate_remora_critical_config(
+        critical_config = collect_board_runtime_inspection(
             build_dir=build_dir,
             workspace_source=workspace_source,
         )
@@ -1054,6 +1032,7 @@ def main() -> int:
             "infinity_enable_tests": enable_tests,
             "emit_debug_artifacts": emit_debug_artifacts,
             "output_files_mode": output_files_mode,
+            "required_build_outputs": required_build_outputs,
             "firmware_name": firmware_name,
             "cmake_args": cmake_args,
         },
@@ -1067,6 +1046,7 @@ def main() -> int:
         "artifacts": artifacts,
         "contract": contract,
         "critical_config": critical_config,
+        "required_build_outputs": required_output_report,
         "metadata": metadata if isinstance(metadata, dict) else {},
     }
     if error_message:

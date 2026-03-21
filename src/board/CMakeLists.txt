@@ -54,16 +54,21 @@ if (NOT INF_ESC_CORE_BOARD_OVERRIDE
 
 endif ()
 
-# Safety check: if override is OFF, exactly one TU must be selected.
+# Safety check:
+# - default Core-owned board backend selection must resolve to exactly one TU
+# - external board-entrypoint selection may contribute multiple board-owned TUs
 if (NOT INF_ESC_CORE_BOARD_OVERRIDE)
     get_target_property(_inf_esc_board_sources inf_esc_core_board_obj SOURCES)
     if (NOT _inf_esc_board_sources)
         message(FATAL_ERROR "No board backend TU was selected for inf_esc_core_board_obj.")
     endif ()
-    list(LENGTH _inf_esc_board_sources _inf_esc_board_sources_len)
-    if (_inf_esc_board_sources_len GREATER 1)
-        message(FATAL_ERROR "Multiple board backend TUs selected for inf_esc_core_board_obj: ${_inf_esc_board_sources}")
+    if (NOT INF_ESC_CORE_BOARD_SELECTED
+            AND (NOT DEFINED INF_ESC_CORE_BOARD_ENTRY OR INF_ESC_CORE_BOARD_ENTRY STREQUAL ""))
+        list(LENGTH _inf_esc_board_sources _inf_esc_board_sources_len)
+        if (_inf_esc_board_sources_len GREATER 1)
+            message(FATAL_ERROR "Multiple board backend TUs selected for inf_esc_core_board_obj: ${_inf_esc_board_sources}")
+        endif ()
+        unset(_inf_esc_board_sources_len)
     endif ()
     unset(_inf_esc_board_sources)
-    unset(_inf_esc_board_sources_len)
 endif ()

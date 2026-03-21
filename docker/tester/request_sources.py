@@ -148,28 +148,19 @@ def _selected_board_repo_prefix(request: dict[str, Any], board_mount_as: str) ->
 
 
 def _board_repo_include_prefixes(repo_prefix: str) -> tuple[str, ...]:
-    repo_name = PurePosixPath(repo_prefix).name
-    if repo_name == "infinity-esc-board-public-remora":
-        return _unique_prefixes(
-            [
-                f"{repo_prefix}/board.cmake",
-                f"{repo_prefix}/boards",
-                f"{repo_prefix}/cmake",
-                f"{repo_prefix}/include",
-                f"{repo_prefix}/src",
-            ]
-        )
-    if repo_name == "infinity-esc-board-private-remora":
-        return _unique_prefixes(
-            [
-                f"{repo_prefix}/board.cmake",
-                f"{repo_prefix}/cmake",
-                f"{repo_prefix}/include",
-                f"{repo_prefix}/linker",
-                f"{repo_prefix}/src",
-            ]
-        )
-    return (repo_prefix,)
+    return _unique_prefixes(
+        [
+            f"{repo_prefix}/board.cmake",
+            f"{repo_prefix}/boards",
+            f"{repo_prefix}/cmake",
+            f"{repo_prefix}/docs",
+            f"{repo_prefix}/include",
+            f"{repo_prefix}/linker",
+            f"{repo_prefix}/schema",
+            f"{repo_prefix}/src",
+            f"{repo_prefix}/startup",
+        ]
+    )
 
 
 def _expand_mapping(value: str, mapping: dict[str, str]) -> str:
@@ -924,4 +915,3 @@ def resolve_source_context(
         request_has_sources=True,
         sources=normalized_sources,
     )
-

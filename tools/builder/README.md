@@ -24,14 +24,23 @@ Example:
     "generator": "Ninja",
     "toolchain_file": "/usr/local/share/cmake/toolchains/arm-none-eabi-gcc.cmake",
     "targets": ["firmware_elf"],
+    "emit_debug_artifacts": true,
+    "required_build_outputs": [
+      "examples/firmware/firmware.elf",
+      "examples/firmware/firmware.map",
+      "examples/firmware/firmware.lst",
+      "examples/firmware/firmware_layout.txt",
+      "CMakeCache.txt"
+    ],
     "cmake_cache": {
-      "INF_ESC_CORE_BOARD_ENTRY": "/work/src/boards/public/infinity-esc-board-public-remora/board.cmake",
-      "REMORA_BOARD": "v12",
-      "REMORA_UPDATE_ROUTE": "stlink_openocd"
+      "INF_ESC_CORE_BOARD_ENTRY": "${WORKSPACE_ROOT}/boards/<board-repo>/board.cmake"
     }
   }
 }
 ```
+
+Board-owned cache keys and allowed channels are not hardcoded in this adapter
+example. Read them from `schema/parameter_source_of_truth.json`.
 
 ## Overlay inputs
 
@@ -60,6 +69,13 @@ The builder writes one build under one build root:
 - `logs/`: streamed build log output
 - `meta/`: request copy, status, result JSON, and optional build metadata such as `CMakeCache.txt`
 
+Bootstrap/release validation lanes may declare `build.required_build_outputs`.
+These are relative to the build directory and are checked before artifact copy:
+
+- use source-side names such as `examples/firmware/firmware.map`
+- do not use copied output names such as board-specific release `.bin`
+- requesting `.map` or `.lst` forces `emit_debug_artifacts=true`
+
 Path safety:
 
 - If `--output-dir` or `--work-root` is omitted, the adapter defaults to:
@@ -70,9 +86,9 @@ Path safety:
 - The workspace copy excludes the active output/work trees to prevent self-copy recursion
 - On Windows, stale per-request work trees are renamed aside first and then removed so a previous failed run does not block the next build path
 
-## Remora release contract
+## Board release contract
 
-For Remora builds, board repos provide official release metadata through CMake:
+Board repos provide official release metadata through CMake:
 
 - `INF_ESC_FIRMWARE_ARTIFACT_ROLE`
 - `INF_ESC_FIRMWARE_IMAGE_LAYOUT`
@@ -88,7 +104,7 @@ The builder validates that:
 - the emitted release filename matches board policy
 - the accepted official release file is recorded into `build_result.json`
 
-For Remora, the builder must not invent its own release filename.
+The builder must not invent its own release filename.
 
 ## Path placeholders
 

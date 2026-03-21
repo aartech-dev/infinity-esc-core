@@ -1,0 +1,63 @@
+{
+  "schema_id": "inf_esc_core_board_selection",
+  "repo": "infinity-esc-core",
+  "module_id": "board_selection",
+  "layer": "core",
+  "language": "json",
+  "owner": "infinity-esc-core",
+  "status": "draft",
+  "provides": [
+    "generic board entrypoint selection contract",
+    "external board multi-TU selection rules"
+  ],
+  "consumes": [
+    "external board.cmake entrypoint"
+  ],
+  "depends_on_repos": [],
+  "depends_on_modules": [
+    "repo_identity"
+  ],
+  "api_headers": [],
+  "abi_symbols": [
+    "inf_esc_core_board_selected"
+  ],
+  "cmake_entrypoints": [
+    "src/board/CMakeLists.txt"
+  ],
+  "linked_into": [
+    "inf_esc_core_board_obj"
+  ],
+  "selected_by": [
+    "INF_ESC_CORE_BOARD_ENTRY",
+    "INF_ESC_CORE_BOARD_BACKEND",
+    "INF_ESC_CORE_BOARD_OVERRIDE"
+  ],
+  "source_files": [
+    "src/board/CMakeLists.txt"
+  ],
+  "generated_files": [],
+  "build_params": [
+    "INF_ESC_CORE_BOARD_ENTRY",
+    "INF_ESC_CORE_BOARD_BACKEND",
+    "INF_ESC_CORE_BOARD_OVERRIDE"
+  ],
+  "runtime_params": [],
+  "test_contract": {
+    "required_artifacts": [
+      "host configure/build review"
+    ],
+    "acceptance": [
+      "external board entrypoints may contribute multiple board-owned TUs without Core override mode"
+    ]
+  },
+  "artifacts": [
+    "board selection contract"
+  ],
+  "validators": [
+    "CMake configure validation"
+  ],
+  "forbidden_dependencies": [
+    "hardcoded board-family names in Core generic board selection contract"
+  ],
+  "notes": []
+}

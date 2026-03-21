@@ -62,9 +62,9 @@ namespace {
 
 #if INF_ESC_CORE_ENABLE_RUNTIME_CONFIG_PUBLISHER
   extern "C" {
-    // Engine runtime config publisher hook (optional, wired by board entry).
-    void inf_esc_engine_outer_runtime_config_publish_init() noexcept;
-    void inf_esc_engine_outer_runtime_config_publish_tick() noexcept;
+    // Generic outer runtime publisher hook (optional, wired by board/feature entry).
+    void inf_esc_core_outer_runtime_config_publish_init() noexcept;
+    void inf_esc_core_outer_runtime_config_publish_tick() noexcept;
   }
 #endif
 
@@ -95,7 +95,7 @@ void inf_esc_core_inner_orchestrator_init() noexcept {
 #if INF_ESC_CORE_ENABLE_RUNTIME_CONFIG_PUBLISHER
   // Runtime-config publishers may emit UnifiedState extension records on init,
   // so the selected watchdog sink must be ready first.
-  inf_esc_engine_outer_runtime_config_publish_init();
+  inf_esc_core_outer_runtime_config_publish_init();
 #endif
 
 #if INF_ESC_CORE_ENABLE_MOTOR_TRACE
@@ -114,7 +114,7 @@ void inf_esc_core_inner_orchestrator_tick() noexcept {
   ++g_inner_tick_counter;
 
 #if INF_ESC_CORE_ENABLE_RUNTIME_CONFIG_PUBLISHER
-  inf_esc_engine_outer_runtime_config_publish_tick();
+  inf_esc_core_outer_runtime_config_publish_tick();
 #endif
 
   // 1) DATA COLLECTION (Raw ADC input is common infra)

@@ -1,28 +1,13 @@
-# Request Volume
+# Core Builder Requests
+[placeholder-version: config/build/builder/README.md v2]
 
-Generic builder request convention.
+Core builder requests are request-manifest examples for Core-owned lanes.
 
-Put request JSON files under:
+Rules:
+- Request JSON lives under `requests/*.json`.
+- Top-level `sources[]` may materialize extra repos, but Core remains the contract owner only for Core-owned lanes.
+- Product- and private-lane request packs belong outside Core.
 
-```text
-requests/*.json
-```
-
-Optional attachments can live anywhere under the mounted request tree and request
-files may refer to them with relative paths.
-
-The runtime now supports top-level `sources[]` for request-driven workspace
-materialization:
-
-- `type=local` with `path`
-- `type=git` with `url` and optional `branch`, `tag` or `commit`
-- `mount_as` defines where the repo lands under `${WORKSPACE_ROOT}`
-- the first source is the primary repo and owns the builder contract
-
-Core keeps only Core-only public request packs here:
-
-- `requests/b01-public-demo-firmware.json`
-- `requests/remora_public_v12_B1.json`
-
-Product-, board- and Engine-specific request packs still belong in the
-consuming repo.
+Current intent:
+- keep one public demo lane for Core HAL regression
+- keep builder contract examples current with generic builder adapter behavior

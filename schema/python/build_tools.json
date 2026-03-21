@@ -1,0 +1,52 @@
+{
+  "schema_id": "inf_esc_core_python_build_tools",
+  "repo": "infinity-esc-core",
+  "module_id": "python_build_tools",
+  "layer": "core",
+  "language": "json",
+  "owner": "infinity-esc-core",
+  "status": "draft",
+  "provides": [
+    "Python build tool inventory"
+  ],
+  "consumes": [],
+  "depends_on_repos": [],
+  "depends_on_modules": [
+    "builder_contract"
+  ],
+  "api_headers": [],
+  "abi_symbols": [],
+  "cmake_entrypoints": [],
+  "linked_into": [
+    "tools/builder/build.py"
+  ],
+  "selected_by": [
+    "python invocation"
+  ],
+  "source_files": [
+    "tools/builder/build.py"
+  ],
+  "generated_files": [
+    "builder_build_result_v1"
+  ],
+  "build_params": [],
+  "runtime_params": [],
+  "test_contract": {
+    "required_artifacts": [
+      "py_compile"
+    ],
+    "acceptance": [
+      "Python build tooling is declared in repo-local schema"
+    ]
+  },
+  "artifacts": [
+    "builder tool declaration"
+  ],
+  "validators": [
+    "py_compile"
+  ],
+  "forbidden_dependencies": [
+    "undeclared Python build tool ownership"
+  ],
+  "notes": []
+}

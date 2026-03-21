@@ -1,0 +1,88 @@
+{
+  "schema_id": "inf_esc_core_identity_security_contract",
+  "repo": "infinity-esc-core",
+  "module_id": "identity_security_contract",
+  "layer": "core",
+  "language": "json",
+  "owner": "infinity-esc-core",
+  "status": "draft",
+  "provides": [
+    "native identity, license and security vocabulary layered on the stable bootloader header family",
+    "project-owned binding, checksum, hash, signature and authority metadata contract"
+  ],
+  "consumes": [
+    "bootloader_header_family v1",
+    "future board-specific UUID and authority population"
+  ],
+  "depends_on_repos": [],
+  "depends_on_modules": [
+    "bootloader_header_family"
+  ],
+  "api_headers": [
+    "include/inf_esc_core/bootloader/api/api_bootloader_headers.hpp"
+  ],
+  "abi_symbols": [],
+  "cmake_entrypoints": [
+    "src/bootstrap/CMakeLists.txt"
+  ],
+  "linked_into": [
+    "inf_esc_core static library"
+  ],
+  "selected_by": [
+    "INF_ESC_CORE_BOOTLOADER",
+    "INF_ESC_CORE_BOOTSTRAP_BACKEND"
+  ],
+  "source_files": [
+    "include/inf_esc_core/bootloader/api/api_bootloader_headers.hpp"
+  ],
+  "generated_files": [],
+  "build_params": [],
+  "runtime_params": [],
+  "test_contract": {
+    "required_artifacts": [
+      "identity/security static_assert coverage",
+      "schema parity review against board bindings"
+    ],
+    "acceptance": [
+      "board UUID, image checksum/hash, signature state and binding policy are represented without changing header-family v1 offsets",
+      "competition/handout lock and owner/inspection authority metadata use project-owned names and flags"
+    ]
+  },
+  "artifacts": [
+    {
+      "artifact_id": "identity_security_contract_v1",
+      "kind": "identity_security_contract",
+      "binding_policies": [
+        "unrestricted",
+        "board_family",
+        "board_variant",
+        "single_board_uuid",
+        "board_uuid_set"
+      ],
+      "checksum_kinds": [
+        "crc32"
+      ],
+      "hash_kinds": [
+        "sha256"
+      ],
+      "authority_kinds": [
+        "none",
+        "owner_reader",
+        "inspection_reader",
+        "owner_writer"
+      ]
+    }
+  ],
+  "validators": [
+    "identity/security vocabulary must stay parser-readable through the stable bootloader header family",
+    "board schemas must document whether UUID binding, signature verification and authority gates are required"
+  ],
+  "forbidden_dependencies": [
+    "legacy Escape32 license or signature field names",
+    "implicit policy encoded only in docs or comments"
+  ],
+  "notes": [
+    "This contract keeps header-family v1 offsets stable by adding payload vocabulary rather than mutating existing fixed headers.",
+    "Rust compatibility adapters may translate older ecosystems later, but ESC firmware remains native and project-owned."
+  ]
+}

@@ -11,14 +11,20 @@
       "id": "core",
       "type": "local",
       "role": "primary",
-      "path": "${LOCAL_ROOT}/infinity-esc-core",
-      "mount_as": "infinity-esc-core"
+      "path": "${LOCAL_ROOT}/core",
+      "mount_as": "core"
     },
     {
-      "id": "boards",
+      "id": "boards_public_remora",
       "type": "local",
-      "path": "${LOCAL_ROOT}/boards",
-      "mount_as": "boards"
+      "path": "${LOCAL_ROOT}/boards.public.remora",
+      "mount_as": "boards.public.remora"
+    },
+    {
+      "id": "boards_common_remora",
+      "type": "local",
+      "path": "${LOCAL_ROOT}/boards.common.remora",
+      "mount_as": "boards.common.remora"
     }
   ],
   "validation": {
@@ -26,9 +32,11 @@
     "expected_artifacts": [
       "firmware.bin",
       "firmware.elf",
+      "firmware.map",
+      "firmware.lst",
       "firmware_layout.txt",
       "CMakeCache.txt"
     ],
-    "build_request_file": "${WORKSPACE_ROOT}/infinity-esc-core/config/build/builder/requests/b01-public-demo-firmware.json"
+    "build_request_file": "${WORKSPACE_ROOT}/core/config/build/builder/requests/b01-public-demo-firmware.json"
   }
 }

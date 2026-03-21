@@ -7,20 +7,20 @@
       "id": "core",
       "type": "local",
       "role": "primary",
-      "mount_as": "infinity-esc-core",
-      "path": "${LOCAL_ROOT}/infinity-esc-core"
+      "mount_as": "core",
+      "path": "${LOCAL_ROOT}/core"
     },
     {
       "id": "public_remora",
       "type": "local",
-      "mount_as": "boards/public/infinity-esc-board-public-remora",
-      "path": "${LOCAL_ROOT}/boards/public/infinity-esc-board-public-remora"
+      "mount_as": "boards.public.remora",
+      "path": "${LOCAL_ROOT}/boards.public.remora"
     },
     {
       "id": "remora_common",
       "type": "local",
-      "mount_as": "boards/common/remora",
-      "path": "${LOCAL_ROOT}/boards/common/remora"
+      "mount_as": "boards.common.remora",
+      "path": "${LOCAL_ROOT}/boards.common.remora"
     }
   ],
   "metadata": {
@@ -39,15 +39,24 @@
     "infinity_build_examples": true,
     "infinity_enable_tests": false,
     "output_files_mode": "full",
+    "emit_debug_artifacts": true,
     "cmake_cache": {
-      "INF_ESC_CORE_BOARD_ENTRY": "${WORKSPACE_ROOT}/boards/public/infinity-esc-board-public-remora/board.cmake",
+      "INF_ESC_CORE_BOARD_ENTRY": "${WORKSPACE_ROOT}/boards.public.remora/board.cmake",
       "INF_ESC_CORE_INPUT_BACKEND": "pwm",
       "INF_ESC_CORE_ADC_INPUT_BACKEND": "platform",
-    "INF_ESC_CORE_SENSORS_BACKEND": "observer",
+      "INF_ESC_CORE_SENSORS_BACKEND": "observer",
       "INF_ESC_CORE_STARTUP_SENSORLESS": true,
       "REMORA_BOARD": "v12",
       "REMORA_UPDATE_ROUTE": "stlink_openocd",
       "REMORA_RELEASE_TAG": "B1"
-    }
+    },
+    "required_build_outputs": [
+      "examples/firmware/firmware.bin",
+      "examples/firmware/firmware.elf",
+      "examples/firmware/firmware.map",
+      "examples/firmware/firmware.lst",
+      "examples/firmware/firmware_layout.txt",
+      "CMakeCache.txt"
+    ]
   }
 }
