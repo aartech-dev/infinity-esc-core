@@ -8,7 +8,8 @@
   "status": "draft",
   "provides": [
     "stable bootloader state/layout ABI for Core callers",
-    "single point of contact for bootloader runtime state and flash layout inspection"
+    "single point of contact for bootloader runtime state and flash layout inspection",
+    "canonical bootloader header-family export ABI for parser-facing tools and transports"
   ],
   "consumes": [
     "board bootloader backend TU when enabled",
@@ -30,6 +31,7 @@
     "inf_esc_core_bootloader_mark_ok",
     "inf_esc_core_bootloader_mark_fail",
     "inf_esc_core_bootloader_get_flash_layout",
+    "inf_esc_core_bootloader_export_header_family",
     "inf_esc_core_bootloader_header_family_api_rev_1",
     "inf_esc_core_bootloader_get_header_family_descriptor"
   ],
@@ -62,7 +64,8 @@
     ],
     "acceptance": [
       "state/layout ABI remains independent from header-family parsing contract",
-      "header-family descriptor is available even before board-specific bootloader data population is added"
+      "header-family descriptor is available even before board-specific bootloader data population is added",
+      "bootloader ABI can export one canonical binary header-family stream without adapter- or board-specific text conventions"
     ]
   },
   "artifacts": [
@@ -71,6 +74,15 @@
       "kind": "abi_contract",
       "state_struct": "BootloaderState",
       "layout_struct": "BootloaderFlashLayout"
+    },
+    {
+      "artifact_id": "bootloader_header_family_export_abi",
+      "kind": "abi_contract",
+      "export_function": "inf_esc_core_bootloader_export_header_family",
+      "export_semantics": [
+        "returns required byte count when buffer is null or too small",
+        "writes one contiguous canonical header-family stream when buffer is large enough"
+      ]
     }
   ],
   "validators": [
@@ -83,6 +95,7 @@
   ],
   "notes": [
     "The runtime ABI remains narrow on purpose; richer parser-facing metadata lives in the header family contract.",
-    "Concrete verify/signature/UUID/jump responsibilities still expand after the now-owned vector relocation and parameter storage contracts."
+    "Concrete verify/signature/UUID/jump responsibilities still expand after the now-owned vector relocation and parameter storage contracts.",
+    "The header-family export ABI is the firmware-side anchor that tools transports should consume instead of inventing text-shaped header serialization."
   ]
 }

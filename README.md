@@ -7,6 +7,7 @@ It owns:
 - Core HAL-facing ABI/API
 - generic bootstrap ABI/API
 - generic bootloader ABI and header family vocabulary
+- canonical bootloader header-family export ABI for tools and transports
 - Core-local validator and builder adapters
 - Core-local schema source-of-truth under `core/schema/`
 

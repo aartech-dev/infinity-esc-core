@@ -56,4 +56,7 @@ void inf_esc_core_bootloader_mark_fail() noexcept;
 
 void inf_esc_core_bootloader_get_flash_layout(inf_esc_core::bootloader::api::BootloaderFlashLayout* out) noexcept;
 
+std::uint32_t inf_esc_core_bootloader_export_header_family(std::uint8_t* out_bytes,
+                                                           std::uint32_t capacity_bytes) noexcept;
+
 } // extern "C"

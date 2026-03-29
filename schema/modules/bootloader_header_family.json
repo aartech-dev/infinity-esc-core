@@ -8,7 +8,8 @@
   "status": "draft",
   "provides": [
     "stable bootloader header family v1 with fixed prefix and offsets",
-    "parse contract for firmware, validators and future tools"
+    "parse contract for firmware, validators and future tools",
+    "single binary stream format that bootloader runtimes can export directly to transports and tools"
   ],
   "consumes": [
     "bootstrap contract supported_header_mask field",
@@ -24,7 +25,8 @@
   ],
   "abi_symbols": [
     "inf_esc_core_bootloader_header_family_api_rev_1",
-    "inf_esc_core_bootloader_get_header_family_descriptor"
+    "inf_esc_core_bootloader_get_header_family_descriptor",
+    "inf_esc_core_bootloader_export_header_family"
   ],
   "cmake_entrypoints": [
     "src/bootstrap/CMakeLists.txt"
@@ -36,7 +38,9 @@
     "INF_ESC_CORE_BOOTSTRAP_BACKEND"
   ],
   "source_files": [
-    "src/bootstrap/bootstrap_stub.cpp"
+    "src/bootstrap/bootstrap_stub.cpp",
+    "src/bootloader/stub/bootloader_stub.cpp",
+    "..\\boards.private.remora\\src\\bootloader\\bootloader_remora_common.hpp"
   ],
   "generated_files": [],
   "build_params": [],
@@ -83,6 +87,8 @@
   "notes": [
     "B5.2 establishes the family shape and fixed offsets now; concrete transport/update semantics now extend through owned WiFi/JST/UART, vector relocation and parameter-storage contracts.",
     "B5.9 adds native identity/security vocabulary on top of the stable family through explicit payload structs and flags, not by borrowing external formats.",
-    "This contract is intentionally parser-facing and not tied to a single transport or board family."
+    "This contract is intentionally parser-facing and not tied to a single transport or board family.",
+    "The same binary header-family layout is now intended for both image files and live bootloader export.",
+    "The export ABI is now implemented on the core stub path and adopted on the private Remora board backend path."
   ]
 }
