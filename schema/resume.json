@@ -1,0 +1,102 @@
+{
+  "schemaVersion": "workspace-resume.v2",
+  "artifactRole": "continuation_resume",
+  "resumeId": "resume:slotracing.infinity-racing.esc.core",
+  "summary": "core repository-local continuation ledger.",
+  "workspaceRoot": "C:\\Projects\\slotracing\\esc",
+  "pathVariables": {
+    "workspaceRoot": "C:\\Projects\\slotracing\\esc",
+    "repoRoot": "C:\\Projects\\slotracing\\esc\\core",
+    "schemaDir": "schema"
+  },
+  "context": {
+    "projectKey": "slotracing.infinity-racing.esc.core",
+    "projectDisplayKey": "core",
+    "repoPath": ".",
+    "schemaPath": "schema",
+    "ownerProject": "slotracing.infinity-racing.esc.core",
+    "lifecycleState": "active"
+  },
+  "currentState": {
+    "status": "in_progress",
+    "updatedAt": "2026-03-28T17:10:00Z",
+    "updatedBy": "codex",
+    "updatedFrom": "agent",
+    "focus": "bootloader export is in place, but core still needs explicit identity/security and record-envelope backlog",
+    "summary": "The core repo now has the canonical bootloader header-family export ABI implemented on both the stub path and the private Remora board backend path, and the next explicit core-owned work is the identity/security contract bundle plus the stable record-envelope and observability contract."
+  },
+  "completedWork": [
+    {
+      "id": "schema-v2-bootstrap",
+      "title": "Generate v2 bootstrap files",
+      "summary": "Created project/profile/resume/todo repository-local bootstrap files.",
+      "completedAt": "2026-03-27T12:45:00Z",
+      "refs": [
+        "schema\\\\project.json",
+        "schema\\\\profile.json",
+        "schema\\\\resume.json",
+        "schema\\\\todo.json"
+      ]
+    },
+    {
+      "id": "bootloader-header-family-export-abi",
+      "title": "Publish canonical bootloader header-family export ABI",
+      "summary": "Extended the bootloader ABI with a buffer-based export function that returns one contiguous canonical header-family stream and implemented that function in the stub backend using project-owned header structs.",
+      "completedAt": "2026-03-28T16:55:00Z",
+      "refs": [
+        "include\\\\inf_esc_core\\\\bootloader\\\\api\\\\api_bootloader.hpp",
+        "src\\\\bootloader\\\\stub\\\\bootloader_stub.cpp",
+        "schema\\\\modules\\\\bootloader_api.json",
+        "schema\\\\modules\\\\bootloader_header_family.json"
+      ]
+    }
+  ],
+  "openDecisions": [],
+  "nextSteps": [
+    {
+      "id": "board-backends-complete-identity-security-payloads",
+      "title": "Complete live board identity and security payload provisioning",
+      "priority": "high",
+      "status": "todo",
+      "summary": "The private Remora board backend now emits owned payloads from compile-time provisioning; future backends or per-unit identity sources still need to adopt the same payload format without reintroducing stub-only behavior.",
+      "refs": [
+        "schema\\modules\\bootloader_api.json",
+        "schema\\modules\\bootloader_header_family.json",
+        "include\\inf_esc_core\\bootloader\\api\\api_bootloader.hpp"
+      ]
+    },
+    {
+      "id": "core-license-identity-contract-bundle",
+      "title": "Lock the core-owned license and identity contract bundle",
+      "priority": "critical",
+      "status": "todo",
+      "summary": "Define the UUID, checksum, hash, signature, issuer, and owner-authority contract surfaces as canonical core-owned identity primitives.",
+      "refs": [
+        "schema\\todo.json",
+        "schema\\modules\\bootloader_header_family.json"
+      ]
+    }
+  ],
+  "workingCommands": [
+    {
+      "purpose": "Parse repository-local bootstrap JSON",
+      "command": "@('schema\\\\project.json','schema\\\\profile.json','schema\\\\resume.json','schema\\\\todo.json') | ForEach-Object { Get-Content -Raw  | ConvertFrom-Json | Out-Null }",
+      "notes": "Use after editing repository-local bootstrap files."
+    }
+  ],
+  "ragArtifacts": [],
+  "handoff": {
+    "lastReasoningSummary": "The v2 TODO audit showed that core still owned two larger missing bundles beyond the bootloader export itself: the canonical identity/security primitives and the stable record-envelope observability contract.",
+    "nextRecommendedAction": "Keep the payload ABI stable and move next into the canonical identity/security and record-envelope bundles before more downstream repos accumulate their own placeholder interpretations.",
+    "risks": [
+      "Live payload values are provisioned now for private Remora, but additional board backends still need to adopt the same payload ABI."
+    ],
+    "refs": [
+      "schema\\\\project.json",
+      "schema\\\\profile.json",
+      "include\\\\inf_esc_core\\\\bootloader\\\\api\\\\api_bootloader.hpp",
+      "src\\\\bootloader\\\\stub\\\\bootloader_stub.cpp",
+      "..\\\\boards.private.remora\\\\src\\\\bootloader\\\\bootloader_remora_common.hpp"
+    ]
+  }
+}

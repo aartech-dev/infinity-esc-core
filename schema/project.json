@@ -1,0 +1,92 @@
+{
+  "schemaVersion": "workspace-project-tree.v2",
+  "artifactRole": "project_entry",
+  "summary": "core repository entry for v2 bootstrap and repository-local schema discovery.",
+  "workspaceRoot": "C:\\Projects\\slotracing\\esc",
+  "pathVariables": {
+    "workspaceRoot": "C:\\Projects\\slotracing\\esc",
+    "repoRoot": "C:\\Projects\\slotracing\\esc\\core",
+    "schemaDir": "schema"
+  },
+  "rootStandardsProject": {
+    "displayKey": "root",
+    "kbProjectKey": "root",
+    "ownerProject": "root",
+    "usageIndexArtifactId": "c8dd671c-cd06-459e-85fe-f469cd503c20",
+    "usageArtifacts": [
+      "37e43039-cd7d-43ab-ad53-c72ed2da1111",
+      "758a8e2b-a508-4215-a844-c0dcf6d99820",
+      "fb91bd3b-3e01-4bc5-a953-2e3019543d1b"
+    ]
+  },
+  "tree": {
+    "displayKey": "core",
+    "kbProjectKey": "slotracing.infinity-racing.esc.core",
+    "kbPublicId": "ab831764-7e36-4061-ac7b-86e67d5884d7",
+    "ownerProject": "slotracing.infinity-racing.esc.core",
+    "parentProjectRef": "slotracing.infinity-racing.esc",
+    "repoPath": ".",
+    "schemaPath": "schema",
+    "usageIndexArtifactId": "pending:usage-index:slotracing.infinity-racing.esc.core",
+    "usageArtifacts": [
+      "pending:usage:slotracing.infinity-racing.esc.core:project"
+    ],
+    "dependencySurface": {
+      "upstreamProjects": [],
+      "downstreamProjects": [
+        "slotracing.infinity-racing.esc.engine"
+      ]
+    },
+    "schemaArtifacts": [
+      {
+        "artifactId": "local:project:slotracing.infinity-racing.esc.core",
+        "path": "schema\\\\project.json",
+        "role": "project_entry"
+      },
+      {
+        "artifactId": "local:profile:slotracing.infinity-racing.esc.core",
+        "path": "schema\\\\profile.json",
+        "role": "project_profile"
+      },
+      {
+        "artifactId": "local:resume:slotracing.infinity-racing.esc.core",
+        "path": "schema\\\\resume.json",
+        "role": "project_resume"
+      }
+    ],
+    "children": [],
+    "projectType": "core",
+    "repoTrackedByGit": true,
+    "workspaceRootWriteAllowed": false,
+    "entrypoints": [
+      "README.md",
+      "CMakeLists.txt",
+      ".gitlab-ci.yml"
+    ],
+    "keywords": [
+      "core",
+      "abi",
+      "bootloader",
+      "bootstrap"
+    ],
+    "tags": [
+      "esc",
+      "core",
+      "firmware"
+    ],
+    "linkedArtifacts": {
+      "profile": "schema\\\\profile.json",
+      "resume": "schema\\\\resume.json"
+    },
+    "exportHints": {
+      "graphNodeLabel": "Project",
+      "graphIdentityKeys": [
+        "displayKey",
+        "kbProjectKey",
+        "kbPublicId"
+      ],
+      "pmSystemKey": "slotracing.infinity-racing.esc.core",
+      "docsGroupKey": "core"
+    }
+  }
+}

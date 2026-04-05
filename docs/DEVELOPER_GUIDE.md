@@ -28,7 +28,7 @@
   - `schema/modules/parameter_storage_contract.json`
 - Workspace tracking:
   - `../schema/resume.json`
-  - `../schema/todo/v2_bootstrap_arch_schema_TODO.md`
+- `../../apps.schema.project/schema/todo.json`
 
 ## Build scope in Core
 - Core keeps only Core-owned build/test/validator adapters and the public demo request lane.

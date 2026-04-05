@@ -26,4 +26,4 @@ It does not own:
 
 ## Important note
 - The workspace is in v2 migration state.
-- If docs, code and schema disagree, the target state is described first in `core/schema/` and workspace `schema/todo/`.
+- If docs, code and schema disagree, the target state is described first in `core/schema/` and workspace authority artifacts under `apps.schema.project/schema/`.
