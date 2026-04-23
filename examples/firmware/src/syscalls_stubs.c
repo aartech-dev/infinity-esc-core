@@ -128,12 +128,12 @@ USED int _isatty_r(struct _reent *r, int fd) {
   return _isatty(fd);
 }
 
-__attribute__((weak)) unsigned int sleep(unsigned int seconds) {
+unsigned int sleep(unsigned int seconds) {
   (void)seconds;
   return 0;
 }
 
-__attribute__((weak)) int usleep(useconds_t usec) {
+int usleep(useconds_t usec) {
   (void)usec;
   return 0;
 }

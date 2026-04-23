@@ -19,11 +19,11 @@
   },
   "currentState": {
     "status": "in_progress",
-    "updatedAt": "2026-03-28T17:10:00Z",
+    "updatedAt": "2026-04-13T10:05:00Z",
     "updatedBy": "codex",
     "updatedFrom": "agent",
-    "focus": "bootloader export is in place, but core still needs explicit identity/security and record-envelope backlog",
-    "summary": "The core repo now has the canonical bootloader header-family export ABI implemented on both the stub path and the private Remora board backend path, and the next explicit core-owned work is the identity/security contract bundle plus the stable record-envelope and observability contract."
+    "focus": "bootloader header-family payload-aware export is now complete in core stub, and the next explicit core-owned work remains the identity/security bundle plus record-envelope and observability contracts",
+    "summary": "Core now publishes canonical bootloader headers with correct payload-aware framing even on the stub path: signature and board-identity records carry their identity/security payloads with matching prefix/header sizing. Descriptor sizing is already corrected and now matches exported header records; remaining work is still the explicit identity/security and record/observability contracts."
   },
   "completedWork": [
     {
@@ -48,6 +48,25 @@
         "src\\\\bootloader\\\\stub\\\\bootloader_stub.cpp",
         "schema\\\\modules\\\\bootloader_api.json",
         "schema\\\\modules\\\\bootloader_header_family.json"
+      ]
+    },
+    {
+      "id": "bootloader-header-family-descriptor-max-record-fix",
+      "title": "Correct payload-aware max record sizing in the header-family descriptor",
+      "summary": "Updated the canonical bootloader header-family descriptor so max_header_bytes reflects the largest full record including payload-backed signature and board-identity exports instead of only the fixed UpdateState header size.",
+      "completedAt": "2026-04-13T09:30:00Z",
+      "refs": [
+        "include\\\\inf_esc_core\\\\bootloader\\\\api\\\\api_bootloader_headers.hpp"
+      ]
+    },
+    {
+      "id": "bootloader-header-family-stub-payload-emission",
+      "title": "Emit payload-aware signature and board-identity headers from core stub",
+      "summary": "Updated the bootloader stub export path so signature and board-identity records include their optional payloads in the exported byte stream and report header_bytes/payload_bytes consistently for parser-friendly reads.",
+      "completedAt": "2026-04-13T10:05:00Z",
+      "refs": [
+        "src\\\\bootloader\\\\stub\\\\bootloader_stub.cpp",
+        "include\\\\inf_esc_core\\\\bootloader\\\\api\\\\api_bootloader_headers.hpp"
       ]
     }
   ],
@@ -86,8 +105,8 @@
   ],
   "ragArtifacts": [],
   "handoff": {
-    "lastReasoningSummary": "The v2 TODO audit showed that core still owned two larger missing bundles beyond the bootloader export itself: the canonical identity/security primitives and the stable record-envelope observability contract.",
-    "nextRecommendedAction": "Keep the payload ABI stable and move next into the canonical identity/security and record-envelope bundles before more downstream repos accumulate their own placeholder interpretations.",
+    "lastReasoningSummary": "The core bootloader stub now emits payload-aware signature and board-identity header records in-band with payload lengths, so downstream parsers can read the full identity/security vocabulary from a canonical stream without transport-specific interpretation.",
+    "nextRecommendedAction": "Keep the payload ABI stable and move next into the canonical identity/security and record-envelope bundles before more downstream repos accumulate their own placeholder interpretations or slot-specific artifact packaging guesses.",
     "risks": [
       "Live payload values are provisioned now for private Remora, but additional board backends still need to adopt the same payload ABI."
     ],

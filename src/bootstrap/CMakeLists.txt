@@ -13,11 +13,20 @@ target_include_directories(inf_esc_core_bootstrap_obj
 option(INF_ESC_CORE_BOOTSTRAP_OVERRIDE "Override Core bootstrap contract selection" OFF)
 set(INF_ESC_CORE_BOOTSTRAP_BACKEND "stub" CACHE STRING "Bootstrap contract backend (stub|board)")
 set_property(CACHE INF_ESC_CORE_BOOTSTRAP_BACKEND PROPERTY STRINGS stub board)
+set(INF_ESC_CORE_BOOTSTRAP_SELECTED OFF)
 
 if (INF_ESC_CORE_BOOTSTRAP_BACKEND STREQUAL "board")
     if (COMMAND inf_esc_extend_bootstrap_selection)
         inf_esc_extend_bootstrap_selection(inf_esc_core_bootstrap_obj)
     endif ()
+endif ()
+
+if (NOT INF_ESC_CORE_BOOTSTRAP_OVERRIDE AND INF_ESC_CORE_BOOTSTRAP_BACKEND STREQUAL "board")
+    inf_esc_core_require_extension_selection(
+        inf_esc_extend_bootstrap_selection
+        INF_ESC_CORE_BOOTSTRAP_SELECTED
+        "bootstrap backend"
+    )
 endif ()
 
 function(inf_esc_core_bootstrap_select)

@@ -22,6 +22,23 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# Fail-fast guard for hook-driven extension points.
+function(inf_esc_core_require_extension_selection hook_name selected_var context)
+    if (NOT COMMAND ${hook_name})
+        return()
+    endif()
+
+    if (NOT DEFINED ${selected_var})
+        message(FATAL_ERROR
+                "Core hook contract for ${context} is invalid: ${hook_name} was called but ${selected_var} was not defined.")
+    endif()
+
+    if (NOT ${selected_var})
+        message(FATAL_ERROR
+                "Core hook contract for ${context} did not select a backend: ${hook_name} was called but ${selected_var}=OFF.")
+    endif()
+endfunction()
+
 # -----------------------------
 # Public options
 # -----------------------------
@@ -30,6 +47,8 @@ option(INFINITY_BUILD_HOST_TESTS "Force building host-side unit tests even when 
 option(EMIT_DEBUG_ARTIFACTS      "Keep ELF/MAP/LST next to firmware.bin" OFF)
 option(INFINITY_BUILD_EXAMPLES   "Build firmware examples" OFF)
 option(INFINITY_EXCLUDE_FIRMWARE "Exclude all MCU firmware targets" OFF)
+set(CORE_BUILD_COMPONENTS "auto" CACHE STRING "Core build components (auto|bootloader_only|firmware_only|both)")
+set_property(CACHE CORE_BUILD_COMPONENTS PROPERTY STRINGS auto bootloader_only firmware_only both)
 
 set(INF_ESC_PLATFORM_HAL ON CACHE BOOL "Enable Core HAL platform ABI")
 if (NOT INF_ESC_PLATFORM_HAL)
@@ -44,6 +63,10 @@ set(INF_ESC_CORE_PIPELINE "motor" CACHE STRING "Core pipeline selection (motor)"
 set(INF_ESC_CORE_BOARD_ENTRY "" CACHE FILEPATH "Board repo CMake entrypoint (board.cmake)")
 option(INF_ESC_CORE_BOOTLOADER "Enable bootloader ABI module (Core)" OFF)
 set(INF_ESC_CORE_BOOTLOADER_BACKEND "stub" CACHE STRING "Bootloader backend (stub|board)")
+set(INF_ESC_CORE_BOOTLOADER_REQUIRED_ROUTE "any" CACHE STRING "Required bootloader route (any|release)")
+set_property(CACHE INF_ESC_CORE_BOOTLOADER_REQUIRED_ROUTE PROPERTY STRINGS any release)
+
+#
 
 # Default backend depends on build mode:
 # - MCU build: prefer a real backend (default: dshot)
@@ -186,6 +209,50 @@ set_target_properties(inf_esc_core PROPERTIES
 # Board entrypoints may include Engine motor hook files that define
 # inf_esc_extend_motor_* CMake functions used by motor sub-modules.
 add_subdirectory(src/board)
+
+# Resolve component policy after board selection variables are applied.
+set(_core_default_build_components "${CORE_BUILD_COMPONENTS}")
+if(_core_default_build_components STREQUAL "" OR _core_default_build_components STREQUAL "auto")
+  if(DEFINED REMORA_BUILD_COMPONENTS AND NOT "${REMORA_BUILD_COMPONENTS}" STREQUAL "auto" AND NOT "${REMORA_BUILD_COMPONENTS}" STREQUAL "")
+    set(_core_default_build_components "${REMORA_BUILD_COMPONENTS}")
+  elseif(DEFINED INFINITY_EXCLUDE_FIRMWARE AND INFINITY_EXCLUDE_FIRMWARE)
+    set(_core_default_build_components "bootloader_only")
+  elseif(INF_ESC_CORE_BOOTLOADER)
+    set(_core_default_build_components "both")
+  else()
+    set(_core_default_build_components "firmware_only")
+  endif()
+endif()
+
+if(NOT _core_default_build_components STREQUAL "bootloader_only"
+    AND NOT _core_default_build_components STREQUAL "firmware_only"
+    AND NOT _core_default_build_components STREQUAL "both")
+  message(FATAL_ERROR
+          "CORE_BUILD_COMPONENTS is invalid: ${_core_default_build_components}. "
+          "Allowed values: bootloader_only, firmware_only, both.")
+endif()
+
+if(_core_default_build_components STREQUAL "bootloader_only")
+  set(CORE_BUILD_BOOTLOADER_ARTIFACTS ON CACHE BOOL "Build bootloader image artifacts in Core." FORCE)
+  set(CORE_BUILD_FIRMWARE_ARTIFACTS OFF CACHE BOOL "Build firmware image artifacts in Core." FORCE)
+elseif(_core_default_build_components STREQUAL "both")
+  set(CORE_BUILD_BOOTLOADER_ARTIFACTS ON CACHE BOOL "Build bootloader image artifacts in Core." FORCE)
+  set(CORE_BUILD_FIRMWARE_ARTIFACTS ON CACHE BOOL "Build firmware image artifacts in Core." FORCE)
+else()
+  set(CORE_BUILD_BOOTLOADER_ARTIFACTS OFF CACHE BOOL "Build bootloader image artifacts in Core." FORCE)
+  set(CORE_BUILD_FIRMWARE_ARTIFACTS ON CACHE BOOL "Build firmware image artifacts in Core." FORCE)
+endif()
+
+set(CORE_BUILD_COMPONENTS "${_core_default_build_components}"
+  CACHE STRING "Core build components (auto|bootloader_only|firmware_only|both)" FORCE)
+set(INF_ESC_CORE_BOOTLOADER ${CORE_BUILD_BOOTLOADER_ARTIFACTS}
+  CACHE BOOL "Enable bootloader ABI module (Core)" FORCE)
+if(CORE_BUILD_FIRMWARE_ARTIFACTS)
+  set(INFINITY_EXCLUDE_FIRMWARE OFF CACHE BOOL "Exclude all MCU firmware targets" FORCE)
+else()
+  set(INFINITY_EXCLUDE_FIRMWARE ON CACHE BOOL "Exclude all MCU firmware targets" FORCE)
+endif()
+unset(_core_default_build_components)
 
 # -----------------------------
 # Pipeline selection
@@ -336,6 +403,7 @@ message(STATUS "INF_ESC_CORE_BOARD_ENTRY       = ${INF_ESC_CORE_BOARD_ENTRY}")
 message(STATUS "INF_ESC_CORE_MOTOR_SCHEME  = ${INF_ESC_CORE_MOTOR_SCHEME}")
 message(STATUS "INF_ESC_CORE_BOOTLOADER    = ${INF_ESC_CORE_BOOTLOADER}")
 message(STATUS "INF_ESC_CORE_BOOTLOADER_BACKEND = ${INF_ESC_CORE_BOOTLOADER_BACKEND}")
+message(STATUS "INF_ESC_CORE_BOOTLOADER_REQUIRED_ROUTE = ${INF_ESC_CORE_BOOTLOADER_REQUIRED_ROUTE}")
 message(STATUS "INF_ESC_CORE_BOOTSTRAP_BACKEND = ${INF_ESC_CORE_BOOTSTRAP_BACKEND}")
 message(STATUS "INF_ESC_PLATFORM_HAL = ${INF_ESC_PLATFORM_HAL}")
 message(STATUS "INFINITY_BUILD_MCU    = ${INFINITY_BUILD_MCU}")
@@ -352,7 +420,10 @@ endif()
 # -----------------------------
 # Firmware examples
 # -----------------------------
-if(INFINITY_BUILD_EXAMPLES AND INFINITY_BUILD_MCU AND NOT INFINITY_EXCLUDE_FIRMWARE)
+if(INFINITY_BUILD_EXAMPLES AND INFINITY_BUILD_MCU AND CORE_BUILD_BOOTLOADER_ARTIFACTS AND NOT CORE_BUILD_FIRMWARE_ARTIFACTS)
+    message(STATUS "INFINITY_BUILD_EXAMPLES=ON and CORE_BUILD_COMPONENTS=bootloader_only: building bootloader-only artifacts.")
+    add_subdirectory(examples/firmware)
+elseif(INFINITY_BUILD_EXAMPLES AND INFINITY_BUILD_MCU AND NOT INFINITY_EXCLUDE_FIRMWARE)
     add_subdirectory(examples/firmware)
 elseif(INFINITY_BUILD_EXAMPLES AND INFINITY_EXCLUDE_FIRMWARE)
     message(STATUS "INFINITY_BUILD_EXAMPLES=ON but INFINITY_EXCLUDE_FIRMWARE=ON: firmware examples skipped.")

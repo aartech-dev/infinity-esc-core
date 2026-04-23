@@ -8,3 +8,38 @@ include:
 stages:
   - build
   - secret-detection
+
+bootloader_release_route_stub_guard:
+  stage: build
+  image: ubuntu:24.04
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y --no-install-recommends cmake ninja-build
+  script:
+    - rm -rf "$CI_PROJECT_DIR/.ci-bootloader-route-guard"
+    - |
+      set +e
+      cmake -S . -B "$CI_PROJECT_DIR/.ci-bootloader-route-guard/fail" \
+        -G Ninja \
+        -DINFINITY_BUILD_MCU=ON \
+        -DINFINITY_EXCLUDE_FIRMWARE=ON \
+        -DINF_ESC_CORE_BOOTLOADER=ON \
+        -DINF_ESC_CORE_BOOTLOADER_BACKEND=stub \
+        -DINF_ESC_CORE_BOOTLOADER_REQUIRED_ROUTE=release
+      FAIL_RC=$?
+      set -e
+      if [ "$FAIL_RC" -eq 0 ]; then
+        echo "Expected release-route stub configuration to fail, but it passed."
+        echo "Release-capable MCU builds must use INF_ESC_CORE_BOOTLOADER_BACKEND=board."
+        exit 1
+      fi
+      cmake -S . -B "$CI_PROJECT_DIR/.ci-bootloader-route-guard/pass" \
+        -G Ninja \
+        -DINFINITY_BUILD_MCU=ON \
+        -DINFINITY_EXCLUDE_FIRMWARE=ON \
+        -DINF_ESC_CORE_BOOTLOADER=ON \
+        -DINF_ESC_CORE_BOOTLOADER_BACKEND=stub \
+        -DINF_ESC_CORE_BOOTLOADER_REQUIRED_ROUTE=any
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH == "dev"'

@@ -25,6 +25,14 @@ if (COMMAND inf_esc_extend_motor_sensors_selection)
     inf_esc_extend_motor_sensors_selection(inf_esc_core_motor_sensors_obj)
 endif ()
 
+if (INF_ESC_CORE_MOTOR_SENSORS_OVERRIDE)
+    inf_esc_core_require_extension_selection(
+        inf_esc_extend_motor_sensors_selection
+        INF_ESC_CORE_MOTOR_SENSORS_SELECTED
+        "motor sensor backend"
+    )
+endif ()
+
 if (NOT INF_ESC_CORE_MOTOR_SENSORS_OVERRIDE)
 
     if (NOT INF_ESC_CORE_MOTOR_SENSORS_SELECTED)

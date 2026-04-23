@@ -31,6 +31,16 @@ endif ()
 
 if (DEFINED INF_ESC_CORE_BOARD_ENTRY
         AND NOT INF_ESC_CORE_BOARD_ENTRY STREQUAL ""
+        AND NOT INF_ESC_CORE_BOARD_OVERRIDE)
+    inf_esc_core_require_extension_selection(
+        inf_esc_extend_board_selection
+        INF_ESC_CORE_BOARD_SELECTED
+        "board backend"
+    )
+endif ()
+
+if (DEFINED INF_ESC_CORE_BOARD_ENTRY
+        AND NOT INF_ESC_CORE_BOARD_ENTRY STREQUAL ""
         AND NOT INF_ESC_CORE_BOARD_SELECTED
         AND NOT INF_ESC_CORE_BOARD_OVERRIDE)
     message(FATAL_ERROR "INF_ESC_CORE_BOARD_ENTRY was provided but no board backend TU selected. The entrypoint must add a TU and set INF_ESC_CORE_BOARD_SELECTED=ON or enable INF_ESC_CORE_BOARD_OVERRIDE.")

@@ -27,6 +27,14 @@ if (COMMAND inf_esc_extend_motor_input_selection)
     inf_esc_extend_motor_input_selection(inf_esc_core_motor_input_obj)
 endif ()
 
+if (INF_ESC_CORE_MOTOR_INPUT_OVERRIDE)
+    inf_esc_core_require_extension_selection(
+        inf_esc_extend_motor_input_selection
+        INF_ESC_CORE_MOTOR_INPUT_SELECTED
+        "motor input backend"
+    )
+endif ()
+
 # If override is enabled, Core intentionally selects nothing here.
 # Selection responsibility moves to the external build (fail-fast at link time if missing).
 if (NOT INF_ESC_CORE_MOTOR_INPUT_OVERRIDE)

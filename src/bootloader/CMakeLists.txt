@@ -12,14 +12,28 @@ target_include_directories(inf_esc_core_bootloader_obj
 
 # Optional extension hook for external repos.
 # If provided, it may select a board bootloader TU into inf_esc_core_bootloader_obj.
+set(INF_ESC_CORE_BOOTLOADER_SELECTED OFF)
 if (INF_ESC_CORE_BOOTLOADER AND INF_ESC_CORE_BOOTLOADER_BACKEND STREQUAL "board")
     if (COMMAND inf_esc_extend_bootloader_selection)
         inf_esc_extend_bootloader_selection(inf_esc_core_bootloader_obj)
+    endif ()
+
+    if (NOT INF_ESC_CORE_BOOTLOADER_OVERRIDE)
+        inf_esc_core_require_extension_selection(
+            inf_esc_extend_bootloader_selection
+            INF_ESC_CORE_BOOTLOADER_SELECTED
+            "bootloader backend"
+        )
     endif ()
 endif ()
 
 # Override mode: Core does not select any backend TU.
 option(INF_ESC_CORE_BOOTLOADER_OVERRIDE "Override Core bootloader backend selection" OFF)
+option(
+    INF_ESC_CORE_BOOTLOADER_ALLOW_STUB
+    "Allow Core bootloader stub backend in MCU builds."
+    OFF
+)
 
 function(inf_esc_core_bootloader_select)
     foreach(_src IN LISTS ARGN)
@@ -34,6 +48,24 @@ function(inf_esc_core_bootloader_validate)
 
     if (INF_ESC_CORE_BOOTLOADER_OVERRIDE)
         return()
+    endif ()
+
+    if (NOT INF_ESC_CORE_BOOTLOADER_REQUIRED_ROUTE STREQUAL "any"
+            AND NOT INF_ESC_CORE_BOOTLOADER_REQUIRED_ROUTE STREQUAL "release")
+        message(FATAL_ERROR
+                "Unsupported INF_ESC_CORE_BOOTLOADER_REQUIRED_ROUTE='${INF_ESC_CORE_BOOTLOADER_REQUIRED_ROUTE}' "
+                "(allowed: any, release).")
+    endif ()
+
+    if (INF_ESC_CORE_BOOTLOADER_REQUIRED_ROUTE STREQUAL "release"
+            AND INF_ESC_CORE_BOOTLOADER_BACKEND STREQUAL "stub"
+            AND NOT INF_ESC_CORE_BOOTLOADER_ALLOW_STUB)
+        message(
+            FATAL_ERROR
+            "Core release-route builds cannot use inf_esc_core_bootloader_stub."
+            " Set INF_ESC_CORE_BOOTLOADER_BACKEND=board and provide a board backend,"
+            " or set INF_ESC_CORE_BOOTLOADER_ALLOW_STUB=ON only for temporary local debug."
+        )
     endif ()
 
     get_target_property(_inf_esc_bootloader_sources inf_esc_core_bootloader_obj SOURCES)

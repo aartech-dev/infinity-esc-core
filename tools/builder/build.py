@@ -575,68 +575,199 @@ def _summary_value(cache: dict[str, str], key: str, fallback: str = "") -> str:
     return value or fallback
 
 
+def _cache_bool_true(value: str) -> bool:
+    return value.strip().lower() in {"1", "on", "true", "yes", "enabled"}
+
+
+def _cache_is_release_route(cache: dict[str, str]) -> bool:
+    required_route = _summary_value(cache, "INF_ESC_CORE_BOOTLOADER_REQUIRED_ROUTE", "any").lower()
+    if required_route == "release":
+        return True
+    artifact_role = _summary_value(cache, "INF_ESC_FIRMWARE_ARTIFACT_ROLE", "release").lower()
+    return artifact_role == "release"
+
+
+def _validate_bootloader_policy(cache: dict[str, str]) -> dict[str, Any]:
+    required_route = _summary_value(cache, "INF_ESC_CORE_BOOTLOADER_REQUIRED_ROUTE", "any").lower()
+    if required_route and required_route not in {"any", "release"}:
+        raise ValueError(
+            f"Unsupported INF_ESC_CORE_BOOTLOADER_REQUIRED_ROUTE='{required_route}' (allowed: any, release)."
+        )
+
+    bootloader_enabled = _summary_value(cache, "INF_ESC_CORE_BOOTLOADER").lower()
+    bootloader_backend = _summary_value(cache, "INF_ESC_CORE_BOOTLOADER_BACKEND").lower()
+    allow_stub = _cache_bool_true(_summary_value(cache, "INF_ESC_CORE_BOOTLOADER_ALLOW_STUB"))
+    build_mcu = _cache_bool_true(_summary_value(cache, "INFINITY_BUILD_MCU"))
+    if (
+        build_mcu
+        and bootloader_enabled == "on"
+        and _cache_is_release_route(cache)
+        and bootloader_backend == "stub"
+        and not allow_stub
+    ):
+        raise ValueError(
+            "Release-blocking error: release-capable MCU firmware build requires a board bootloader backend."
+        )
+
+    return {
+        "required_route": required_route,
+        "enabled": bootloader_enabled == "on",
+        "backend": bootloader_backend,
+        "allow_stub": allow_stub,
+    }
+
+
+def _discover_firmware_variants(
+    firmware_dir: Path,
+    cache: dict[str, str],
+) -> list[dict[str, Any]]:
+    if not firmware_dir.is_dir():
+        return []
+
+    variants: list[dict[str, Any]] = []
+    for layout_path in sorted(firmware_dir.glob("firmware*_layout.txt")):
+        layout = load_layout_kv(layout_path)
+        prefix = layout_path.stem.removesuffix("_layout")
+        if not prefix.startswith("firmware"):
+            continue
+        artifact_role = str(layout.get("artifact_role", "")).strip().lower()
+        if not artifact_role:
+            if prefix == "firmware":
+                artifact_role = "release"
+            elif prefix.startswith("firmware_"):
+                artifact_role = prefix[len("firmware_") :]
+            else:
+                artifact_role = "release"
+        artifact_role = artifact_role or "release"
+        if not artifact_role:
+            artifact_role = "release"
+        release_filename = official_release_filename(cache, layout)
+        variants.append(
+            {
+                "prefix": prefix,
+                "artifact_role": artifact_role,
+                "layout_path": layout_path,
+                "layout": layout,
+                "source_bin": firmware_dir / f"{prefix}.bin",
+                "source_elf": firmware_dir / f"{prefix}.elf",
+                "source_hex": firmware_dir / f"{prefix}.hex",
+                "source_lst": firmware_dir / f"{prefix}.lst",
+                "source_map": firmware_dir / f"{prefix}.map",
+                "source_layout": firmware_dir / f"{prefix}_layout.txt",
+                "release_filename": release_filename,
+                "layout_image_layout": _summary_value(layout, "image_layout"),
+                "layout_flash_base": _summary_value(layout, "flash_base"),
+            }
+        )
+    return variants
+
+
+def _select_firmware_variant(
+    variants: list[dict[str, Any]],
+    cache: dict[str, str],
+) -> dict[str, Any]:
+    requested_role = _summary_value(cache, "INF_ESC_FIRMWARE_ARTIFACT_ROLE", "release").lower()
+    if requested_role:
+        for variant in variants:
+            if variant["artifact_role"] == requested_role:
+                return variant
+    for variant in variants:
+        if variant["artifact_role"] == "release":
+            return variant
+    return variants[0]
+
+
 def validate_board_artifact_contract(
     *,
     build_dir: Path,
     artifacts: list[dict[str, Any]],
 ) -> dict[str, Any]:
     cache = load_cmake_cache(build_dir / "CMakeCache.txt")
-    layout = load_layout_kv(build_dir / "examples" / "firmware" / "firmware_layout.txt")
-    artifact_role = _summary_value(cache, "INF_ESC_FIRMWARE_ARTIFACT_ROLE", layout.get("artifact_role", "release"))
-    image_layout = _summary_value(cache, "INF_ESC_FIRMWARE_IMAGE_LAYOUT", layout.get("image_layout", ""))
-    flash_base = _summary_value(cache, "INF_ESC_FIRMWARE_FLASH_BASE_ADDR", layout.get("flash_base", ""))
-    release_filename = official_release_filename(cache, layout)
-    release_filename_tmpl = official_release_filename_template(cache, layout)
+    firmware_dir = build_dir / "examples" / "firmware"
+    variants = _discover_firmware_variants(firmware_dir, cache)
+    if not variants:
+        raise ValueError("Board build did not produce firmware role layout artifacts.")
+    bootloader_policy = _validate_bootloader_policy(cache)
+    selected_variant = _select_firmware_variant(variants, cache)
+    artifact_role = selected_variant["artifact_role"]
+    image_layout = selected_variant["layout_image_layout"] or _summary_value(
+        cache, "INF_ESC_FIRMWARE_IMAGE_LAYOUT"
+    )
+    flash_base = selected_variant["layout_flash_base"] or _summary_value(
+        cache, "INF_ESC_FIRMWARE_FLASH_BASE_ADDR"
+    )
+    release_filename = selected_variant["release_filename"]
+    release_filename_tmpl = official_release_filename_template(
+        cache,
+        selected_variant["layout"],
+    )
     boot_base = _summary_value(cache, "INF_ESC_BOOT_BOOT_BASE")
     app_base = _summary_value(cache, "INF_ESC_BOOT_APP_BASE")
-    bin_artifacts = [item for item in artifacts if str(item.get("name", "")).lower().endswith(".bin")]
+    boot_addr = _summary_value(cache, "REMORA_BOOT_ADDR", boot_base)
+    firmware_addr = _summary_value(cache, "REMORA_FW_ADDR", app_base)
 
-    if artifact_role not in {"release", "recovery", "factory"}:
-        raise ValueError(f"Unsupported firmware artifact role '{artifact_role}'.")
+    valid_roles = {"release", "recovery", "factory"}
+    for variant in variants:
+        variant_role = variant["artifact_role"]
+        variant_layout = variant["layout_image_layout"]
+        variant_flash_base = variant["layout_flash_base"] or flash_base
+        if variant_role not in valid_roles:
+            raise ValueError(f"Unsupported firmware artifact role '{variant_role}'.")
+        if variant_role == "release":
+            if variant_layout != "app":
+                raise ValueError(
+                    f"Release-blocking error: release artifact must use app layout, got '{variant_layout or 'unknown'}'."
+                )
+        elif variant_role in {"recovery", "factory"}:
+            if variant_layout != "flash":
+                raise ValueError(
+                    f"{variant_role} artifact must use flash layout, got '{variant_layout or 'unknown'}'."
+                )
+            if boot_base and variant_flash_base and variant_flash_base != boot_base:
+                raise ValueError(
+                    f"{variant_role} artifact flash base '{variant_flash_base}' does not match boot base '{boot_base}'."
+                )
 
-    if not bin_artifacts:
-        raise ValueError("Board build did not produce any .bin artifact.")
-
-    accepted_artifact_name = ""
-    accepted_artifact_path = ""
+    if not (selected_variant["source_bin"].is_file()):
+        raise ValueError(f"Selected artifact role '{artifact_role}' did not produce a .bin file.")
 
     if artifact_role == "release":
-        if image_layout != "app":
-            raise ValueError(
-                f"Release-blocking error: release artifact must use app layout, got '{image_layout or 'unknown'}'."
-            )
         validate_release_filename_contract(release_filename)
-        if len(bin_artifacts) != 1:
-            raise ValueError(
-                "Release-blocking error: official release must produce exactly one .bin artifact."
-            )
-        if str(bin_artifacts[0].get("name", "")) != release_filename:
-            raise ValueError(
-                "Release-blocking error: produced release .bin name does not match board policy."
-            )
-        accepted_artifact_name = str(bin_artifacts[0].get("name", ""))
-        accepted_artifact_path = str(bin_artifacts[0].get("path", ""))
-        if boot_base and flash_base and flash_base == boot_base:
+        if flash_base and app_base and flash_base == boot_base:
             raise ValueError(
                 "Release-blocking error: release artifact resolves to bootloader/full-flash base address."
             )
-        if app_base and flash_base and flash_base != app_base:
+        if flash_base and app_base and flash_base != app_base:
             raise ValueError(
                 f"Release-blocking error: release artifact flash base '{flash_base}' does not match app base '{app_base}'."
             )
-    elif artifact_role in {"recovery", "factory"}:
-        if image_layout != "flash":
-            raise ValueError(
-                f"{artifact_role} artifact must use flash layout, got '{image_layout or 'unknown'}'."
-            )
-        if boot_base and flash_base and flash_base != boot_base:
-            raise ValueError(
-                f"{artifact_role} artifact flash base '{flash_base}' does not match boot base '{boot_base}'."
-            )
+
+    accepted_artifact_name = ""
+    accepted_artifact_path = ""
+    if artifact_role == "release":
+        for item in artifacts:
+            item_name = str(item.get("name", ""))
+            if item_name == release_filename:
+                accepted_artifact_name = item_name
+                accepted_artifact_path = str(item.get("path", ""))
+                break
+        if not accepted_artifact_name:
+            fallback_release = selected_variant["source_bin"].name
+            for item in artifacts:
+                item_name = str(item.get("name", ""))
+                if item_name == fallback_release:
+                    accepted_artifact_name = item_name
+                    accepted_artifact_path = str(item.get("path", ""))
+                    break
+            if not accepted_artifact_name:
+                raise ValueError(
+                    "Release-blocking error: produced release .bin name does not match board policy."
+                )
 
     return {
         "board_entry": _summary_value(cache, "INF_ESC_CORE_BOARD_ENTRY"),
         "board_boundary_profile": _summary_value(cache, "INF_ESC_BOARD_BOUNDARY_PROFILE"),
+        "bootloader_policy": bootloader_policy,
         "artifact_role": artifact_role,
         "image_layout": image_layout,
         "flash_base": flash_base,
@@ -648,6 +779,17 @@ def validate_board_artifact_contract(
         "accepted_release_artifact_path": accepted_artifact_path,
         "boot_addr": boot_addr,
         "firmware_addr": firmware_addr,
+        "selected_variant": selected_variant["layout_path"].name,
+        "variants": [
+            {
+                "artifact_role": variant["artifact_role"],
+                "layout": str(variant["layout_path"]),
+                "flash_base": variant["layout_flash_base"],
+                "image_layout": variant["layout_image_layout"],
+                "has_bin": variant["source_bin"].is_file(),
+            }
+            for variant in variants
+        ],
     }
 
 
@@ -711,6 +853,16 @@ def build_summary_lines(
         lines.append(f"  Update route requires bootloader : {bootloader}")
     if startup_sensorless:
         lines.append(f"  Startup sensorless      : {startup_sensorless}")
+    bootloader_policy = contract.get("bootloader_policy", {})
+    if isinstance(bootloader_policy, dict):
+        if bootloader_policy.get("required_route"):
+            lines.append(f"  Bootloader route        : {bootloader_policy.get('required_route')}")
+        if bootloader_policy.get("backend"):
+            lines.append(f"  Bootloader backend      : {bootloader_policy.get('backend')}")
+        if bootloader_policy.get("allow_stub") is not None:
+            lines.append(
+                f"  Bootloader allow-stub   : {'ON' if bootloader_policy.get('allow_stub') else 'OFF'}"
+            )
     if control_profile:
         lines.append(f"  Control profile         : {control_profile}")
     lines.extend(
@@ -759,38 +911,65 @@ def collect_artifacts(
     seen_artifact_names: set[str] = set()
     firmware_dir = build_dir / "examples" / "firmware"
     cache = load_cmake_cache(build_dir / "CMakeCache.txt")
-    artifact_role = _summary_value(cache, "INF_ESC_FIRMWARE_ARTIFACT_ROLE", "release")
-    layout = load_layout_kv(build_dir / "examples" / "firmware" / "firmware_layout.txt")
-    release_filename = official_release_filename(cache, layout)
-    if firmware_dir.is_dir():
-        if output_files_mode == "full":
-            for path in sorted(firmware_dir.iterdir()):
-                if path.is_file():
-                    if path.name == "firmware.bin" and artifact_role == "release" and release_filename:
-                        dest_name = release_filename
-                    else:
-                        dest_name = artifact_dest_name_for_role(path.name, firmware_name, artifact_role)
-                    if dest_name in seen_artifact_names:
-                        continue
-                    copied = maybe_copy(path, firmware_output_dir / dest_name)
-                    if copied:
-                        artifacts.append(copied)
-                        seen_artifact_names.add(dest_name)
-        else:
-            selected = [
-                (
-                    "firmware.bin",
-                    release_filename if artifact_role == "release" and release_filename
-                    else artifact_dest_name_for_role("firmware.bin", firmware_name, artifact_role),
-                ),
-                ("firmware.elf", artifact_dest_name_for_role("firmware.elf", firmware_name, artifact_role)),
-                ("firmware.hex", artifact_dest_name_for_role("firmware.hex", firmware_name, artifact_role)),
-                ("firmware_layout.txt", artifact_dest_name_for_role("firmware_layout.txt", firmware_name, artifact_role)),
+    firmware_variants = _discover_firmware_variants(firmware_dir, cache)
+    if not firmware_variants:
+        firmware_variants = [
+            {
+                "prefix": "firmware",
+                "artifact_role": _summary_value(cache, "INF_ESC_FIRMWARE_ARTIFACT_ROLE", "release"),
+                "layout_path": firmware_dir / "firmware_layout.txt",
+                "layout": {},
+                "source_bin": firmware_dir / "firmware.bin",
+                "source_elf": firmware_dir / "firmware.elf",
+                "source_hex": firmware_dir / "firmware.hex",
+                "source_lst": firmware_dir / "firmware.lst",
+                "source_map": firmware_dir / "firmware.map",
+                "source_layout": firmware_dir / "firmware_layout.txt",
+                "release_filename": official_release_filename(cache, {}),
+                "layout_image_layout": "",
+                "layout_flash_base": "",
+            }
+        ]
+    selected_variant = _select_firmware_variant(firmware_variants, cache)
+    release_filename = selected_variant["release_filename"]
+
+    def variant_artifact_dest(name: str, variant: dict[str, Any]) -> str:
+        variant_role = variant["artifact_role"]
+        if variant_role == "release" and name.endswith(".bin"):
+            if release_filename:
+                return release_filename
+            return firmware_name
+        return artifact_dest_name_for_role(name, firmware_name, variant_role)
+
+    selected_sources: list[tuple[Path, str]] = []
+
+    for variant in firmware_variants:
+        selected_sources.extend(
+            [
+                (variant["source_bin"], variant_artifact_dest(variant["source_bin"].name, variant)),
+                (variant["source_elf"], variant_artifact_dest(variant["source_elf"].name, variant)),
+                (variant["source_hex"], variant_artifact_dest(variant["source_hex"].name, variant)),
+                (variant["source_layout"], variant_artifact_dest(variant["source_layout"].name, variant)),
             ]
-            for src_name, dest_name in selected:
-                copied = maybe_copy(firmware_dir / src_name, firmware_output_dir / dest_name)
-                if copied:
-                    artifacts.append(copied)
+        )
+        if output_files_mode == "full":
+            selected_sources.extend(
+                [
+                    (variant["source_lst"], variant_artifact_dest(variant["source_lst"].name, variant)),
+                    (variant["source_map"], variant_artifact_dest(variant["source_map"].name, variant)),
+                ]
+            )
+
+    if firmware_dir.is_dir():
+        for src_path, dest_name in selected_sources:
+            if not src_path.is_file():
+                continue
+            if dest_name in seen_artifact_names:
+                continue
+            copied = maybe_copy(src_path, firmware_output_dir / dest_name)
+            if copied:
+                artifacts.append(copied)
+                seen_artifact_names.add(dest_name)
 
     if output_files_mode == "full":
         copied = maybe_copy(build_dir / "CMakeCache.txt", meta_output_dir / "CMakeCache.txt")

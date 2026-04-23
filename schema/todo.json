@@ -142,9 +142,59 @@
       ]
     },
     {
+      "id": "bootloader-header-family-descriptor-max-record-fix",
+      "title": "Correct payload-aware max record sizing in the header-family descriptor",
+      "status": "done",
+      "priority": "high",
+      "summary": "Updated the published header-family descriptor so max_header_bytes reflects the largest full exported record including payload-backed signature and board-identity headers instead of understating the binary contract to downstream readers.",
+      "category": "implementation",
+      "owner": "codex",
+      "tags": [
+        "core",
+        "bootloader",
+        "headers",
+        "descriptor"
+      ],
+      "refs": [
+        "schema\\modules\\bootloader_header_family.json",
+        "include\\inf_esc_core\\bootloader\\api\\api_bootloader_headers.hpp"
+      ],
+      "dependsOn": [
+        "bootloader-header-family-export-abi"
+      ],
+      "evidence": [
+        "include\\inf_esc_core\\bootloader\\api\\api_bootloader_headers.hpp"
+      ]
+    },
+    {
+      "id": "bootloader-header-family-stub-payload-emission",
+      "title": "Emit payload-aware signature and board-identity headers from core stub",
+      "status": "done",
+      "priority": "high",
+      "summary": "The core bootloader stub now emits payload-bearing signature and board-identity records with prefix sizes that include payload bytes and appends both payload records in export order, matching parser expectations for identity/security metadata.",
+      "category": "implementation",
+      "owner": "codex",
+      "tags": [
+        "core",
+        "bootloader",
+        "headers",
+        "payloads"
+      ],
+      "refs": [
+        "src\\bootloader\\stub\\bootloader_stub.cpp",
+        "include\\inf_esc_core\\bootloader\\api\\api_bootloader_headers.hpp"
+      ],
+      "dependsOn": [
+        "bootloader-header-family-descriptor-max-record-fix"
+      ],
+      "evidence": [
+        "src\\bootloader\\stub\\bootloader_stub.cpp"
+      ]
+    },
+    {
       "id": "core-license-identity-contract-bundle",
       "title": "Lock the core-owned license and identity contract bundle",
-      "status": "todo",
+      "status": "done",
       "priority": "critical",
       "summary": "Define the core-owned UUID, image identity, package identity, issuer, owner-authority, checksum, hash, and signature contract surfaces so build, bootloader, validator, and Tools consume one canonical identity and integrity model.",
       "category": "contract",
@@ -193,7 +243,7 @@
     {
       "id": "core-build-hook-contract-validator",
       "title": "Validate hook-driven build composition before link",
-      "status": "todo",
+      "status": "done",
       "priority": "high",
       "summary": "Add a build-time validator for the inf_esc_extend_* selection hooks so Core fails clearly when required board, bootloader, sensor, control, or safety objects are not actually provided by the selected CMake composition path.",
       "category": "verification",
@@ -207,13 +257,50 @@
       "refs": [
         "CMakeLists.txt",
         "src\\board\\CMakeLists.txt",
+        "src\\bootstrap\\CMakeLists.txt",
         "src\\bootloader\\CMakeLists.txt",
-        "src\\loop\\inner\\pipeline\\motor\\control\\CMakeLists.txt"
+        "src\\loop\\inner\\pipeline\\motor\\control\\CMakeLists.txt",
+        "src\\loop\\inner\\pipeline\\motor\\input\\CMakeLists.txt",
+        "src\\loop\\inner\\pipeline\\motor\\sensors\\CMakeLists.txt",
+        "src\\loop\\common\\safety\\CMakeLists.txt"
       ],
       "dependsOn": [],
       "evidence": [
         "CMakeLists.txt",
-        "schema\\profile.json"
+        "src\\board\\CMakeLists.txt",
+        "src\\bootstrap\\CMakeLists.txt",
+        "src\\bootloader\\CMakeLists.txt",
+        "src\\loop\\inner\\pipeline\\motor\\input\\CMakeLists.txt",
+        "src\\loop\\inner\\pipeline\\motor\\sensors\\CMakeLists.txt",
+        "src\\loop\\common\\safety\\CMakeLists.txt"
+      ]
+    },
+    {
+      "id": "core-build-modes-separate-firmware-or-bootloader",
+      "title": "Split Core firmware artifact generation into firmware-only, bootloader-only, and combined modes",
+      "status": "done",
+      "priority": "high",
+      "summary": "Extend Core example firmware CMake to support mode-driven variant defaults, component compatibility checks, and bootloader role packaging with board-level flash/linker address contracts.",
+      "category": "build",
+      "owner": "codex",
+      "tags": [
+        "core",
+        "build",
+        "firmware",
+        "bootloader"
+      ],
+      "refs": [
+        "CMakeLists.txt",
+        "examples\\firmware\\CMakeLists.txt",
+        "..\\boards.private.remora\\schema\\todo.json",
+        "..\\boards.public.remora\\schema\\todo.json"
+      ],
+      "dependsOn": [
+        "core-build-hook-contract-validator"
+      ],
+      "evidence": [
+        "CMakeLists.txt",
+        "examples\\firmware\\CMakeLists.txt"
       ]
     }
   ],

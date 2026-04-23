@@ -30,6 +30,14 @@ if (COMMAND inf_esc_extend_safety_selection)
     inf_esc_extend_safety_selection(inf_esc_core_safety_obj)
 endif ()
 
+if (INF_ESC_CORE_SAFETY_OVERRIDE)
+    inf_esc_core_require_extension_selection(
+        inf_esc_extend_safety_selection
+        INF_ESC_CORE_SAFETY_SELECTED
+        "safety backend"
+    )
+endif ()
+
 if (NOT INF_ESC_CORE_SAFETY_OVERRIDE)
 
     if (NOT INF_ESC_CORE_SAFETY_SELECTED)

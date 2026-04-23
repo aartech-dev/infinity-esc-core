@@ -215,7 +215,16 @@ constexpr std::uint32_t kBootloaderSupportedHeaderMaskV1 =
     header_kind_bit(BootloaderHeaderKind::ProtocolCapability) |
     header_kind_bit(BootloaderHeaderKind::UpdateState);
 
-constexpr std::uint32_t kBootloaderHeaderFamilyMaxBytes = sizeof(UpdateStateHeader);
+constexpr std::uint32_t max_u32(std::uint32_t a, std::uint32_t b) noexcept {
+    return a > b ? a : b;
+}
+
+constexpr std::uint32_t kBootloaderHeaderFamilyMaxBytes =
+    max_u32(
+        static_cast<std::uint32_t>(sizeof(SignatureHeader) + sizeof(ImageSecurityPayloadV1)),
+        max_u32(
+            static_cast<std::uint32_t>(sizeof(BoardIdentityHeader) + sizeof(BoardAuthorityPayloadV1)),
+            static_cast<std::uint32_t>(sizeof(FlashLayoutHeader))));
 
 constexpr BootloaderHeaderFamilyDescriptor kBootloaderHeaderFamilyV1{
     kBootloaderHeaderFamilyMagic,
