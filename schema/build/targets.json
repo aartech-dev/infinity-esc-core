@@ -1,17 +1,17 @@
 {
   "schema_id": "inf_esc_core_build_targets",
-  "repo": "infinity-esc-core",
+  "repo": "esc.core",
   "module_id": "build_targets",
   "layer": "core",
   "language": "json",
-  "owner": "infinity-esc-core",
+  "owner": "slotracing.infinity-racing.esc.core",
   "status": "draft",
   "provides": [
     "canonical Core build target inventory"
   ],
   "consumes": [
     "board entrypoint selection",
-    "optional Engine extension hooks"
+    "optional external-provider extension hooks"
   ],
   "depends_on_repos": [],
   "depends_on_modules": [

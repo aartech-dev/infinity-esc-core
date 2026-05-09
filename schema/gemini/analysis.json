@@ -4,12 +4,12 @@
   "architecture_summary": "Core is the contract host and infrastructure layer. It uses a strict snapshot-based data flow (Config, State, Persistent) to decouple the high-rate inner loop from the low-rate outer loop and the board-specific hardware layer.",
   "strengths": [
     "Strict ABI stability with extern 'C' boundaries.",
-    "Opaque extension mechanism allowing Engine to store custom configs/states without Core being aware of the internal structure.",
+    "Opaque extension mechanism allowing external providers to store custom configs/states without Core being aware of the internal structure.",
     "Centralized header-family export ABI for tool discovery and identity management."
   ],
   "findings": [
     "The header-family export ABI 'inf_esc_core_bootloader_export_header_family' is defined in Core but missing implementation in public board backends (e.g., boards.public.remora).",
-    "Global startup constants like 'INF_ESC_STARTUP_VOLT_V' are defined as inline/constexpr in headers, which might limit runtime flexibility if not overridden properly by Engine/Board."
+    "Global startup constants like 'INF_ESC_STARTUP_VOLT_V' are defined as inline/constexpr in headers, which might limit runtime flexibility if not overridden properly by external providers or board code."
   ],
   "recommendations": [
     "Ensure all board backends implement the export_header_family function to prevent linker errors and enable tool discovery.",

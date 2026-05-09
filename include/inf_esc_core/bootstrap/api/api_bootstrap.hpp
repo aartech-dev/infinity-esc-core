@@ -26,11 +26,13 @@ enum class BootstrapVectorPolicy : std::uint32_t {
     RelocateViaVtor = 2
 };
 
+// Core bootstrap ABI is single-slot only. DualSlot policies are an Engine
+// extension (see esc.engine/include/inf_esc_engine/bootloader/api/
+// api_bootloader_dual_slot.hpp).
 enum class BootstrapSlotPolicy : std::uint32_t {
     Unknown = 0,
     SingleImage = 1,
-    SingleSlotLatch = 2,
-    DualSlot = 3
+    SingleSlotLatch = 2
 };
 
 enum : std::uint32_t {

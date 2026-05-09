@@ -1,11 +1,9 @@
 {
-  "schemaVersion": "workspace-project-tree.v2",
+  "schemaVersion": "workspace-project-tree.v2_0_2",
   "artifactRole": "project_entry",
   "summary": "core repository entry for v2 bootstrap and repository-local schema discovery.",
-  "workspaceRoot": "C:\\Projects\\slotracing\\esc",
   "pathVariables": {
-    "workspaceRoot": "C:\\Projects\\slotracing\\esc",
-    "repoRoot": "C:\\Projects\\slotracing\\esc\\core",
+    "repoRoot": "\\esc.core",
     "schemaDir": "schema"
   },
   "rootStandardsProject": {
@@ -40,17 +38,17 @@
     "schemaArtifacts": [
       {
         "artifactId": "local:project:slotracing.infinity-racing.esc.core",
-        "path": "schema\\\\project.json",
+        "path": "schema\\project.json",
         "role": "project_entry"
       },
       {
         "artifactId": "local:profile:slotracing.infinity-racing.esc.core",
-        "path": "schema\\\\profile.json",
+        "path": "schema\\profile.json",
         "role": "project_profile"
       },
       {
         "artifactId": "local:resume:slotracing.infinity-racing.esc.core",
-        "path": "schema\\\\resume.json",
+        "path": "schema\\resume.json",
         "role": "project_resume"
       }
     ],
@@ -75,8 +73,8 @@
       "firmware"
     ],
     "linkedArtifacts": {
-      "profile": "schema\\\\profile.json",
-      "resume": "schema\\\\resume.json"
+      "profile": "schema\\profile.json",
+      "resume": "schema\\resume.json"
     },
     "exportHints": {
       "graphNodeLabel": "Project",
@@ -88,5 +86,9 @@
       "pmSystemKey": "slotracing.infinity-racing.esc.core",
       "docsGroupKey": "core"
     }
+  },
+  "workspaceRootSource": {
+    "sourceArtifact": "apps.schema.project\\schema\\workspace.json",
+    "resolutionRule": "Resolve workspaceRoot from apps.schema.project\\schema\\workspace.json. Do not duplicate workspaceRoot inside this artifact."
   }
 }

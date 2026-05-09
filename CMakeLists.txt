@@ -69,10 +69,10 @@ set_property(CACHE INF_ESC_CORE_BOOTLOADER_REQUIRED_ROUTE PROPERTY STRINGS any r
 #
 
 # Default backend depends on build mode:
-# - MCU build: prefer a real backend (default: dshot)
+# - MCU build: prefer the low-latency PWM HAL backend by default
 # - Host build: must not depend on board/MCU ABI (default: host_stub)
 if(INFINITY_BUILD_MCU)
-    set(_inf_esc_default_input_backend "dshot")
+    set(_inf_esc_default_input_backend "pwm")
     set(_inf_esc_default_adc_input_backend "platform")
     set(_inf_esc_default_sensors_backend "hall")
     set(_inf_esc_default_board_backend "platform")
@@ -142,7 +142,7 @@ endif ()
 add_compile_definitions(INF_ESC_CORE_MOTOR_SENSORS_API_REV=${INF_ESC_CORE_MOTOR_SENSORS_API_REV})
 
 # Motor commutation / scheme selection.
-# Core provides 6-step. Engine may extend via the extension hook.
+# Core provides 6-step. External providers may extend via the extension hook.
 set(INF_ESC_CORE_MOTOR_SCHEME "6step" CACHE STRING "Motor scheme (6step)")
 
 # Force host-safe backend when MCU build is disabled.
@@ -206,7 +206,7 @@ set_target_properties(inf_esc_core PROPERTIES
 # -----------------------------
 # Board selection (early hook registration)
 # -----------------------------
-# Board entrypoints may include Engine motor hook files that define
+# Board entrypoints may include provider hook files that define
 # inf_esc_extend_motor_* CMake functions used by motor sub-modules.
 add_subdirectory(src/board)
 

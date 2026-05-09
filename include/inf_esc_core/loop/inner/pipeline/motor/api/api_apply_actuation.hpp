@@ -7,7 +7,7 @@
  * a dedicated TU:
  * - default platform TU forwards to the legacy board HAL symbol
  * - host stub TU is used on host builds
- * - Engine may override the unified TU without changing Core call sites
+ * - an external provider may override the unified TU without changing Core call sites
  *
  * The legacy board HAL symbol is still declared here because public board repos
  * implement it directly.

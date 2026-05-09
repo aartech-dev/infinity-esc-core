@@ -4,7 +4,7 @@
  * @brief UnifiedState record contract for outer watchdog sinks (Core).
  *
  * Core standardizes watchdog-originated safety data into fixed-size records before
- * handing them to the selected sink TU. Engine may extend the stream with new
+ * handing them to the selected sink TU. External providers may extend the stream with new
  * record kinds later, but the Core-owned header and the existing Core record
  * kinds must remain stable.
  *

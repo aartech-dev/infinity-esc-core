@@ -1,10 +1,10 @@
 {
   "schema_id": "inf_esc_core_observability_contract",
-  "repo": "infinity-esc-core",
+  "repo": "esc.core",
   "module_id": "observability_contract",
   "layer": "core",
   "language": "json",
-  "owner": "infinity-esc-core",
+  "owner": "slotracing.infinity-racing.esc.core",
   "status": "draft",
   "provides": [
     "watchdog and motor-trace observability contract inventory"

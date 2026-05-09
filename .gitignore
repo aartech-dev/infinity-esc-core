@@ -1,5 +1,6 @@
 # Build artefacts
 /build*/
+/target/
 /output/
 /dist/
 CMakeFiles/
@@ -35,6 +36,4 @@ Thumbs.db
 *.log
 
 AGENTS.md
-cache_agents.txt
 TEMPLATE.md
-infinity-esc-core-builder-debian.tar

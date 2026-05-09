@@ -5,7 +5,7 @@
  * Flow:
  * - Acquire a shared config view at tick start (RCU/double-buffer pointer).
  * - Populate per-tick state snapshot (Input, Sensors, ADC).
- * - Run generic control extension ABI (Engine may own orchestration internally).
+ * - Run generic control extension ABI (an external provider may own orchestration internally).
  * - Commutation writes PhaseState into ActuationFrame (no duty, no brake).
  * - Modulation writes ActuationMode + duty_q15 based on state.
  * - Apply actuation (safety commit is handled by orchestrator).
@@ -39,7 +39,7 @@ namespace inner_api = inf_esc_core::loop::inner::api;
 
 extern "C" {
 
-// Engine-owned control extension (resolved via Core control selection hook).
+// External control extension (resolved via Core control selection hook).
 void inf_esc_core_motor_control_update(
     const motor_api::PipelineConfigSnapshot* cfg,
     motor_api::PipelinePersistentState* rt,

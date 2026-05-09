@@ -10,7 +10,7 @@ target_include_directories(inf_esc_core_motor_scheme_obj
         ${PROJECT_SOURCE_DIR}/include
 )
 
-# Optional extension hook for external repos (Engine).
+# Optional extension hook for external repos.
 # If provided, it must select exactly one TU into inf_esc_core_motor_scheme_obj
 # and then set INF_ESC_CORE_MOTOR_SCHEME_SELECTED=ON (PARENT_SCOPE).
 set(INF_ESC_CORE_MOTOR_SCHEME_SELECTED OFF)

@@ -5,7 +5,7 @@
  *
  * This API represents an optional DC output pipeline (e.g. DC-DC, PWM stages).
  * Core default is a stub that produces "disabled" output.
- * Engine may provide a real implementation via an extension hook.
+ * An external provider may provide a real implementation via an extension hook.
  *
  * [placeholder-version: api_adc_output.hpp v1]
  */
@@ -25,7 +25,7 @@ namespace inf_esc_core::loop::inner::pipeline::adc::api {
 
     /**
      * @brief Control snapshot for ADC output pipeline (target request).
-     * Engine may extend internally, but this Core contract remains minimal.
+     * External providers may extend internally, but this Core contract remains minimal.
      */
     struct AdcControlSnapshot {
         u16 target_q15 = 0; // [0..32767]

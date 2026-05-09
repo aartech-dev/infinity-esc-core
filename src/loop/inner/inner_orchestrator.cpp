@@ -137,14 +137,14 @@ void inf_esc_core_inner_orchestrator_tick() noexcept {
   const u8 applied_action = inf_esc_core_motor_pipeline_tick(&adc_sn, action);
 
 #if INF_ESC_CORE_ENABLE_ADC_OUTPUT_PIPELINE
-  // 5) ADC OUTPUT PIPELINE (Core stub or Engine)
-  // In Core, control is typically zero (disabled). Engine may provide real control.
+  // 5) ADC OUTPUT PIPELINE (Core stub or external provider)
+  // In Core, control is typically zero (disabled). An external provider may provide real control.
   adc_out_api::AdcControlSnapshot ctrl{};
   adc_out_api::AdcActuationFrame out{};
   inf_esc_core_adc_pipeline_tick(&adc_sn, &ctrl, &out);
 
   // 6) APPLY ADC OUTPUT
-  // Implemented by board/MCU repo or Engine platform layer.
+  // Implemented by board/MCU repo or an external platform provider.
   extern "C" void inf_esc_board_apply_adc_actuation(const adc_out_api::AdcActuationFrame* frame) noexcept;
   inf_esc_board_apply_adc_actuation(&out);
 #endif

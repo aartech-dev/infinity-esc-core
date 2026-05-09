@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "workspace-project-runtime-profile.v2",
+  "schemaVersion": "workspace-project-runtime-profile.v2_0_0",
   "artifactRole": "project_runtime_profile",
   "project": {
     "displayKey": "core",
@@ -15,11 +15,13 @@
   "summary": {
     "oneSentence": "core repository runtime/profile entry for repository-local cold boot.",
     "responsibility": [
-      "Own core repository-local schema entrypoint.",
-      "Expose repository-local responsibilities, interfaces, and change boundaries."
+      "Own the Core HAL-facing ABI/API and board-agnostic ESC infrastructure contracts.",
+      "Own generic bootstrap, bootloader, bootloader header-family, identity/security, observability, builder, validator, and hook-composition contracts.",
+      "Expose repository-local responsibilities, interfaces, and change boundaries without taking board-family or external-provider ownership."
     ],
     "nonGoals": [
       "Do not describe workspace-wide policy from this repository-local profile.",
+      "Do not own external register-side providers, board-private route and connector policy, product release packaging, or legacy compatibility adapters.",
       "Do not write outside this repository root."
     ],
     "primaryEntrypoints": [
@@ -31,24 +33,24 @@
   "coldBoot": {
     "bootClass": "micro",
     "readOrder": [
-      "schema\\\\project.json",
-      "schema\\\\profile.json",
-      "schema\\\\resume.json only when continuity is needed",
-      "schema\\\\todo.json only when task planning or execution tracking is needed"
+      "schema\\project.json",
+      "schema\\profile.json",
+      "schema\\resume.json only when continuity is needed",
+      "schema\\todo.json only when task planning or execution tracking is needed"
     ],
     "maxReadArtifacts": 4,
     "requiredArtifacts": [
       {
         "artifactId": "local:project:slotracing.infinity-racing.esc.core",
         "role": "project_entry",
-        "path": "schema\\\\project.json",
+        "path": "schema\\project.json",
         "lazyLoad": true,
         "requiredForColdBoot": true
       },
       {
         "artifactId": "local:profile:slotracing.infinity-racing.esc.core",
         "role": "project_profile",
-        "path": "schema\\\\profile.json",
+        "path": "schema\\profile.json",
         "lazyLoad": true,
         "requiredForColdBoot": true
       }
@@ -57,14 +59,14 @@
       {
         "artifactId": "local:resume:slotracing.infinity-racing.esc.core",
         "role": "project_resume",
-        "path": "schema\\\\resume.json",
+        "path": "schema\\resume.json",
         "lazyLoad": true,
         "requiredForColdBoot": false
       },
       {
         "artifactId": "local:todo:slotracing.infinity-racing.esc.core",
         "role": "project_todo",
-        "path": "schema\\\\todo.json",
+        "path": "schema\\todo.json",
         "lazyLoad": true,
         "requiredForColdBoot": false
       }
@@ -106,7 +108,7 @@
         "artifactKind": "core",
         "semverRange": "^0.0.0",
         "runtimeSelectable": false,
-        "notes": "Repository-local schema bootstrap only."
+        "notes": "Repository-local schema bootstrap for the v2 Core ABI/API, bootstrap, bootloader, builder, validator, and observability contract layer."
       }
     ],
     "cacheBehavior": {
@@ -126,7 +128,8 @@
     ],
     "compatibility": [
       "Repository-local schema bootstrap must remain v2 contract compliant.",
-      "Core composition currently depends on hook-driven CMake extension points such as inf_esc_extend_* selection functions; build-time validation must keep those hook contracts from silently drifting."
+      "Core composition depends on hook-driven CMake extension points such as inf_esc_extend_* selection functions; build-time validation must keep those hook contracts from silently drifting.",
+      "Core generic ABI/API surfaces must stay board-agnostic; board-family binding belongs in board repositories and optional provider behavior belongs outside Core."
     ]
   },
   "interfaces": {
@@ -146,10 +149,10 @@
       "schema\\modules\\vector_relocation_contract.json"
     ],
     "produces": [
-      "schema\\\\project.json",
-      "schema\\\\profile.json",
-      "schema\\\\resume.json",
-      "schema\\\\todo.json"
+      "schema\\project.json",
+      "schema\\profile.json",
+      "schema\\resume.json",
+      "schema\\todo.json"
     ],
     "publicContracts": []
   },
@@ -158,14 +161,14 @@
       {
         "artifactId": "local:project:slotracing.infinity-racing.esc.core",
         "role": "project_entry",
-        "path": "schema\\\\project.json",
+        "path": "schema\\project.json",
         "lazyLoad": true,
         "requiredForColdBoot": true
       },
       {
         "artifactId": "local:profile:slotracing.infinity-racing.esc.core",
         "role": "project_profile",
-        "path": "schema\\\\profile.json",
+        "path": "schema\\profile.json",
         "lazyLoad": true,
         "requiredForColdBoot": true
       }
@@ -180,12 +183,12 @@
   },
   "agentRules": {
     "mustReadBeforeEdit": [
-      "schema\\\\project.json",
-      "schema\\\\profile.json"
+      "schema\\project.json",
+      "schema\\profile.json"
     ],
     "mustUpdateAfterChange": [
-      "schema\\\\resume.json when repository-local continuity changes",
-      "schema\\\\todo.json when repository-local planning state changes"
+      "schema\\resume.json when repository-local continuity changes",
+      "schema\\todo.json when repository-local planning state changes"
     ],
     "forbiddenActions": [
       "Do not write to the workspace root.",
@@ -199,8 +202,8 @@
     ]
   },
   "resumeLink": {
-    "resumeArtifactPath": "schema\\\\resume.json",
-    "resumeJsonMirrorPath": "schema\\\\resume.json",
+    "resumeArtifactPath": "schema\\resume.json",
+    "resumeJsonMirrorPath": "schema\\resume.json",
     "stateKey": "slotracing.infinity-racing.esc.core"
   }
 }

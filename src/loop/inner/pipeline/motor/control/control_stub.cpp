@@ -1,8 +1,8 @@
 /*
  * @file control_stub.cpp
- * @brief Core fallback stub for Engine-owned motor control extension ABI.
+ * @brief Core fallback stub for the external motor control extension ABI.
  *
- * This symbol keeps Core linkable when no Engine control hook is loaded.
+ * This symbol keeps Core linkable when no external control hook is loaded.
  * Behaviour stays conservative:
  * - drive follows input directly
  * - torque limit stays full scale

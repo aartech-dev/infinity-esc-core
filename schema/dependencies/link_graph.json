@@ -1,17 +1,17 @@
 {
   "schema_id": "inf_esc_core_link_graph",
-  "repo": "infinity-esc-core",
+  "repo": "esc.core",
   "module_id": "link_graph",
   "layer": "core",
   "language": "json",
-  "owner": "infinity-esc-core",
+  "owner": "slotracing.infinity-racing.esc.core",
   "status": "draft",
   "provides": [
     "canonical Core link and ABI dependency graph"
   ],
   "consumes": [
     "board entrypoint hooks",
-    "optional Engine hooks"
+    "optional external-provider hooks"
   ],
   "depends_on_repos": [],
   "depends_on_modules": [
@@ -62,7 +62,7 @@
       "edges": [
         "Core generic modules link into inf_esc_core",
         "external board entrypoint may link board-owned TUs into inf_esc_core_board_obj",
-        "external Engine hooks may link optional extension TUs through generic Core hook points"
+        "external provider hooks may link optional extension TUs through generic Core hook points"
       ]
     }
   ],

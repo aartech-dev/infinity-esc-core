@@ -7,7 +7,7 @@
  * - ADC raw input snapshot collection (common infra)
  * - Safety pre-check and commit
  * - Motor pipeline tick (downstream)
- * - Optional ADC output pipeline tick (stub in Core, real in Engine)
+ * - Optional ADC output pipeline tick (stub in Core, real in an external provider)
  *
  * This header avoids standard library types.
  *

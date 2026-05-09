@@ -1,10 +1,10 @@
 {
   "schema_id": "inf_esc_core_observer_hal_abi",
-  "repo": "infinity-esc-core",
+  "repo": "esc.core",
   "module_id": "observer_hal_abi",
   "layer": "core",
   "language": "json",
-  "owner": "infinity-esc-core",
+  "owner": "slotracing.infinity-racing.esc.core",
   "status": "draft",
   "provides": [
     "Core generic observer HAL ABI",
@@ -48,7 +48,7 @@
       "public HAL lane review"
     ],
     "acceptance": [
-      "Core observer ABI stays generic and does not expose Engine-owned backend names"
+      "Core observer ABI stays generic and does not expose provider-owned backend names"
     ]
   },
   "artifacts": [
@@ -58,9 +58,9 @@
     "future observer boundary parity validation"
   ],
   "forbidden_dependencies": [
-    "private register-lane Engine provider/backend naming inside Core observer ABI"
+    "private register-lane provider/backend naming inside Core observer ABI"
   ],
   "notes": [
-    "Public HAL consumers may bind to this generic observer ABI; Engine-owned premium variants remain outside Core."
+    "Public HAL consumers may bind to this generic observer ABI; provider-owned premium variants remain outside Core."
   ]
 }

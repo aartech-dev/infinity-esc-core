@@ -27,7 +27,7 @@ namespace inf_esc_core::loop::common::adc::input::api {
      *
      * Notes:
      * - "raw" is platform-normalized integer representation.
-     * - Scaling to physical units belongs to Engine (or outer diagnostics), not Core.
+     * - Scaling to physical units belongs to external providers or outer diagnostics, not Core.
      */
     struct AdcInputSnapshot {
         u16 vbus_raw = 0;

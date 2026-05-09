@@ -1,10 +1,10 @@
 {
   "schema_id": "inf_esc_core_build_params",
-  "repo": "infinity-esc-core",
+  "repo": "esc.core",
   "module_id": "build_params",
   "layer": "core",
   "language": "json",
-  "owner": "infinity-esc-core",
+  "owner": "slotracing.infinity-racing.esc.core",
   "status": "draft",
   "provides": [
     "canonical Core build parameter inventory"

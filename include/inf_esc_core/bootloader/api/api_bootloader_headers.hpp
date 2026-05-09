@@ -113,6 +113,12 @@ struct SignatureHeader {
     std::uint32_t verification_flags;
 };
 
+// TODO(opt-in-identity): The board_uuid field is the canonical per-unit
+// identifier across both lanes. Private requires a non-zero UUID and rejects
+// updates without one. Public is opt-in: the lane defaults to all-zero and
+// only emits a real UUID when the board build passes
+// INF_ESC_PUBLIC_REMORA_OPT_IN_IDENTITY=ON. ABI of this struct must NOT
+// change; the opt-in switch only flips between zero-fill and populated bytes.
 struct BoardIdentityHeader {
     BootloaderHeaderPrefix prefix;
     std::uint32_t board_family_id;

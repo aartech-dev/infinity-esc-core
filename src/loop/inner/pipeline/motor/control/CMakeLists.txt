@@ -11,11 +11,11 @@ target_include_directories(inf_esc_core_motor_control_obj
 )
 
 option(INF_ESC_CORE_REQUIRE_ENGINE_MOTOR_CONTROL
-        "Fail configure if Engine motor control hook is not selected."
+        "Fail configure if an external motor control hook is not selected."
         OFF)
 
 # Optional extension hook for external repos.
-# If provided, it must add Engine-owned control TUs into inf_esc_core_motor_control_obj
+# If provided, it must add external control TUs into inf_esc_core_motor_control_obj
 # and set INF_ESC_CORE_MOTOR_CONTROL_SELECTED=ON (PARENT_SCOPE).
 set(INF_ESC_CORE_MOTOR_CONTROL_SELECTED OFF)
 
@@ -25,10 +25,10 @@ endif ()
 
 if (INF_ESC_CORE_REQUIRE_ENGINE_MOTOR_CONTROL AND NOT INF_ESC_CORE_MOTOR_CONTROL_SELECTED)
     message(FATAL_ERROR
-            "INF_ESC_CORE_REQUIRE_ENGINE_MOTOR_CONTROL=ON but Engine motor control hook was not selected.")
+            "INF_ESC_CORE_REQUIRE_ENGINE_MOTOR_CONTROL=ON but no external motor control hook was selected.")
 endif ()
 
-# Core fallback: keep ABI linkable when Engine control hook is not loaded.
+# Core fallback: keep ABI linkable when no external control hook is loaded.
 if (NOT INF_ESC_CORE_MOTOR_CONTROL_SELECTED)
     target_sources(inf_esc_core_motor_control_obj PRIVATE
             control_stub.cpp

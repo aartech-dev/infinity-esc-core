@@ -10,7 +10,7 @@
  * - POD-like structs, no dynamic allocation, no standard library.
  * - Expensive derivations are precomputed on the publisher side (Outer).
  * - Inner consumes precomputed values with constant-time math.
- * - Engine-owned control features stay opaque to Core and are carried only as
+ * - External-provider control features stay opaque to Core and are carried only as
  *   fixed-size extension storage.
  *
  * [placeholder-version: api_pipeline_config.hpp v11]
@@ -30,7 +30,7 @@ namespace inf_esc_core::loop::inner::pipeline::api {
     // Core-owned motor feature flags (PipelineConfigSnapshot::motor.flags).
     static constexpr u32 kMotorCfgFlagEnableObserverConfig = (1u << 0);
 
-    // Engine-owned control payload storage capacities.
+    // External-provider control payload storage capacities.
     static constexpr u16 kMotorControlConfigWordCapacity = 48;
     static constexpr u16 kMotorControlStateWordCapacity = 24;
 
@@ -86,12 +86,12 @@ namespace inf_esc_core::loop::inner::pipeline::api {
     struct MotorConfig {
         u32 flags = 0;
 
-        // Opaque Engine-owned control payload. Core treats this as a fixed-size blob.
+        // Opaque external-provider control payload. Core treats this as a fixed-size blob.
         u16 control_extension_schema = 0;
         u16 _reserved0 = 0;
         u32 control_extension_words[kMotorControlConfigWordCapacity]{};
 
-        // Optional commutation runtime tuning (Engine consumers).
+        // Optional commutation runtime tuning (external consumers).
         // Units:
         // - comm_adv_q15, comm_adv_max_q15, comm_adv_gain_q15: Q15
         // - comm_adv_min_erpm: Q16.16 electrical RPM threshold
@@ -100,7 +100,7 @@ namespace inf_esc_core::loop::inner::pipeline::api {
         u32 comm_adv_min_erpm  = 0;
         u16 comm_adv_gain_q15  = 0;
 
-        // 12step_zero runtime tuning (optional Engine consumers).
+        // 12step_zero runtime tuning (optional external consumers).
         // Units:
         // - comm_zero_ratio_q15, comm_zero_ramp_q15: Q15
         // - comm_zero_min_erpm: Q16.16 electrical RPM threshold
@@ -108,7 +108,7 @@ namespace inf_esc_core::loop::inner::pipeline::api {
         u32 comm_zero_min_erpm  = 0;
         u16 comm_zero_ramp_q15  = 0;
 
-        // 12step_blend/24step/36step runtime tuning (optional Engine consumers).
+        // 12step_blend/24step/36step runtime tuning (optional external consumers).
         // Units:
         // - comm_blend_q15: Q15 blend strength multiplier
         // - comm_blend_min_erpm: Q16.16 electrical RPM threshold
@@ -125,7 +125,7 @@ namespace inf_esc_core::loop::inner::pipeline::api {
     };
 
     struct AdcConfig {
-        // Reserved for ADC pipeline rulebook section (Engine may extend).
+        // Reserved for ADC pipeline rulebook section (external providers may extend).
         u32 flags = 0;
         u16 _reserved0 = 0;
         u16 _reserved1 = 0;

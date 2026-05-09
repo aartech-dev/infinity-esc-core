@@ -10,9 +10,12 @@
 
 namespace inf_esc_core::bootloader::api {
 
+// Core's bootloader ABI is single-slot only. Slot layouts beyond AppA are
+// commercial Engine territory (see esc.engine/include/inf_esc_engine/
+// bootloader/api/api_bootloader_dual_slot.hpp). Engine extensions sit
+// alongside this Core ABI - they do NOT wrap or replace it.
 enum class BootloaderSlot : std::uint8_t {
-    AppA = 0,
-    AppB = 1
+    AppA = 0
 };
 
 struct BootloaderState {
@@ -20,9 +23,8 @@ struct BootloaderState {
     std::uint8_t active_slot;
     std::uint8_t pending;
     std::uint8_t health_a;
-    std::uint8_t health_b;
+    std::uint8_t reserved0;
     std::uint32_t run_count_a;
-    std::uint32_t run_count_b;
     std::uint32_t crc;
 };
 
@@ -34,8 +36,6 @@ struct BootloaderFlashLayout {
     std::uint32_t bl_bytes;
     std::uint32_t appa_base;
     std::uint32_t appa_bytes;
-    std::uint32_t appb_base;
-    std::uint32_t appb_bytes;
     std::uint32_t cfg_base;
     std::uint32_t cfg_bytes;
     std::uint32_t vtor_app_offset;

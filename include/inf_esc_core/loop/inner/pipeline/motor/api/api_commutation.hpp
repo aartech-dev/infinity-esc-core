@@ -4,7 +4,7 @@
  * @brief Commutation-level concepts for the motor pipeline (Core).
  *
  * Core provides 6-step commutation via PhaseState.
- * Higher-order schemes (12-step, FOC) are Engine extensions.
+ * Higher-order schemes (12-step, FOC) are external-provider extensions.
  *
  * [placeholder-version: api_commutation.hpp v1]
  */

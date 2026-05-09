@@ -1,10 +1,10 @@
 {
   "schema_id": "inf_esc_core_repo_identity",
-  "repo": "infinity-esc-core",
+  "repo": "esc.core",
   "module_id": "repo_identity",
   "layer": "core",
   "language": "json",
-  "owner": "infinity-esc-core",
+  "owner": "slotracing.infinity-racing.esc.core",
   "status": "draft",
   "provides": [
     "Core-owned ABI/API contracts for generic ESC infrastructure",

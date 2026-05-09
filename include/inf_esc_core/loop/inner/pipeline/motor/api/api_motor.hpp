@@ -42,16 +42,16 @@ namespace inf_esc_core::loop::inner::pipeline::motor::api {
   struct ControlSnapshot {
     u16 drive_q15 = 0; // [0..32767]
     u16 flags = 0;
-    // Optional commutation advance runtime parameters (Engine consumers).
+    // Optional commutation advance runtime parameters (external consumers).
     u16 comm_adv_q15 = 0;      // Base advance Q15
     u16 comm_adv_max_q15 = 0;  // Cap Q15
     u32 comm_adv_min_erpm = 0; // Q16.16 threshold
     u16 comm_adv_gain_q15 = 0; // Gain Q15
-    // Optional 12step_zero runtime parameters (Engine consumers).
+    // Optional 12step_zero runtime parameters (external consumers).
     u16 comm_zero_ratio_q15 = 0;   // Zero dwell ratio Q15
     u32 comm_zero_min_erpm = 0;    // Q16.16 enable threshold
     u16 comm_zero_ramp_q15 = 0;    // Per-tick ramp step Q15
-    // Optional 12step_blend runtime parameters (Engine consumers).
+    // Optional 12step_blend runtime parameters (external consumers).
     u16 comm_blend_q15 = 0;        // Blend strength Q15
     u32 comm_blend_min_erpm = 0;   // Q16.16 enable threshold
     u16 comm_blend_lut_sel = 0;    // LUT profile selector

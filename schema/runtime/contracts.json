@@ -1,16 +1,16 @@
 {
   "schema_id": "inf_esc_core_runtime_contracts",
-  "repo": "infinity-esc-core",
+  "repo": "esc.core",
   "module_id": "runtime_contracts",
   "layer": "core",
   "language": "json",
-  "owner": "infinity-esc-core",
+  "owner": "slotracing.infinity-racing.esc.core",
   "status": "draft",
   "provides": [
     "Core runtime contract inventory"
   ],
   "consumes": [
-    "optional board and Engine extension hooks"
+    "optional board and external-provider extension hooks"
   ],
   "depends_on_repos": [],
   "depends_on_modules": [

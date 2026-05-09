@@ -1,12 +1,10 @@
 {
-  "schemaVersion": "workspace-todo.v2",
+  "schemaVersion": "workspace-todo.v2_0_2",
   "artifactRole": "project_todo",
   "todoId": "todo:slotracing.infinity-racing.esc.core",
   "summary": "core repository-local task ledger.",
-  "workspaceRoot": "C:\\Projects\\slotracing\\esc",
   "pathVariables": {
-    "workspaceRoot": "C:\\Projects\\slotracing\\esc",
-    "repoRoot": "C:\\Projects\\slotracing\\esc\\core",
+    "repoRoot": "\\esc.core",
     "schemaDir": "schema"
   },
   "context": {
@@ -50,13 +48,33 @@
       "high",
       "medium",
       "low"
-    ]
+    ],
+    "pmExportHints": {
+      "defaultIssueType": "Task",
+      "backlogStatuses": [
+        "backlog"
+      ],
+      "activeStatuses": [
+        "todo",
+        "doing",
+        "blocked",
+        "review"
+      ],
+      "doneStatuses": [
+        "done",
+        "cancelled"
+      ]
+    }
   },
   "executionRules": {
     "completionRule": "A task is not done until implementation, documentation, validation, and evidence are aligned.",
     "updateRule": "Update this TODO immediately when status or scope changes.",
     "orderingRule": "Use dependsOn and priority instead of document position.",
-    "evidenceRule": "Every task should link to source-of-truth refs or validation output."
+    "evidenceRule": "Every task should link to source-of-truth refs or validation output.",
+    "notes": [
+      "Keep repository-local planning state aligned with apps.schema.project as the workspace schema authority.",
+      "Do not reintroduce retired absolute Windows workspace roots or old core folder names into repo-local schema JSON."
+    ]
   },
   "items": [
     {
@@ -108,8 +126,8 @@
         "bootloader-header-family-export-abi"
       ],
       "evidence": [
-        "..\\boards.private.remora\\src\\bootloader\\bootloader_remora_common.hpp",
-        "..\\boards.private.remora\\src\\bootloader\\bootloader_remora_v20.cpp",
+        "esc.boards.remora.private\\src\\bootloader\\bootloader_remora_common.hpp",
+        "esc.boards.remora.private\\src\\bootloader\\bootloader_remora_v20.cpp",
         "schema\\resume.json"
       ]
     },
@@ -129,15 +147,15 @@
       ],
       "refs": [
         "schema\\modules\\bootloader_header_family.json",
-        "..\\boards.private.remora\\schema\\modules\\identity_security_contract.json",
-        "..\\boards.private.remora\\src\\bootloader\\bootloader_remora_common.hpp"
+        "esc.boards.remora.private\\schema\\modules\\identity_security_contract.json",
+        "esc.boards.remora.private\\src\\bootloader\\bootloader_remora_common.hpp"
       ],
       "dependsOn": [
         "board-backends-adopt-header-family-export"
       ],
       "evidence": [
-        "..\\boards.private.remora\\board.cmake",
-        "..\\boards.private.remora\\src\\bootloader\\bootloader_remora_common.hpp",
+        "esc.boards.remora.private\\board.cmake",
+        "esc.boards.remora.private\\src\\bootloader\\bootloader_remora_common.hpp",
         "schema\\resume.json"
       ]
     },
@@ -206,7 +224,7 @@
         "security"
       ],
       "refs": [
-        "..\\schema\\todo\\v2_license_identity_control_TODO.md",
+        "apps.schema.project\\schema\\_agent\\license_identity_control_execution.json",
         "schema\\modules\\bootloader_header_family.json",
         "schema\\modules\\bootloader_api.json"
       ],
@@ -233,7 +251,7 @@
         "validation"
       ],
       "refs": [
-        "..\\schema\\todo\\v2_verification_observability_performance_TODO.md"
+        "apps.schema.project\\schema\\_agent\\verification_observability_performance_execution.json"
       ],
       "dependsOn": [],
       "evidence": [
@@ -292,8 +310,8 @@
       "refs": [
         "CMakeLists.txt",
         "examples\\firmware\\CMakeLists.txt",
-        "..\\boards.private.remora\\schema\\todo.json",
-        "..\\boards.public.remora\\schema\\todo.json"
+        "esc.boards.remora.private\\schema\\todo.json",
+        "esc.boards.remora.public\\schema\\todo.json"
       ],
       "dependsOn": [
         "core-build-hook-contract-validator"
@@ -305,7 +323,7 @@
     }
   ],
   "handoff": {
-    "currentFocus": "core now needs explicit identity/security, record-envelope, and hook-composition validation backlog beyond the bootloader export ABI",
+    "currentFocus": "core owns generic ABI/API, bootstrap, bootloader header-family, identity/security, observability, builder and validator contracts, and repository-local schema metadata now resolves through apps.schema.project for the Debian workspace",
     "nextRecommendedAction": "Keep the bootloader export ABI stable, but next lock the core-owned identity bundle and add build-time hook validation so later repos stop depending on generic migration placeholders or silent CMake drift.",
     "risks": [
       "Live board backends can still export baseline placeholder values for UUID/signature fields until board-owned provisioning is implemented.",
@@ -313,11 +331,15 @@
       "Without explicit validation around inf_esc_extend_* composition, hook drift can break architectural integrity at build time without a clear failure mode."
     ],
     "refs": [
-      "schema\\\\project.json",
-      "schema\\\\profile.json",
-      "include\\\\inf_esc_core\\\\bootloader\\\\api\\\\api_bootloader.hpp",
-      "src\\\\bootloader\\\\stub\\\\bootloader_stub.cpp",
-      "..\\\\boards.private.remora\\\\src\\\\bootloader\\\\bootloader_remora_common.hpp"
+      "schema\\project.json",
+      "schema\\profile.json",
+      "include\\inf_esc_core\\bootloader\\api\\api_bootloader.hpp",
+      "src\\bootloader\\stub\\bootloader_stub.cpp",
+      "esc.boards.remora.private\\src\\bootloader\\bootloader_remora_common.hpp"
     ]
+  },
+  "workspaceRootSource": {
+    "sourceArtifact": "apps.schema.project\\schema\\workspace.json",
+    "resolutionRule": "Resolve workspaceRoot from apps.schema.project\\schema\\workspace.json. Do not duplicate workspaceRoot inside this artifact."
   }
 }

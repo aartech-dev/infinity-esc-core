@@ -32,8 +32,6 @@ static boot_api::BootloaderFlashLayout default_flash_layout() noexcept {
     layout.bl_bytes = 0x00002000u;
     layout.appa_base = 0x08002000u;
     layout.appa_bytes = 0x0001E000u;
-    layout.appb_base = 0x08020000u;
-    layout.appb_bytes = 0x0001E000u;
     layout.cfg_base = 0x0803E000u;
     layout.cfg_bytes = 0x00002000u;
     layout.vtor_app_offset = 0u;
@@ -46,9 +44,7 @@ static void bootloader_stub_init() {
     g_state.active_slot = static_cast<std::uint8_t>(boot_api::BootloaderSlot::AppA);
     g_state.pending = 0;
     g_state.health_a = 1;
-    g_state.health_b = 1;
     g_state.run_count_a = 0;
-    g_state.run_count_b = 0;
     g_state.crc = 0;
     g_loaded = true;
 }
@@ -243,14 +239,11 @@ static header_api::UpdateStateHeader build_update_state_header(
             0u),
         state.pending ? 1u : 0u,
         state.active_slot,
-        state.pending ? static_cast<std::uint32_t>(boot_api::BootloaderSlot::AppB) : state.active_slot,
-        (static_cast<std::uint32_t>(state.health_a) << 0u) |
-            (static_cast<std::uint32_t>(state.health_b) << 8u),
+        state.active_slot,
+        static_cast<std::uint32_t>(state.health_a),
         0u,
-        state.active_slot == static_cast<std::uint8_t>(boot_api::BootloaderSlot::AppA)
-            ? state.run_count_a
-            : state.run_count_b,
-        state.run_count_a + state.run_count_b,
+        state.run_count_a,
+        state.run_count_a,
         0u,
     };
 }
@@ -305,14 +298,8 @@ void inf_esc_core_bootloader_mark_ok() noexcept {
         bootloader_stub_init();
     }
 
-    if (g_state.active_slot == static_cast<std::uint8_t>(boot_api::BootloaderSlot::AppA)) {
-        g_state.health_a = 1;
-        ++g_state.run_count_a;
-    } else {
-        g_state.health_b = 1;
-        ++g_state.run_count_b;
-    }
-
+    g_state.health_a = 1;
+    ++g_state.run_count_a;
     g_state.pending = 0;
 }
 
@@ -321,14 +308,7 @@ void inf_esc_core_bootloader_mark_fail() noexcept {
         bootloader_stub_init();
     }
 
-    if (g_state.active_slot == static_cast<std::uint8_t>(boot_api::BootloaderSlot::AppA)) {
-        g_state.health_a = 0;
-        g_state.active_slot = static_cast<std::uint8_t>(boot_api::BootloaderSlot::AppB);
-    } else {
-        g_state.health_b = 0;
-        g_state.active_slot = static_cast<std::uint8_t>(boot_api::BootloaderSlot::AppA);
-    }
-
+    g_state.health_a = 0;
     g_state.pending = 1;
 }
 

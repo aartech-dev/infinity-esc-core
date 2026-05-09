@@ -1,10 +1,10 @@
 {
   "schema_id": "inf_esc_core_bootloader_header_family",
-  "repo": "infinity-esc-core",
+  "repo": "esc.core",
   "module_id": "bootloader_header_family",
   "layer": "core",
   "language": "json",
-  "owner": "infinity-esc-core",
+  "owner": "slotracing.infinity-racing.esc.core",
   "status": "draft",
   "provides": [
     "stable bootloader header family v1 with fixed prefix and offsets",
@@ -40,7 +40,7 @@
   "source_files": [
     "src/bootstrap/bootstrap_stub.cpp",
     "src/bootloader/stub/bootloader_stub.cpp",
-    "..\\boards.private.remora\\src\\bootloader\\bootloader_remora_common.hpp"
+    "esc.boards.remora.private\\src\\bootloader\\bootloader_remora_common.hpp"
   ],
   "generated_files": [],
   "build_params": [],
