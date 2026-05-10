@@ -1,29 +1,71 @@
 # Infinity ESC Core
-[placeholder-version: README.md v2]
 
-`core/` is the generic Core layer for the ESC workspace.
+[placeholder-version: README.md v3]
 
-It owns:
-- Core HAL-facing ABI/API
-- generic bootstrap ABI/API
-- generic bootloader ABI and header family vocabulary
-- canonical bootloader header-family export ABI for tools and transports
-- Core-local validator and builder adapters
-- Core-local schema source-of-truth under `core/schema/`
+`esc.core` is the MIT-licensed foundation of Infinity ESC v2.0.0 — a
+ground-up architecture for the Infinity ESC family. It owns no
+hardware, no board layout and no product packaging; it owns only the
+generic contracts that every downstream layer (boards, controllers,
+host tools) builds on top of.
 
-It does not own:
-- Engine register-side providers
-- board-private route and connector policy
-- product release packaging
-- legacy compatibility adapters
+## What lives here
 
-## Current reference points
-- Developer guide: `docs/DEVELOPER_GUIDE.md`
-- Getting started: `docs/GETTING_STARTED.md`
-- Board ABI boundary: `docs/boards/BOARDS.md`
-- Docker/request contracts: `docs/docker/README.md`
-- Schemas: `schema/`
+- **HAL-facing ABI / API** for the inner-loop motor pipeline (input,
+  sensors, scheme, control, modulation, apply-actuation, startup,
+  trace).
+- **Outer-loop watchdog and UnifiedState contracts** that the host
+  CLI and validation tooling consume.
+- **Bootstrap and bootloader contracts** that board repos extend with
+  their own startup linkers, flash layouts and image identity.
+- **Common infra**: ADC raw input, safety event ring, fixed-width
+  numeric types.
 
-## Important note
-- The workspace is in v2 migration state.
-- If docs, code and schema disagree, the target state is described first in `core/schema/` and workspace authority artifacts under `apps.schema.project/schema/`.
+## What does not live here
+
+- Any board-specific identity, linker script, flash layout or BSP code.
+- Hardware-spec inputs (those live in board repos under
+  `esc.boards.<family>.{public,private}`).
+- Container runtime for build / test / validate pipelines (those live
+  in the `tools.docker` repo).
+- Higher-level commercial control extensions (those live alongside
+  Core but never inside it).
+
+## Versioning and identity
+
+This repository is **v2.0.0** — a ground-up, original architecture.
+Earlier 1.x versions of the project are not part of this lineage and
+nothing here is derived from them.
+
+## Project context
+
+Infinity ESC is developed inside an internal R&D environment where
+project tracking, knowledge retrieval and AI-assisted reviews run on
+**Minerva**, an in-house RAG-backed project management system. Public
+issue trackers are not used; planning, status and historical decisions
+are kept inside Minerva and surface back into the repository through
+ordinary commit messages, MRs and tagged releases.
+
+## Building and testing
+
+The Core library is a pure CMake project. A typical host configure +
+host-test run:
+
+```bash
+mkdir -p build-host-test && cd build-host-test
+cmake .. -G Ninja \
+    -DINFINITY_BUILD_MCU=OFF \
+    -DINFINITY_BUILD_HOST_TESTS=ON \
+    -DINF_ESC_CORE_WATCHDOG_SINK=capture
+cmake --build .
+ctest --output-on-failure
+```
+
+For MCU and full pipeline builds, see the matching board repository
+under `esc.boards.<family>.public` (or `.private` for licensed
+firmware) — the board owns the toolchain file, request packs and
+release variants.
+
+## License
+
+MIT for outside-Finland use, with additional Finnish-jurisdiction
+restrictions (see `LICENCE` and `LICENCE.FI`).
