@@ -1,7 +1,12 @@
-/*
- * @file validation_snapshot_capture.cpp
+/**
+ * @file test_validation_snapshot_capture_integration.cpp
+ * @brief Integration test: inner orchestrator tick -> validation snapshot
+ *        flowed via the capture sink (assertion-based ring inspection).
  *
- * [placeholder-version: validation_snapshot_capture.cpp v1]
+ * Requires INF_ESC_CORE_WATCHDOG_SINK=capture.
+ * Registered with CTest label "integration".
+ *
+ * [placeholder-version: test_validation_snapshot_capture_integration.cpp v2]
  */
 
 #include <cassert>

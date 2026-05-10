@@ -1,7 +1,12 @@
-/*
- * @file test_watchdog_capture.cpp
+/**
+ * @file test_watchdog_capture_integration.cpp
+ * @brief Subsystem integration test: safety publish -> watchdog tick -> capture sink.
  *
- * [placeholder-version: test_watchdog_capture.cpp v1]
+ * Requires INF_ESC_CORE_WATCHDOG_SINK=capture; otherwise the capture ring
+ * stays empty and the sequence/kind assertions below cannot be satisfied.
+ * Registered with CTest label "integration".
+ *
+ * [placeholder-version: test_watchdog_capture_integration.cpp v2]
  */
 
 #include <cassert>

@@ -1,7 +1,14 @@
-/*
- * @file test_unified_state_motor_trace_capture.cpp
+/**
+ * @file test_motor_trace_capture_e2e.cpp
+ * @brief End-to-end integration test: inner orchestrator tick -> motor trace +
+ *        safety state records flow into the watchdog capture sink with
+ *        consistent sequence ordering and decoded trace metadata.
  *
- * [placeholder-version: test_unified_state_motor_trace_capture.cpp v1]
+ * Requires INF_ESC_CORE_WATCHDOG_SINK=capture and motor trace pipeline TUs
+ * built with INF_ESC_CORE_MOTOR_TRACE_SINK that delivers into unified_state.
+ * Registered with the CTest label "integration".
+ *
+ * [placeholder-version: test_motor_trace_capture_e2e.cpp v2]
  */
 
 #include <cassert>
