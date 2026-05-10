@@ -1,14 +1,23 @@
 #pragma once
-/*
+/**
  * @file api_unified_state.hpp
- * @brief UnifiedState record contract for outer watchdog sinks (Core).
+ * @brief UnifiedState record contract for the outer-loop / outer-ring
+ *        watchdog sinks (Core).
  *
- * Core standardizes watchdog-originated safety data into fixed-size records before
- * handing them to the selected sink TU. External providers may extend the stream with new
- * record kinds later, but the Core-owned header and the existing Core record
- * kinds must remain stable.
+ * Core standardizes watchdog-originated safety data into fixed-size
+ * records before handing them to the selected sink TU. External
+ * providers may extend the stream with new record kinds (kind values
+ * >= external_extension) later, but the Core-owned header and the
+ * existing Core record kinds must remain stable.
  *
- * [placeholder-version: api_unified_state.hpp v2]
+ * Concurrency: records flow through a single-producer / single-consumer
+ * pipe between the outer-loop watchdog and its sink. Make-helpers below
+ * are stateless and may be called from any producer.
+ *
+ * Wire layout is locked by the static_asserts at the bottom of each
+ * struct definition.
+ *
+ * [placeholder-version: api_unified_state.hpp v3]
  */
 
 #include <inf_esc_core/base/types.hpp>
@@ -31,13 +40,17 @@ namespace inf_esc_core::loop::outer::watchdog::unified_state::api {
         safety_event = 1,
         safety_state = 2,
         motor_trace = 3,
-        engine_extension = 128
+        // Values >= external_extension are reserved for downstream
+        // providers extending the stream. Core never emits these.
+        external_extension = 128
     };
 
     enum class RecordOrigin : u8 {
         core_watchdog = 1,
         core_motor_trace = 2,
-        engine_extension = 128
+        // Origin values >= external_extension identify records produced
+        // outside the Core source tree. Core never sets these.
+        external_extension = 128
     };
 
     struct UnifiedStateHeader {
@@ -51,6 +64,11 @@ namespace inf_esc_core::loop::outer::watchdog::unified_state::api {
         u32 timestamp = 0;
         u32 flags = kUnifiedStateFlagNone;
     };
+
+    static_assert(sizeof(UnifiedStateHeader) == 20,
+        "UnifiedStateHeader ABI size must be 20 bytes; bump rev symbol on intentional change");
+    static_assert(alignof(UnifiedStateHeader) == 4,
+        "UnifiedStateHeader must be 4-byte aligned to match wire layout");
 
     static constexpr u16 kUnifiedStateCorePayloadBytes =
         sizeof(safety_api::SafetyEvent) >= sizeof(safety_api::SafetyState)
@@ -66,10 +84,20 @@ namespace inf_esc_core::loop::outer::watchdog::unified_state::api {
         u8 raw[kUnifiedStatePayloadBytes];
     };
 
+    static_assert(sizeof(UnifiedStatePayload) == kUnifiedStatePayloadBytes,
+        "UnifiedStatePayload union must be exactly kUnifiedStatePayloadBytes; bump rev symbol on intentional change");
+    static_assert(alignof(UnifiedStatePayload) == 4,
+        "UnifiedStatePayload must be 4-byte aligned to match wire layout");
+
     struct UnifiedStateRecord {
         UnifiedStateHeader header{};
         UnifiedStatePayload payload{};
     };
+
+    static_assert(sizeof(UnifiedStateRecord) == 84,
+        "UnifiedStateRecord ABI size must be 84 bytes (20-byte header + 64-byte payload); bump rev symbol on intentional change");
+    static_assert(alignof(UnifiedStateRecord) == 4,
+        "UnifiedStateRecord must be 4-byte aligned to match wire layout");
 
     static_assert(kUnifiedStateCorePayloadBytes <= kUnifiedStatePayloadBytes,
                   "UnifiedState payload must reserve at least the Core safety envelope.");

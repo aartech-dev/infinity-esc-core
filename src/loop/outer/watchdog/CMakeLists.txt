@@ -1,7 +1,7 @@
 # Watchdog selection (OBJECT library).
 # All comments are in English (per project rules).
 #
-# [placeholder-version: src/loop/outer/watchdog/CMakeLists.txt v4]
+# [placeholder-version: src/loop/outer/watchdog/CMakeLists.txt v5]
 
 add_library(inf_esc_core_watchdog_obj OBJECT)
 
@@ -10,7 +10,7 @@ target_include_directories(inf_esc_core_watchdog_obj
         ${PROJECT_SOURCE_DIR}/include
 )
 
-# Always include watchdog loop engine.
+# Always include watchdog loop, capture ring and validation adapter.
 target_sources(inf_esc_core_watchdog_obj PRIVATE
         watchdog_loop.cpp
         watchdog_capture.cpp
@@ -37,10 +37,10 @@ target_compile_definitions(inf_esc_core_watchdog_obj PRIVATE
         INF_ESC_CORE_WATCHDOG_CAPTURE_ACTIVE=${_inf_esc_watchdog_capture_active}
 )
 
-# Override mode (engine-agnostic):
-# When ON, Core will not select any sink TU here.
-# An external repo (or higher-level build) must link exactly one sink TU that exports
-# the unified watchdog sink C symbols required by api_watchdog.hpp.
+# Override mode:
+# When ON, Core will not select any sink TU here. An external repo (or
+# higher-level build) must link exactly one sink TU that exports the
+# unified watchdog sink C symbols required by api_watchdog.hpp.
 option(INF_ESC_CORE_WATCHDOG_SINK_OVERRIDE "Override Core watchdog sink selection" OFF)
 
 # Optional extension hook for external repos.
@@ -50,6 +50,14 @@ set(INF_ESC_CORE_WATCHDOG_SINK_SELECTED OFF)
 
 if (COMMAND inf_esc_extend_watchdog_sink_selection)
     inf_esc_extend_watchdog_sink_selection(inf_esc_core_watchdog_obj)
+endif ()
+
+if (INF_ESC_CORE_WATCHDOG_SINK_OVERRIDE)
+    inf_esc_core_require_extension_selection(
+        inf_esc_extend_watchdog_sink_selection
+        INF_ESC_CORE_WATCHDOG_SINK_SELECTED
+        "watchdog sink"
+    )
 endif ()
 
 unset(_inf_esc_validation_build_profile)

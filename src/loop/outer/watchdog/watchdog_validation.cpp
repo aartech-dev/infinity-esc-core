@@ -1,8 +1,18 @@
-/*
+/**
  * @file watchdog_validation.cpp
- * @brief Core validation/debug snapshot adapter.
+ * @brief Core validation / debug snapshot adapter (outer-loop scope).
  *
- * [placeholder-version: watchdog_validation.cpp v1]
+ * Implements the validation API: collects identity, boot stage, capture
+ * ring stats, latest UnifiedState records and (optionally) hardware
+ * fault bits into a single ValidationSnapshot for the diagnostic
+ * consumer.
+ *
+ * Concurrency: collect_snapshot() iterates the capture ring concurrently
+ * with the writer; transient inconsistencies near the head are
+ * acceptable in this diagnostic context. set_boot_stage() is called once
+ * per stage transition by the orchestrator.
+ *
+ * [placeholder-version: watchdog_validation.cpp v2]
  */
 
 #include <inf_esc_core/loop/outer/watchdog/api_validation.hpp>
@@ -54,8 +64,9 @@ inline validation_api::u32 collect_hardware_fault_flags(
     validation_api::u32 flags = 0u;
 
 #if defined(INF_ESC_CORE_ENABLE_SAFETY_DETECTORS) && INF_ESC_CORE_ENABLE_SAFETY_DETECTORS
-    void (*volatile rev)() noexcept = &inf_esc_core_hal_faults_api_rev_1;
-    (void)rev;
+    // Linker-pinned revision gate for the platform faults HAL: direct
+    // call replaces the older volatile-pointer trick and survives LTO/DCE.
+    inf_esc_core_hal_faults_api_rev_1();
 
     snapshot_flags |= validation_api::kValidationSnapshotFlagHardwareFaultsValid;
 

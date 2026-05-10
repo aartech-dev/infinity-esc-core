@@ -1,13 +1,31 @@
 #pragma once
-/*
+/**
  * @file api_watchdog.hpp
- * @brief Outer loop Watchdog contract (Core).
+ * @brief Outer-loop / outer-ring Watchdog contract (Core).
  *
- * Watchdog drains Safety events, converts them into UnifiedState records owned by
- * Core, and forwards that stream to the selected sink TU.
- * Sink/policy is selected at build time by linking exactly one watchdog sink TU.
+ * The watchdog drains Safety events from the inner-loop side, converts
+ * them into UnifiedState records owned by Core, and forwards that stream
+ * to the selected sink TU (local / null / capture / external).
  *
- * [placeholder-version: api_watchdog.hpp v3]
+ * Three layers in one header:
+ *  - detail::  declares the sink ABI; exactly one sink TU must be linked
+ *              to provide the unified `inf_esc_core_watchdog_sink_*`
+ *              symbols. Selected by CMake.
+ *  - loop::    drives the outer-loop init + tick path that the host
+ *              scheduler calls.
+ *  - publish:: opens a generic UnifiedState publish path for non-watchdog
+ *              producers (e.g. the motor trace unified_state sink). Core
+ *              still owns sequence allocation and sink dispatch.
+ *
+ * Concurrency: the watchdog loop is a single producer for the sink. The
+ * publish path is also single-producer per call site; multiple producers
+ * are serialized by the sink itself if they share one.
+ *
+ * Hot path: tick() runs at the outer-loop rate (much slower than the
+ * inner loop). publish_record() may run on the inner-loop tick when an
+ * inner producer (e.g. motor trace) emits a UnifiedState record.
+ *
+ * [placeholder-version: api_watchdog.hpp v4]
  */
 
 #include <inf_esc_core/base/types.hpp>

@@ -1,13 +1,24 @@
-/*
-* @file watchdog_loop.cpp
- * @brief Watchdog loop implementation (Core).
+/**
+ * @file watchdog_loop.cpp
+ * @brief Outer-loop watchdog implementation (Core).
  *
  * Responsibility:
- * - Drain events from Safety, convert them into UnifiedState records, and push
- *   them to the selected sink.
- * - Convert latched SafetyState into a UnifiedState record and push it to the sink.
+ *  - Drain events from Safety, convert them into UnifiedState records,
+ *    and push them to the selected sink.
+ *  - Convert the latched SafetyState into a UnifiedState record and push
+ *    it to the sink at the end of every tick.
+ *  - Provide a generic publish path for non-watchdog producers (e.g. the
+ *    motor trace unified_state sink).
  *
-* [placeholder-version: watchdog_loop.cpp v4]
+ * Concurrency: single producer (the outer-loop scheduler) for tick().
+ * publish_record() is called from one producer per call site and is
+ * synchronized with the watchdog tick by the host scheduler.
+ *
+ * Hot path: tick() runs at the outer-loop rate, far slower than the
+ * inner loop. publish_record() may be called per inner tick by an inner
+ * producer; it is a single sequence increment + one sink call.
+ *
+ * [placeholder-version: watchdog_loop.cpp v5]
  */
 
 #include <inf_esc_core/loop/outer/watchdog/api_watchdog.hpp>
@@ -27,6 +38,10 @@ inline inf_esc_core::base::u32 next_record_sequence() noexcept {
     return g_watchdog_record_sequence;
 }
 
+// Watchdog owns sequence allocation and abi_rev stamping for every record
+// that leaves through the sink. Any sequence the caller had set in the
+// source record is intentionally overwritten so consumers see a single
+// monotonic stream from the watchdog.
 inline unified_state_api::UnifiedStateRecord sanitize_record(
     const unified_state_api::UnifiedStateRecord& source) noexcept {
     unified_state_api::UnifiedStateRecord sanitized = source;
@@ -54,9 +69,10 @@ inline inf_esc_core::base::u8 publish_record_to_sink(
 extern "C" {
 
 void inf_esc_core_watchdog_init() noexcept {
-    // Strong reference to the sink revision symbol.
-    void (*volatile rev)() noexcept = &watchdog_api::detail::inf_esc_core_watchdog_sink_api_rev_1;
-    (void)rev;
+    // Linker-pinned revision gate: invoking the noexcept rev_1 symbol
+    // forces the sink TU to provide it at link time even with aggressive
+    // LTO/DCE. Direct call replaces the older volatile-pointer trick.
+    watchdog_api::detail::inf_esc_core_watchdog_sink_api_rev_1();
 
     g_watchdog_initialized = false;
     g_watchdog_record_sequence = 0;

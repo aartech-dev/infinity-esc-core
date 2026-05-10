@@ -1,16 +1,21 @@
 #pragma once
-/*
+/**
  * @file api_validation.hpp
- * @brief Validation/debug snapshot adapter on top of Core UnifiedState.
+ * @brief Validation / debug snapshot adapter on top of Core UnifiedState.
  *
- * The adapter collects validator-friendly status from Core-owned sources:
- * - build/profile identity
- * - board identity
- * - boot stage marker
- * - latest retained UnifiedState records
- * - optional hardware fault bits when the active build exports them
+ * Outer-loop facing adapter that collects validator-friendly status from
+ * Core-owned sources:
+ *  - build / profile identity
+ *  - board identity
+ *  - boot-stage marker
+ *  - latest retained UnifiedState records (capture-driven)
+ *  - optional hardware fault bits when the active build exports them
  *
- * [placeholder-version: api_validation.hpp v1]
+ * Concurrency: collect_snapshot() is intended for the outer-loop /
+ * diagnostic side and is not on the inner-loop hot path. set_boot_stage()
+ * is called once per stage transition by the orchestrator.
+ *
+ * [placeholder-version: api_validation.hpp v2]
  */
 
 #include <inf_esc_core/base/types.hpp>
@@ -94,14 +99,14 @@ namespace inf_esc_core::loop::outer::watchdog::validation::api {
     } // namespace detail
 
     inline void set_boot_stage(BootStage stage) noexcept {
-        void (*volatile rev)() noexcept = &detail::inf_esc_core_validation_api_rev_1;
-        (void)rev;
+        // Linker-pinned revision gate: direct call replaces the older
+        // volatile-pointer trick and survives LTO/DCE.
+        detail::inf_esc_core_validation_api_rev_1();
         detail::inf_esc_core_validation_set_boot_stage(static_cast<u8>(stage));
     }
 
     inline void collect_snapshot(ValidationSnapshot& out_snapshot) noexcept {
-        void (*volatile rev)() noexcept = &detail::inf_esc_core_validation_api_rev_1;
-        (void)rev;
+        detail::inf_esc_core_validation_api_rev_1();
         detail::inf_esc_core_validation_collect_snapshot(&out_snapshot);
     }
 

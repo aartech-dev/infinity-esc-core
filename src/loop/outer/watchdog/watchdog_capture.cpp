@@ -1,18 +1,26 @@
-/*
+/**
  * @file watchdog_capture.cpp
- * @brief Core UnifiedState capture ring buffer.
+ * @brief Core UnifiedState capture ring buffer (outer-loop scope).
  *
- * The implementation is intentionally non-blocking:
- * - fixed-size static storage
- * - single writer from watchdog sink
- * - overwrite-oldest policy on overflow
+ * Non-blocking ring buffer fed by the `capture` watchdog sink. Used by
+ * validation / debug consumers to read back the most recent records.
  *
- * [placeholder-version: watchdog_capture.cpp v1]
+ * Implementation:
+ *  - Fixed-size static storage (compile-time capacity).
+ *  - Single writer (the capture sink).
+ *  - Overwrite-oldest policy on overflow; drop_count tracks the number
+ *    of overwritten entries since the last reset.
+ *
+ * Concurrency: single writer / single reader. The reader walks via
+ * read(index) and may run concurrently with the writer; readers may see
+ * a partially-overwritten frame near the head if they iterate while the
+ * sink is mid-store, which is acceptable for diagnostic use.
+ *
+ * [placeholder-version: watchdog_capture.cpp v2]
  */
 
 #include <inf_esc_core/loop/outer/watchdog/api_capture.hpp>
-
-#include "watchdog_capture_internal.hpp"
+#include <inf_esc_core/loop/outer/watchdog/detail/watchdog_capture_internal.hpp>
 
 #ifndef INF_ESC_CORE_WATCHDOG_CAPTURE_CAPACITY
 #define INF_ESC_CORE_WATCHDOG_CAPTURE_CAPACITY 64
