@@ -1,13 +1,5 @@
 {
   "format": "validator_contract_v1",
   "project": "inf_esc_core",
-  "adapter_version": "1",
-  "discover_command": [
-    "python3",
-    "tools/validator/discover.py"
-  ],
-  "validate_command": [
-    "python3",
-    "tools/validator/validate.py"
-  ]
+  "adapter_version": "1"
 }
