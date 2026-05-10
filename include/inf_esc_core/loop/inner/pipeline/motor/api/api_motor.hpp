@@ -1,14 +1,23 @@
 #pragma once
-/*
+/**
  * @file api_motor.hpp
- * @brief Motor pipeline API: snapshots and motor scheme ABI.
+ * @brief Motor pipeline API: snapshots and motor scheme ABI (Core).
  *
- * This header defines the typed snapshots consumed by the motor pipeline.
- * Actuation types (ActuationFrame, PhaseState, etc.) are defined in api_actuation.hpp.
+ * Defines the typed snapshots consumed by the motor pipeline (Input,
+ * Sensors, Control) and the unified motor scheme ABI that the selected
+ * commutation backend provides. Actuation types (ActuationFrame,
+ * PhaseState, DutyAbcQ15) live in api_actuation.hpp.
  *
- * This header is intentionally minimal and avoids standard library includes.
+ * Concurrency: single producer (the inner loop). Snapshots are filled
+ * once per tick and consumed within the same tick; do not retain across
+ * tick boundaries.
  *
- * [placeholder-version: api_motor.hpp v9]
+ * Hot path: the motor scheme step runs every inner-loop tick. Wire
+ * layouts of the snapshot structs are locked by the static_asserts.
+ *
+ * Intentionally minimal and avoids standard library includes.
+ *
+ * [placeholder-version: api_motor.hpp v10]
  */
 
 #include <inf_esc_core/base/types.hpp>

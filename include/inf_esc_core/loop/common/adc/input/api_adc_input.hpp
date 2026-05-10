@@ -1,19 +1,22 @@
 #pragma once
-/*
+/**
  * @file api_adc_input.hpp
  * @brief Common ADC raw input provider (Core).
  *
- * Provides raw DC-side measurements needed by Safety and pipelines.
- * This is a common infra contract shared by motor and adc pipelines.
+ * Provides raw DC-side measurements needed by Safety and the inner-loop
+ * pipelines. Common infra contract shared by motor and adc pipelines.
  *
  * Raw channels (minimal Core set):
- * - vbus_raw   : DC link voltage (raw units)
- * - itotal_raw : DC current or total current proxy (raw units)
- * - tmos_raw   : MOSFET temperature (raw units)
+ *  - vbus_raw   : DC link voltage (raw units)
+ *  - itotal_raw : DC current or total current proxy (raw units)
+ *  - tmos_raw   : MOSFET temperature (raw units)
  *
- * This header is intentionally POD-like and avoids standard library types.
+ * Concurrency: single producer (the inner loop) calls make_snapshot once
+ * per tick. Backend ABI in detail::; selected by CMake.
  *
- * [placeholder-version: api_adc_input.hpp v2]
+ * This header is POD-like and avoids the standard library.
+ *
+ * [placeholder-version: api_adc_input.hpp v3]
  */
 
 #include <inf_esc_core/base/types.hpp>

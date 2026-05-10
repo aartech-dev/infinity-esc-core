@@ -15,12 +15,12 @@
  * - control extension storage is reset only when transitioning out of an
  *   external schema (avoids redundant per-tick memset on the steady path)
  *
- * The per-field default helpers are extern "C" so an external orchestrator
- * (Engine-side control_orchestrator) can call them as the baseline before
- * overlaying enabled features. The aggregate apply_defaults helper drives
- * the same baseline in a single call.
+ * The per-field default helpers are extern "C" so an external control
+ * orchestrator can call them as the baseline before overlaying any
+ * enabled features. The aggregate apply_defaults helper drives the same
+ * baseline in a single call.
  *
- * [placeholder-version: control_stub.cpp v3]
+ * [placeholder-version: control_stub.cpp v4]
  */
 
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_pipeline_snapshots.hpp>

@@ -158,9 +158,9 @@ extern "C" {
 void inf_esc_core_motor_pipeline_init() noexcept {
   // Reset the orchestrator's lazy state so a fresh startup-init runs on
   // the next tick and any cached config-snapshot pointer is re-resolved.
-  // The Engine-owned persistent state (g_motor_rt) is left untouched on
-  // purpose: that buffer is a control-extension payload owned by the
-  // external provider, not by the orchestrator.
+  // The control-extension persistent state (g_motor_rt) is left untouched
+  // on purpose: that buffer is owned by whichever external control
+  // provider claims the extension slot, not by the orchestrator.
   g_startup_init = false;
   g_last_cfg = nullptr;
 }
