@@ -1,16 +1,30 @@
 #pragma once
-/*
+/**
  * @file types.hpp
  * @brief Minimal fixed-width and core types for inf_esc_core.
  *
- * This header avoids it a standard library includes on purpose.
- * It provides fixed-width integer aliases with compile-time size checks.
+ * Foundation header for the entire Core code base. Defines the fixed-
+ * width integer aliases (u8..u64, i8..i64), the float aliases (f32, f64),
+ * a standard-library-free size type (usize) and a couple of normalisation
+ * constants. Wire-layout sizes are pinned by the static_asserts below so
+ * an unexpected toolchain change fails configuration rather than ABI.
  *
- * [placeholder-version: types.hpp v1]
+ * Toolchain strategy:
+ *  - Preferred path uses the GCC/Clang `__UINT*_TYPE__` / `__INT*_TYPE__`
+ *    builtins, which always match the matching <cstdint> aliases without
+ *    needing the standard library.
+ *  - Fallback path uses commonly-embedded assumptions about
+ *    unsigned/signed char/short/int/long long widths and verifies them
+ *    via the same static_asserts.
+ *
+ * Intentionally avoids every standard library include.
+ *
+ * [placeholder-version: types.hpp v2]
  */
 
 namespace inf_esc_core::base {
 
+    // ---- Fixed-width integer aliases -------------------------------------
 #if defined(__UINT8_TYPE__) && defined(__UINT16_TYPE__) && defined(__UINT32_TYPE__) && defined(__UINT64_TYPE__) && \
 defined(__INT8_TYPE__)  && defined(__INT16_TYPE__)  && defined(__INT32_TYPE__)  && defined(__INT64_TYPE__)
 
@@ -25,7 +39,8 @@ defined(__INT8_TYPE__)  && defined(__INT16_TYPE__)  && defined(__INT32_TYPE__)  
     using i64 = __INT64_TYPE__;
 
 #else
-    // Fallback: rely on commonly embedded assumptions and verify them.
+    // Fallback: rely on commonly embedded assumptions and verify them via
+    // the static_asserts below.
     using u8  = unsigned char;
     using u16 = unsigned short;
     using u32 = unsigned int;
@@ -47,13 +62,21 @@ defined(__INT8_TYPE__)  && defined(__INT16_TYPE__)  && defined(__INT32_TYPE__)  
     static_assert(sizeof(i32) == 4, "i32 must be 4 bytes");
     static_assert(sizeof(i64) == 8, "i64 must be 8 bytes");
 
+    // ---- Floating-point aliases ------------------------------------------
     using f32 = float;
     using f64 = double;
 
-    // size_t without <cstddef>
+    static_assert(sizeof(f32) == 4, "f32 must be 4 bytes");
+    static_assert(sizeof(f64) == 8, "f64 must be 8 bytes");
+
+    // ---- Size type (size_t without <cstddef>) ----------------------------
+    // Reserved as a Core-owned size alias for future API additions; not
+    // pulled in via <cstddef> so this header stays standard-library-free.
     using usize = decltype(sizeof(0));
 
-    // Common limits for normalization and scaling.
+    // ---- Common limits for normalization and scaling ---------------------
+    // Reserved convenience constants for f32 normalisation paths. Emit no
+    // runtime cost when unused.
     inline constexpr f32 f32_zero = 0.0F;
     inline constexpr f32 f32_one  = 1.0F;
 
