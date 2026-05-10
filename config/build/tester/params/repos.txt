@@ -1,4 +1,0 @@
-[placeholder-version: repos.txt v1]
-https://gitlab.com/slotracing/infinity-racing/infinity-esc/infinity-esc-core.git|/work/src
-# Example local overlay (mount /mnt/local from host)
-/mnt/local/remora|/work/src/boards/public/remora
