@@ -1,15 +1,18 @@
 #pragma once
-/*
+/**
  * @file api_sensors.hpp
  * @brief Internal unified sensors API for the motor pipeline (Core).
  *
- * This header provides a stable internal contract for motor pipeline sensors.
- * The actual backend is selected at build time by CMake by linking exactly one
- * backend translation unit that provides the required unified C symbols.
+ * Stable internal contract for motor pipeline sensors. The backend is
+ * selected at build time by CMake by linking exactly one TU that provides
+ * the required unified C symbols. Core 6-step needs only the electrical
+ * sector in [0..5]; the rev_2 extension adds a continuous angle in Q16.
  *
- * Core 6-step requires only the electrical sector in range [0..5].
+ * Concurrency: single producer (inner loop). The backend snapshot
+ * (sector / flags / angle / angle_valid) is read by paired accessors from
+ * the same caller in the same tick — no other thread contention.
  *
- * [placeholder-version: api_sensors.hpp v5]
+ * [placeholder-version: api_sensors.hpp v6]
  */
 
 #include <inf_esc_core/base/types.hpp>
@@ -64,14 +67,13 @@ namespace inf_esc_core::loop::inner::pipeline::motor::api::sensors {
   } // namespace detail
 
   inline void init() noexcept {
-    // Strong reference to the revision symbol without branches in the hot path.
-    void (*volatile rev_1)() noexcept = &detail::inf_esc_core_motor_sensors_api_rev_1;
-    (void)rev_1;
+    // Linker-pinned revision gates: invoking the noexcept rev symbols
+    // forces the backend TU to provide them at link time. No volatile
+    // pointer trickery — direct calls survive LTO/DCE.
+    detail::inf_esc_core_motor_sensors_api_rev_1();
 #if (INF_ESC_CORE_MOTOR_SENSORS_API_REV >= 2)
-    void (*volatile rev_2)() noexcept = &detail::inf_esc_core_motor_sensors_api_rev_2;
-    (void)rev_2;
+    detail::inf_esc_core_motor_sensors_api_rev_2();
 #endif
-
     detail::inf_esc_core_motor_sensors_init();
   }
 

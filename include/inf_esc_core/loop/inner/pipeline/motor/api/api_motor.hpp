@@ -31,6 +31,11 @@ namespace inf_esc_core::loop::inner::pipeline::motor::api {
     u32 erpm_q16 = 0;
   };
 
+  static_assert(sizeof(InputSnapshot) == 8,
+      "InputSnapshot ABI size must be 8 bytes; bump rev symbol on intentional change");
+  static_assert(alignof(InputSnapshot) == 4,
+      "InputSnapshot must be 4-byte aligned to match wire layout");
+
   struct SensorsSnapshot {
     u8 sector_0_5 = 0;   // [0..5] guaranteed by producer
     u8 flags = 0;
@@ -38,6 +43,11 @@ namespace inf_esc_core::loop::inner::pipeline::motor::api {
     u8 angle_valid = 0;  // 1 when angle_q16 is available and valid for this tick
     u8 _reserved0 = 0;
   };
+
+  static_assert(sizeof(SensorsSnapshot) == 6,
+      "SensorsSnapshot ABI size must be 6 bytes; bump rev symbol on intentional change");
+  static_assert(alignof(SensorsSnapshot) == 2,
+      "SensorsSnapshot must be 2-byte aligned to match wire layout");
 
   struct ControlSnapshot {
     u16 drive_q15 = 0; // [0..32767]
@@ -47,11 +57,11 @@ namespace inf_esc_core::loop::inner::pipeline::motor::api {
     u16 comm_adv_max_q15 = 0;  // Cap Q15
     u32 comm_adv_min_erpm = 0; // Q16.16 threshold
     u16 comm_adv_gain_q15 = 0; // Gain Q15
-    // Optional 12step_zero runtime parameters (external consumers).
+    // Optional zero-dwell commutation runtime parameters (external consumers).
     u16 comm_zero_ratio_q15 = 0;   // Zero dwell ratio Q15
     u32 comm_zero_min_erpm = 0;    // Q16.16 enable threshold
     u16 comm_zero_ramp_q15 = 0;    // Per-tick ramp step Q15
-    // Optional 12step_blend runtime parameters (external consumers).
+    // Optional commutation blend runtime parameters (external consumers).
     u16 comm_blend_q15 = 0;        // Blend strength Q15
     u32 comm_blend_min_erpm = 0;   // Q16.16 enable threshold
     u16 comm_blend_lut_sel = 0;    // LUT profile selector
@@ -59,6 +69,8 @@ namespace inf_esc_core::loop::inner::pipeline::motor::api {
   };
 
   extern "C" {
+
+  void inf_esc_core_motor_scheme_api_rev_1() noexcept;
 
   void inf_esc_core_motor_scheme_init() noexcept;
 
@@ -69,5 +81,14 @@ namespace inf_esc_core::loop::inner::pipeline::motor::api {
       ActuationFrame* out_frame) noexcept;
 
   } // extern "C"
+
+  inline void scheme_init() noexcept {
+      // Linker-pinned revision gate: invoking the noexcept rev_1 symbol
+      // forces it to be required at link time even with aggressive LTO/DCE.
+      // A missing or mismatched commutation backend fails to link instead
+      // of producing UB at runtime.
+      inf_esc_core_motor_scheme_api_rev_1();
+      inf_esc_core_motor_scheme_init();
+  }
 
 } // namespace inf_esc_core::loop::inner::pipeline::motor::api

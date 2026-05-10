@@ -55,6 +55,11 @@ namespace inf_esc_core::loop::inner::pipeline::api {
         u32 _reserved0 = 0;
     };
 
+    static_assert(sizeof(MotorObserverConfig) == 52,
+        "MotorObserverConfig ABI size must be 52 bytes; bump rev symbol on intentional change");
+    static_assert(alignof(MotorObserverConfig) == 4,
+        "MotorObserverConfig must be 4-byte aligned to match wire layout");
+
     static constexpr u32 kStartupSensorlessFlagEnable = (1u << 0);
 
     struct MotorStartupSensorlessConfig {
@@ -100,7 +105,7 @@ namespace inf_esc_core::loop::inner::pipeline::api {
         u32 comm_adv_min_erpm  = 0;
         u16 comm_adv_gain_q15  = 0;
 
-        // 12step_zero runtime tuning (optional external consumers).
+        // Zero-dwell commutation tuning (optional external consumers).
         // Units:
         // - comm_zero_ratio_q15, comm_zero_ramp_q15: Q15
         // - comm_zero_min_erpm: Q16.16 electrical RPM threshold
@@ -108,7 +113,8 @@ namespace inf_esc_core::loop::inner::pipeline::api {
         u32 comm_zero_min_erpm  = 0;
         u16 comm_zero_ramp_q15  = 0;
 
-        // 12step_blend/24step/36step runtime tuning (optional external consumers).
+        // Commutation blend / higher-rate runtime tuning (optional external
+        // consumers).
         // Units:
         // - comm_blend_q15: Q15 blend strength multiplier
         // - comm_blend_min_erpm: Q16.16 electrical RPM threshold

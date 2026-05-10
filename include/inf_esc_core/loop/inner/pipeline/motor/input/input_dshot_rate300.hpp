@@ -1,15 +1,17 @@
 #pragma once
-/*
+/**
  * @file input_dshot_rate300.hpp
  * @brief Internal platform ABI contract for DShot300 motor input (Core).
  *
- * This header is internal to the selected input backend translation unit.
- * It declares the platform-provided DShot300 capture/decoder ABI.
+ * Internal to the selected input backend translation unit. Declares the
+ * platform-provided DShot300 capture/decoder ABI. The Core motor pipeline
+ * consumes the unified motor input symbols via api_input.hpp; exactly one
+ * backend TU must be linked to provide those unified symbols.
  *
- * The Core motor pipeline consumes unified motor input symbols via api_input.hpp.
- * Exactly one backend TU must be linked to provide those unified symbols.
+ * Concurrency: single producer (inner loop). HAL accessors are read once
+ * per tick; the platform layer owns capture/DMA/decoder state.
  *
- * [placeholder-version: input_dshot_rate300.hpp v2]
+ * [placeholder-version: input_dshot_rate300.hpp v3]
  */
 
 #include <inf_esc_core/base/types.hpp>
@@ -18,17 +20,29 @@
 #error "INF_ESC_PLATFORM_HAL must be defined for Core HAL ABI."
 #endif
 
+// Reject empty -DINF_ESC_PLATFORM_HAL= : defined() above accepts an empty
+// expansion which would silently link with no HAL identity.
+#define INF_ESC_DETAIL_DSHOT300_HAL_TOKEN_(x) #x
+#define INF_ESC_DETAIL_DSHOT300_HAL_TOKEN(x) INF_ESC_DETAIL_DSHOT300_HAL_TOKEN_(x)
+static_assert(sizeof(INF_ESC_DETAIL_DSHOT300_HAL_TOKEN(INF_ESC_PLATFORM_HAL)) > 1,
+    "INF_ESC_PLATFORM_HAL must be a non-empty identifier (e.g. -DINF_ESC_PLATFORM_HAL=at32f421).");
+#undef INF_ESC_DETAIL_DSHOT300_HAL_TOKEN
+#undef INF_ESC_DETAIL_DSHOT300_HAL_TOKEN_
+
 namespace inf_esc_core::loop::inner::pipeline::motor::input::detail {
 
     extern "C" {
 
-    // Initialize platform DShot300 capture and decoder pipeline.
+    // Link-time revision gate for the platform DShot300 HAL ABI.
+    void inf_esc_core_hal_dshot300_api_rev_1() noexcept;
+
+    // Initialize platform DShot300 capture/decoder pipeline.
     void inf_esc_core_hal_dshot300_init() noexcept;
 
     // Normalized throttle as Q15 in range [0..32767].
     inf_esc_core::base::u16 inf_esc_core_hal_dshot300_throttle_q15() noexcept;
 
-    // Platform flags (bitmask).
+    // Platform flags (bitmask). Bits are platform-defined.
     inf_esc_core::base::u16 inf_esc_core_hal_dshot300_flags() noexcept;
 
     } // extern "C"

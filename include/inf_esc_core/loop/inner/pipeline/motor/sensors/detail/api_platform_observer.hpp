@@ -1,12 +1,12 @@
 #pragma once
-/*
+/**
  * @file api_platform_observer.hpp
  * @brief Platform ABI for sensorless observer input (Core, detail).
  *
  * Implementations are provided by the board or MCU repo (platform layer).
  * This header is for the observer backend TU only and is not a pipeline contract.
  *
- * [placeholder-version: api_platform_observer.hpp v1]
+ * [placeholder-version: api_platform_observer.hpp v2]
  */
 
 #include <inf_esc_core/base/types.hpp>
@@ -14,6 +14,16 @@
 #if !defined(INF_ESC_PLATFORM_HAL)
 #error "INF_ESC_PLATFORM_HAL must be defined for Core HAL ABI."
 #endif
+
+// Reject empty -DINF_ESC_PLATFORM_HAL= : defined() above accepts an empty
+// expansion which would silently link with no HAL identity. Stringify and
+// require a non-empty literal at compile time.
+#define INF_ESC_DETAIL_HAL_TOKEN_(x) #x
+#define INF_ESC_DETAIL_HAL_TOKEN(x) INF_ESC_DETAIL_HAL_TOKEN_(x)
+static_assert(sizeof(INF_ESC_DETAIL_HAL_TOKEN(INF_ESC_PLATFORM_HAL)) > 1,
+    "INF_ESC_PLATFORM_HAL must be a non-empty identifier (e.g. -DINF_ESC_PLATFORM_HAL=at32f421).");
+#undef INF_ESC_DETAIL_HAL_TOKEN
+#undef INF_ESC_DETAIL_HAL_TOKEN_
 
 namespace inf_esc_core::loop::inner::pipeline::motor::sensors::detail {
 
@@ -44,6 +54,15 @@ namespace inf_esc_core::loop::inner::pipeline::motor::sensors::detail {
     float fe_max_hz = 1500.0f;
     float vbus_min_enable = 3.0f;
   };
+
+  static_assert(sizeof(ObserverSample) == 28,
+      "ObserverSample ABI size must be 28 bytes; bump rev symbol on intentional change");
+  static_assert(alignof(ObserverSample) == 4,
+      "ObserverSample must be 4-byte aligned to match wire layout");
+  static_assert(sizeof(ObserverConfig) == 48,
+      "ObserverConfig ABI size must be 48 bytes; bump rev symbol on intentional change");
+  static_assert(alignof(ObserverConfig) == 4,
+      "ObserverConfig must be 4-byte aligned to match wire layout");
 
   extern "C" {
 

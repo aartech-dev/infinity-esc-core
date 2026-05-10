@@ -24,7 +24,7 @@ namespace inf_esc_core::loop::inner::pipeline::adc::api {
       };
 
     /**
-     * @brief Control snapshot for ADC output pipeline (target request).
+     * @brief Control snapshot for the ADC output pipeline (target request).
      * External providers may extend internally, but this Core contract remains minimal.
      */
     struct AdcControlSnapshot {
@@ -33,7 +33,7 @@ namespace inf_esc_core::loop::inner::pipeline::adc::api {
     };
 
     /**
-     * @brief Actuation frame produced by ADC output pipeline.
+     * @brief Actuation frame produced by the ADC output pipeline.
      * In Core stub, this remains disabled with zero duty.
      */
     struct AdcActuationFrame {
