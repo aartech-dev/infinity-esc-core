@@ -196,11 +196,12 @@ void inf_esc_core_inner_orchestrator_tick() noexcept {
   safety_api::inner_commit(static_cast<safety_api::SafetyAction>(applied_action));
 #endif
 
-#if INF_ESC_CORE_ENABLE_OUTER_WATCHDOG
-  // 8) OUTER WATCHDOG TICK (drain safety events and push latched state).
-  watchdog_api::loop::inf_esc_core_watchdog_tick(
-      static_cast<u32>(INF_ESC_CORE_OUTER_WATCHDOG_MAX_EVENTS));
-#endif
+  // The outer-loop watchdog drain (event ring -> sink) is intentionally
+  // NOT invoked from the inner tick. It is the host scheduler's
+  // responsibility to call inf_esc_core_watchdog_tick() at the slower
+  // outer-loop rate; mixing the two would push outer-loop work
+  // (event drain, latched-state snapshot, sink dispatch) into every
+  // inner tick and break the two-loop separation contract.
 }
 
 } // extern "C"

@@ -15,6 +15,7 @@
 #include <inf_esc_core/loop/inner/api/api_inner_orchestrator.hpp>
 #include <inf_esc_core/loop/outer/watchdog/api_capture.hpp>
 #include <inf_esc_core/loop/outer/watchdog/api_validation.hpp>
+#include <inf_esc_core/loop/outer/watchdog/api_watchdog.hpp>
 
 int main() {
     namespace safety_api = inf_esc_core::loop::common::safety::api;
@@ -45,6 +46,10 @@ int main() {
         99u);
 
     inner_api::inf_esc_core_inner_orchestrator_tick();
+
+    // Inner tick no longer drives the outer watchdog; pump it manually
+    // so the published event reaches the capture sink.
+    inf_esc_core::loop::outer::watchdog::api::loop::inf_esc_core_watchdog_tick(0u);
 
     validation_api::collect_snapshot(snapshot);
     assert(snapshot.boot_stage == validation_api::BootStage::runtime_active);

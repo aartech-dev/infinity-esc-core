@@ -1,7 +1,7 @@
 # Top-level CMake for Infinity-ESC Core (modular board structure)
 # All comments are in English (per project rules).
 #
-# [placeholder-version: CMakeLists.txt v26]
+# [placeholder-version: CMakeLists.txt v28]
 
 cmake_minimum_required(VERSION 3.27)
 
@@ -74,7 +74,12 @@ set_property(CACHE INF_ESC_CORE_BOOTLOADER_REQUIRED_ROUTE PROPERTY STRINGS any r
 if(INFINITY_BUILD_MCU)
     set(_inf_esc_default_input_backend "pwm")
     set(_inf_esc_default_adc_input_backend "platform")
-    set(_inf_esc_default_sensors_backend "hall")
+    # Slot-car BLDC motors are sensorless: there are no Hall ICs on
+    # the board. The observer backend (Bhaskara-polynomial PLL on BEMF
+    # samples) is therefore the correct MCU default; the hall backend
+    # remains selectable for any non-slot-car target that does ship
+    # Hall sensors.
+    set(_inf_esc_default_sensors_backend "observer")
     set(_inf_esc_default_board_backend "platform")
 else()
     set(_inf_esc_default_input_backend "host_stub")
@@ -175,7 +180,7 @@ endif()
 set(INF_ESC_CORE_WATCHDOG_SINK "${_inf_esc_default_watchdog_sink}" CACHE STRING
         "Watchdog sink backend (local|null|capture)")
 set_property(CACHE INF_ESC_CORE_WATCHDOG_SINK PROPERTY STRINGS local null capture)
-option(INF_ESC_CORE_MOTOR_TRACE "Enable motor determinism trace module" ON)
+option(INF_ESC_CORE_MOTOR_TRACE "Enable motor determinism trace module" OFF)
 if(INFINITY_BUILD_MCU)
     set(_inf_esc_default_motor_trace_sink "local")
 else()
