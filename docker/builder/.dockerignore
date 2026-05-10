@@ -1,7 +1,0 @@
-*
-!Dockerfile
-!preflight.sh
-!entrypoint.sh
-!builder_driver.py
-!request_sources.py
-!postbuild-clean.sh

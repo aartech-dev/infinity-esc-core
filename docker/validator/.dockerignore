@@ -1,6 +1,0 @@
-*
-!Dockerfile
-!preflight.sh
-!entrypoint.sh
-!validator_driver.py
-!request_sources.py
