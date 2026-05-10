@@ -1,19 +1,36 @@
 #pragma once
-/*
+/**
  * @file api_pipeline_config.hpp
  * @brief Shared pipeline config snapshot (rulebook) for all Inner pipelines.
  *
- * This is a single, shared config "rulebook" published by Outer and acquired by Inner
- * at tick start. Individual pipelines (motor, adc, etc.) read only their own section.
+ * Single, shared config "rulebook" published by Outer and acquired by
+ * Inner at tick start. Individual pipelines (motor, adc, etc.) read-only
+ * their own section.
+ *
+ * Concurrency:
+ *  - Single producer (Outer) publishes via pipeline_config_publish().
+ *    Publisher must serialize its own publish() calls.
+ *  - Single or multiple consumers (Inner pipelines) acquire via
+ *    pipeline_config_acquire() once per tick and treat the returned
+ *    pointer as read-only for the rest of the tick.
+ *  - Backed by a double-buffered atomic pointer (release/acquire), see
+ *    pipeline_config_manager.cpp.
+ *
+ * Hot path: acquire() runs once per inner-loop tick. publish() runs at
+ * the much slower Outer rate, so it carries the expensive derived-value
+ * precomputation below; Inner consumes pre-baked values with O(1) math.
  *
  * Design goals:
- * - POD-like structs, no dynamic allocation, no standard library.
- * - Expensive derivations are precomputed on the publisher side (Outer).
- * - Inner consumes precomputed values with constant-time math.
- * - External-provider control features stay opaque to Core and are carried only as
- *   fixed-size extension storage.
+ *  - POD-like structs, no dynamic allocation, no standard library.
+ *  - Expensive derivations are precomputed on the publisher side (Outer).
+ *  - Inner consumes precomputed values with constant-time math.
+ *  - External-provider control features stay opaque to Core and are
+ *    carried only as fixed-size extension storage.
  *
- * [placeholder-version: api_pipeline_config.hpp v11]
+ * Wire layout is locked by the static_asserts at the bottom of each
+ * struct definition.
+ *
+ * [placeholder-version: api_pipeline_config.hpp v12]
  */
 
 #include <inf_esc_core/base/types.hpp>
@@ -88,6 +105,11 @@ namespace inf_esc_core::loop::inner::pipeline::api {
         u32 _reserved2 = 0;
     };
 
+    static_assert(sizeof(MotorStartupSensorlessConfig) == 56,
+        "MotorStartupSensorlessConfig ABI size must be 56 bytes; bump rev symbol on intentional change");
+    static_assert(alignof(MotorStartupSensorlessConfig) == 4,
+        "MotorStartupSensorlessConfig must be 4-byte aligned to match wire layout");
+
     struct MotorConfig {
         u32 flags = 0;
 
@@ -130,6 +152,11 @@ namespace inf_esc_core::loop::inner::pipeline::api {
         u32 _reserved2 = 0;
     };
 
+    static_assert(sizeof(MotorConfig) == 340,
+        "MotorConfig ABI size must be 340 bytes; bump rev symbol on intentional change");
+    static_assert(alignof(MotorConfig) == 4,
+        "MotorConfig must be 4-byte aligned to match wire layout");
+
     struct AdcConfig {
         // Reserved for ADC pipeline rulebook section (external providers may extend).
         u32 flags = 0;
@@ -138,6 +165,11 @@ namespace inf_esc_core::loop::inner::pipeline::api {
         u16 _reserved2 = 0;
         u16 _reserved3 = 0;
     };
+
+    static_assert(sizeof(AdcConfig) == 12,
+        "AdcConfig ABI size must be 12 bytes; bump rev symbol on intentional change");
+    static_assert(alignof(AdcConfig) == 4,
+        "AdcConfig must be 4-byte aligned to match wire layout");
 
     struct PipelineConfigSnapshot {
         // Common flags for global pipeline behaviour (reserved).
@@ -149,15 +181,23 @@ namespace inf_esc_core::loop::inner::pipeline::api {
         u32 _reserved0 = 0;
     };
 
+    static_assert(sizeof(PipelineConfigSnapshot) == 360,
+        "PipelineConfigSnapshot ABI size must be 360 bytes; bump rev symbol on intentional change");
+    static_assert(alignof(PipelineConfigSnapshot) == 4,
+        "PipelineConfigSnapshot must be 4-byte aligned to match wire layout");
+
     namespace detail {
         extern "C" {
 
-        // Producer publishes a new config view.
-        // NOTE: the symbol name is currently motor-oriented, but the payload is the shared pipeline config.
-        void inf_esc_core_motor_pipeline_config_publish(const PipelineConfigSnapshot* cfg) noexcept;
+        // Producer publishes a new config view (release-store inside).
+        // The published payload is shared by every Inner pipeline; the
+        // symbol name reflects the inner-loop scope, not motor-specifics.
+        void inf_esc_core_inner_pipeline_config_publish(const PipelineConfigSnapshot* cfg) noexcept;
 
-        // Consumer acquires the active config pointer for the duration of the tick.
-        const PipelineConfigSnapshot* inf_esc_core_motor_pipeline_config_acquire() noexcept;
+        // Consumer acquires the active config pointer for the duration of
+        // the tick (acquire-load inside). Treat the returned pointer as
+        // read-only and do not retain it across tick boundaries.
+        const PipelineConfigSnapshot* inf_esc_core_inner_pipeline_config_acquire() noexcept;
 
         } // extern "C"
     } // namespace detail
@@ -249,11 +289,11 @@ namespace inf_esc_core::loop::inner::pipeline::api {
                 ss.startup_sensorless_ramp_steps);
         }
 
-        detail::inf_esc_core_motor_pipeline_config_publish(&cfg);
+        detail::inf_esc_core_inner_pipeline_config_publish(&cfg);
     }
 
     inline const PipelineConfigSnapshot* pipeline_config_acquire() noexcept {
-        return detail::inf_esc_core_motor_pipeline_config_acquire();
+        return detail::inf_esc_core_inner_pipeline_config_acquire();
     }
 
 } // namespace inf_esc_core::loop::inner::pipeline::api

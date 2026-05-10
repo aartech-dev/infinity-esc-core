@@ -1,12 +1,19 @@
 #pragma once
-/*
+/**
  * @file api_safety.hpp
  * @brief Safety event and latch contract for the ESC pipeline (Core).
  *
- * Safety produces events into a ring buffer and maintains a latched safety state.
- * Watchdog consumes events and state in the outer loop and decides logging policy.
+ * Safety produces events into a ring buffer and maintains a latched safety
+ * state. Watchdog consumes events and state in the outer loop and decides
+ * logging policy.
  *
- * [placeholder-version: api_safety.hpp v3]
+ * Concurrency model (must hold for every Core build):
+ * - Single producer: the inner loop publishes events and updates the latch.
+ * - Single consumer: the outer loop pops events and reads the latched state.
+ * - The enabled backend uses a SeqLock-protected latch; correctness depends
+ *   on the single-producer invariant. Multi-producer use breaks the latch.
+ *
+ * [placeholder-version: api_safety.hpp v4]
  */
 
 #include <inf_esc_core/base/types.hpp>
@@ -48,7 +55,7 @@ namespace inf_esc_core::loop::common::safety::api {
     cutoff = 2  // Immediate cutoff
   };
 
-  // Minimal fixed-size safety event (12 bytes).
+  // Minimal fixed-size safety event (12 bytes, 4-byte aligned for u32 fields).
   struct SafetyEvent {
     u16 code;
     Severity severity;
@@ -57,7 +64,11 @@ namespace inf_esc_core::loop::common::safety::api {
     u32 context;
   };
 
-  // Latched safety state (12 bytes).
+  // Latched safety state (12 bytes, 4-byte aligned).
+  // Note on field types: `mode` is the strongly-typed enum; `last_severity`
+  // is a raw u8 because it crosses the extern "C" ABI as a small integer
+  // and consumers cast to Severity on the C++ side. Treat any value outside
+  // the documented enum range as a contract bug from the publisher side.
   struct SafetyState {
     u32 active_faults;
     SafetyMode mode;
@@ -65,6 +76,24 @@ namespace inf_esc_core::loop::common::safety::api {
     u16 last_code;
     u32 last_timestamp;
   };
+
+  static_assert(sizeof(SafetyEvent) == 12,
+      "SafetyEvent ABI size must be exactly 12 bytes; bump rev symbol on intentional change");
+  static_assert(alignof(SafetyEvent) == 4,
+      "SafetyEvent must be 4-byte aligned to match wire layout");
+  static_assert(sizeof(SafetyState) == 12,
+      "SafetyState ABI size must be exactly 12 bytes; bump rev symbol on intentional change");
+  static_assert(alignof(SafetyState) == 4,
+      "SafetyState must be 4-byte aligned to match wire layout");
+
+  // Mode/Action mapping is the identity at the u8 level; assert it so adding
+  // a new SafetyMode without updating the action mapping fails compilation.
+  static_assert(static_cast<u8>(SafetyMode::ok)     == static_cast<u8>(SafetyAction::allow),
+      "SafetyMode::ok must map to SafetyAction::allow at the u8 ABI level");
+  static_assert(static_cast<u8>(SafetyMode::derate) == static_cast<u8>(SafetyAction::derate),
+      "SafetyMode::derate must map to SafetyAction::derate at the u8 ABI level");
+  static_assert(static_cast<u8>(SafetyMode::cutoff) == static_cast<u8>(SafetyAction::cutoff),
+      "SafetyMode::cutoff must map to SafetyAction::cutoff at the u8 ABI level");
 
   namespace detail {
 
@@ -96,8 +125,11 @@ namespace inf_esc_core::loop::common::safety::api {
   } // namespace detail
 
   inline void init() noexcept {
-    void (*volatile rev)() noexcept = &detail::inf_esc_core_safety_api_rev_1;
-    (void)rev;
+    // Linker-pinned revision gate: invoking the noexcept no-op symbol forces
+    // the rev_1 symbol to be required at link time even with aggressive
+    // LTO/DCE; a missing or mismatched safety backend fails to link instead
+    // of UB at runtime.
+    detail::inf_esc_core_safety_api_rev_1();
     detail::inf_esc_core_safety_init();
   }
 

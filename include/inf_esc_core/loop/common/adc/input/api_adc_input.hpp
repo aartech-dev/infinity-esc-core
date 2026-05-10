@@ -23,11 +23,22 @@ namespace inf_esc_core::loop::common::adc::input::api {
     using base::u16;
 
     /**
-     * @brief Raw ADC input snapshot (8 bytes).
+     * @brief Raw ADC input snapshot (8 bytes, 2-byte aligned).
      *
      * Notes:
      * - "raw" is platform-normalized integer representation.
      * - Scaling to physical units belongs to external providers or outer diagnostics, not Core.
+     *
+     * Wire layout is fixed and validated by the static_asserts below. Adding,
+     * removing, or reordering fields is an ABI break and requires bumping the
+     * revision symbol (inf_esc_core_adc_input_api_rev_N) so that downstream
+     * boards fail to link against an outdated header.
+     *
+     * Flags field semantics (bit positions, all clear by default):
+     * - Bit 0..15 are reserved for future canonical bits and MUST be left zero
+     *   by backends until a higher revision symbol assigns them. Boards/HAL
+     *   implementations MUST NOT set unspecified bits; doing so is undefined
+     *   behaviour from the consumer's point of view.
      */
     struct AdcInputSnapshot {
         u16 vbus_raw = 0;
@@ -35,6 +46,11 @@ namespace inf_esc_core::loop::common::adc::input::api {
         u16 tmos_raw = 0;
         u16 flags = 0;
     };
+
+    static_assert(sizeof(AdcInputSnapshot) == 8,
+        "AdcInputSnapshot ABI size must be exactly 8 bytes; bump rev symbol on intentional change");
+    static_assert(alignof(AdcInputSnapshot) == 2,
+        "AdcInputSnapshot must be 2-byte aligned to match wire layout");
 
     namespace detail {
 
@@ -54,9 +70,11 @@ namespace inf_esc_core::loop::common::adc::input::api {
     } // namespace detail
 
     inline void init() noexcept {
-        // Strong reference to the revision symbol without runtime branches.
-        void (*volatile rev)() noexcept = &detail::inf_esc_core_adc_input_api_rev_1;
-        (void)rev;
+        // Linker-pinned revision gate: invoking the noexcept no-op symbol
+        // guarantees the rev_1 symbol is required at link time even with
+        // aggressive LTO/DCE; a missing or mismatched HAL/board side fails
+        // to link instead of UB at runtime.
+        detail::inf_esc_core_adc_input_api_rev_1();
 
         detail::inf_esc_core_adc_input_init();
     }
