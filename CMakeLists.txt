@@ -1,7 +1,7 @@
 # Top-level CMake for Infinity-ESC Core (modular board structure)
 # All comments are in English (per project rules).
 #
-# [placeholder-version: CMakeLists.txt v23]
+# [placeholder-version: CMakeLists.txt v26]
 
 cmake_minimum_required(VERSION 3.27)
 
@@ -86,9 +86,74 @@ endif()
 set(INF_ESC_CORE_INPUT_BACKEND "${_inf_esc_default_input_backend}" CACHE STRING "Motor input backend (dshot|pwm|can|host_stub)")
 set(INF_ESC_CORE_DSHOT_RATE "600" CACHE STRING "DShot rate for dshot backend (150|300|600)")
 set(INF_ESC_CORE_ADC_INPUT_BACKEND "${_inf_esc_default_adc_input_backend}" CACHE STRING "ADC input backend (platform|host_stub)")
-set(INF_ESC_CORE_SENSORS_BACKEND "${_inf_esc_default_sensors_backend}" CACHE STRING "Motor sensors backend (hall|observer|observer_libm|observer_stub)")
+set(INF_ESC_CORE_SENSORS_BACKEND "${_inf_esc_default_sensors_backend}" CACHE STRING "Motor sensors backend (hall|observer|observer_stub)")
 set(INF_ESC_CORE_BOARD_BACKEND "${_inf_esc_default_board_backend}" CACHE STRING "Board backend (platform|host_stub)")
 set(INF_ESC_CORE_SAFETY_BACKEND "enabled" CACHE STRING "Safety backend (enabled|noop)")
+
+# --- Safety wiring profile (master flag for inner-loop safety + detectors) ---
+#
+# The inner orchestrator's safety wiring is governed by two compile-time
+# flags: INF_ESC_CORE_ENABLE_SAFETY (event ring + state) and
+# INF_ESC_CORE_ENABLE_SAFETY_DETECTORS (vbus / hardware-trip publishers).
+# Mismatched combinations are easy to create by accident — for example
+# detectors ON without the event ring would publish into thin air.
+#
+# INF_ESC_CORE_SAFETY_PROFILE selects a coherent combination in one place
+# and is enforced here at the project root so any sub-target sees the
+# resolved values. Profile values:
+#   "core_baseline" (default): SAFETY=ON, DETECTORS=ON. Core operates
+#       alone with the selected platform HAL and provides a baseline
+#       brownout / hardware-trip cutoff path. Recommended for any build
+#       that does not bring an external control extension.
+#   "extension_driven": SAFETY=ON, DETECTORS=OFF. The event ring stays so
+#       an external control extension can publish events into it, but
+#       Core does not run its own detectors — the extension owns
+#       brownout / brake policy with its own thresholds and ramp
+#       behaviour.
+#   "disabled": SAFETY=OFF, DETECTORS=OFF. No safety wiring at all
+#       (host-only test builds, smoke compile checks).
+#   "custom": leave INF_ESC_CORE_ENABLE_SAFETY and
+#       INF_ESC_CORE_ENABLE_SAFETY_DETECTORS untouched so the caller can
+#       tune them independently. Choose this only if you know exactly
+#       what combination you want.
+set(INF_ESC_CORE_SAFETY_PROFILE "core_baseline" CACHE STRING
+        "Safety wiring profile (core_baseline | extension_driven | disabled | custom).")
+set_property(CACHE INF_ESC_CORE_SAFETY_PROFILE PROPERTY STRINGS
+        core_baseline extension_driven disabled custom)
+
+if (INF_ESC_CORE_SAFETY_PROFILE STREQUAL "core_baseline")
+    set(INF_ESC_CORE_ENABLE_SAFETY ON CACHE BOOL "Safety event ring + state" FORCE)
+    set(INF_ESC_CORE_ENABLE_SAFETY_DETECTORS ON CACHE BOOL "Safety detectors in inner loop" FORCE)
+elseif (INF_ESC_CORE_SAFETY_PROFILE STREQUAL "extension_driven")
+    set(INF_ESC_CORE_ENABLE_SAFETY ON CACHE BOOL "Safety event ring + state" FORCE)
+    set(INF_ESC_CORE_ENABLE_SAFETY_DETECTORS OFF CACHE BOOL "Safety detectors in inner loop" FORCE)
+elseif (INF_ESC_CORE_SAFETY_PROFILE STREQUAL "disabled")
+    set(INF_ESC_CORE_ENABLE_SAFETY OFF CACHE BOOL "Safety event ring + state" FORCE)
+    set(INF_ESC_CORE_ENABLE_SAFETY_DETECTORS OFF CACHE BOOL "Safety detectors in inner loop" FORCE)
+elseif (INF_ESC_CORE_SAFETY_PROFILE STREQUAL "custom")
+    if (NOT DEFINED INF_ESC_CORE_ENABLE_SAFETY)
+        set(INF_ESC_CORE_ENABLE_SAFETY ON CACHE BOOL "Safety event ring + state")
+    endif ()
+    if (NOT DEFINED INF_ESC_CORE_ENABLE_SAFETY_DETECTORS)
+        set(INF_ESC_CORE_ENABLE_SAFETY_DETECTORS ON CACHE BOOL "Safety detectors in inner loop")
+    endif ()
+else ()
+    message(FATAL_ERROR
+            "Unsupported INF_ESC_CORE_SAFETY_PROFILE: '${INF_ESC_CORE_SAFETY_PROFILE}' "
+            "(allowed: core_baseline, extension_driven, disabled, custom).")
+endif ()
+
+# Reject the dangerous combination DETECTORS=ON + SAFETY=OFF: detectors
+# would publish events into a non-existent ring. Enforced at the root so
+# every consumer sees the failure at configure time.
+if (INF_ESC_CORE_ENABLE_SAFETY_DETECTORS AND NOT INF_ESC_CORE_ENABLE_SAFETY)
+    message(FATAL_ERROR
+            "INF_ESC_CORE_ENABLE_SAFETY_DETECTORS=ON requires INF_ESC_CORE_ENABLE_SAFETY=ON. "
+            "Detectors publish events into the safety ring; turning the ring off while "
+            "leaving detectors on is a build configuration bug. Use "
+            "INF_ESC_CORE_SAFETY_PROFILE to set a coherent combination.")
+endif ()
+
 option(INF_ESC_CORE_OUTER_WATCHDOG "Enable outer watchdog loop module" ON)
 set(INF_ESC_CORE_OUTER_WATCHDOG_MAX_EVENTS "16" CACHE STRING
         "Max safety events drained per tick when outer watchdog is enabled (0 = drain all).")
@@ -156,9 +221,13 @@ if(NOT INFINITY_BUILD_MCU AND INF_ESC_CORE_ADC_INPUT_BACKEND STREQUAL "platform"
     set(INF_ESC_CORE_ADC_INPUT_BACKEND "host_stub" CACHE STRING "ADC input backend (platform|host_stub)" FORCE)
 endif()
 
-if(NOT INFINITY_BUILD_MCU AND NOT INF_ESC_CORE_SENSORS_BACKEND STREQUAL "observer_stub")
+option(INF_ESC_CORE_HOST_PROVIDES_PLATFORM_HAL
+        "Host build supplies the platform HAL via test mocks; allows non-stub sensor backends without an MCU board."
+        OFF)
+
+if(NOT INFINITY_BUILD_MCU AND NOT INF_ESC_CORE_HOST_PROVIDES_PLATFORM_HAL AND NOT INF_ESC_CORE_SENSORS_BACKEND STREQUAL "observer_stub")
     message(STATUS "INFINITY_BUILD_MCU=OFF: forcing INF_ESC_CORE_SENSORS_BACKEND=observer_stub to avoid board/MCU ABI dependency.")
-    set(INF_ESC_CORE_SENSORS_BACKEND "observer_stub" CACHE STRING "Motor sensors backend (hall|observer|observer_libm|observer_stub)" FORCE)
+    set(INF_ESC_CORE_SENSORS_BACKEND "observer_stub" CACHE STRING "Motor sensors backend (hall|observer|observer_stub)" FORCE)
 endif()
 
 if(NOT INFINITY_BUILD_MCU AND INF_ESC_CORE_BOARD_BACKEND STREQUAL "platform")
@@ -213,9 +282,7 @@ add_subdirectory(src/board)
 # Resolve component policy after board selection variables are applied.
 set(_core_default_build_components "${CORE_BUILD_COMPONENTS}")
 if(_core_default_build_components STREQUAL "" OR _core_default_build_components STREQUAL "auto")
-  if(DEFINED REMORA_BUILD_COMPONENTS AND NOT "${REMORA_BUILD_COMPONENTS}" STREQUAL "auto" AND NOT "${REMORA_BUILD_COMPONENTS}" STREQUAL "")
-    set(_core_default_build_components "${REMORA_BUILD_COMPONENTS}")
-  elseif(DEFINED INFINITY_EXCLUDE_FIRMWARE AND INFINITY_EXCLUDE_FIRMWARE)
+  if(DEFINED INFINITY_EXCLUDE_FIRMWARE AND INFINITY_EXCLUDE_FIRMWARE)
     set(_core_default_build_components "bootloader_only")
   elseif(INF_ESC_CORE_BOOTLOADER)
     set(_core_default_build_components "both")
@@ -388,6 +455,8 @@ message(STATUS "INF_ESC_CORE_PIPELINE      = ${INF_ESC_CORE_PIPELINE}")
 message(STATUS "INF_ESC_CORE_INPUT         = ${_inf_esc_input_summary}")
 message(STATUS "INF_ESC_CORE_ADC_INPUT_BACKEND = ${INF_ESC_CORE_ADC_INPUT_BACKEND}")
 message(STATUS "INF_ESC_CORE_SAFETY_BACKEND    = ${INF_ESC_CORE_SAFETY_BACKEND}")
+message(STATUS "INF_ESC_CORE_SAFETY_PROFILE    = ${INF_ESC_CORE_SAFETY_PROFILE} "
+        "(SAFETY=${INF_ESC_CORE_ENABLE_SAFETY}, DETECTORS=${INF_ESC_CORE_ENABLE_SAFETY_DETECTORS})")
 message(STATUS "INF_ESC_CORE_OUTER_WATCHDOG    = ${INF_ESC_CORE_OUTER_WATCHDOG}")
 message(STATUS "INF_ESC_CORE_WATCHDOG_SINK     = ${INF_ESC_CORE_WATCHDOG_SINK}")
 if (INF_ESC_CORE_WATCHDOG_SINK STREQUAL "capture")
@@ -408,7 +477,79 @@ message(STATUS "INF_ESC_CORE_BOOTSTRAP_BACKEND = ${INF_ESC_CORE_BOOTSTRAP_BACKEN
 message(STATUS "INF_ESC_PLATFORM_HAL = ${INF_ESC_PLATFORM_HAL}")
 message(STATUS "INFINITY_BUILD_MCU    = ${INFINITY_BUILD_MCU}")
 message(STATUS "EMIT_DEBUG_ARTIFACTS  = ${EMIT_DEBUG_ARTIFACTS}")
+
+# -----------------------------
+# Linked-in object libraries (compiled into inf_esc_core). Conditional
+# modules are flagged so it is obvious from configure output which TUs
+# end up in the static archive for this build.
+# -----------------------------
+message(STATUS "")
+message(STATUS "Linked-in object libraries (compiled into inf_esc_core):")
+message(STATUS "  Foundation:")
+message(STATUS "    inf_esc_core_board_obj             (backend: ${INF_ESC_CORE_BOARD_BACKEND})")
+message(STATUS "    inf_esc_core_bootstrap_obj         (backend: ${INF_ESC_CORE_BOOTSTRAP_BACKEND})")
+message(STATUS "    inf_esc_core_safety_obj            (backend: ${INF_ESC_CORE_SAFETY_BACKEND}, profile: ${INF_ESC_CORE_SAFETY_PROFILE})")
+message(STATUS "    inf_esc_core_adc_input_obj         (backend: ${INF_ESC_CORE_ADC_INPUT_BACKEND})")
+message(STATUS "    inf_esc_core_inner_loop_obj")
+if (INF_ESC_CORE_BOOTLOADER)
+    message(STATUS "    inf_esc_core_bootloader_obj        (backend: ${INF_ESC_CORE_BOOTLOADER_BACKEND}, route: ${INF_ESC_CORE_BOOTLOADER_REQUIRED_ROUTE})")
+else ()
+    message(STATUS "    [bootloader module disabled]")
+endif ()
+if (INF_ESC_CORE_PIPELINE STREQUAL "motor")
+    message(STATUS "  Motor pipeline:")
+    message(STATUS "    inf_esc_core_motor_pipeline_obj    (orchestrator)")
+    message(STATUS "    inf_esc_core_motor_input_obj       (backend: ${_inf_esc_input_summary})")
+    message(STATUS "    inf_esc_core_motor_sensors_obj     (backend: ${INF_ESC_CORE_SENSORS_BACKEND}, api rev: ${INF_ESC_CORE_MOTOR_SENSORS_API_REV})")
+    message(STATUS "    inf_esc_core_motor_scheme_obj      (scheme: ${INF_ESC_CORE_MOTOR_SCHEME})")
+    message(STATUS "    inf_esc_core_motor_control_obj")
+    message(STATUS "    inf_esc_core_motor_modulation_obj")
+    message(STATUS "    inf_esc_core_motor_apply_actuation_obj")
+    message(STATUS "    inf_esc_core_motor_startup_obj     (sensorless: ${INF_ESC_CORE_STARTUP_SENSORLESS})")
+    if (INF_ESC_CORE_MOTOR_TRACE)
+        message(STATUS "    inf_esc_core_motor_trace_obj       (sink: ${INF_ESC_CORE_MOTOR_TRACE_SINK})")
+    else ()
+        message(STATUS "    [motor trace disabled]")
+    endif ()
+endif ()
+message(STATUS "  Outer loop:")
+if (INF_ESC_CORE_OUTER_WATCHDOG)
+    message(STATUS "    inf_esc_core_watchdog_obj          (sink: ${INF_ESC_CORE_WATCHDOG_SINK}, max events/tick: ${INF_ESC_CORE_OUTER_WATCHDOG_MAX_EVENTS})")
+else ()
+    message(STATUS "    [outer watchdog disabled]")
+endif ()
+message(STATUS "")
+
 unset(_inf_esc_input_summary)
+
+# -----------------------------
+# External ABI surface (public headers consumed by CLI, validation
+# tools and board adapters). Listed here so that anyone configuring the
+# build sees at a glance which contracts the firmware emits and which
+# state the CLI can read back.
+# -----------------------------
+message(STATUS "")
+message(STATUS "External ABI surface (read by CLI / validation / board adapters):")
+message(STATUS "  Wire-out records (firmware -> consumer):")
+message(STATUS "    UnifiedState records       : include/inf_esc_core/loop/outer/watchdog/api_unified_state.hpp")
+message(STATUS "    Bootloader header family   : include/inf_esc_core/bootloader/api/api_bootloader_headers.hpp")
+message(STATUS "    Bootloader payload builders: include/inf_esc_core/bootloader/api/api_bootloader_payload_builders.hpp")
+message(STATUS "    Motor trace samples        : include/inf_esc_core/loop/inner/pipeline/motor/api/api_trace.hpp")
+message(STATUS "    Safety events / state      : include/inf_esc_core/loop/common/safety/api_safety.hpp")
+message(STATUS "    Safety events queue meta   : include/inf_esc_core/loop/common/safety/api_safety_events.hpp")
+message(STATUS "  State queries (CLI / validation pulls these from firmware):")
+message(STATUS "    Bootloader state + layout  : include/inf_esc_core/bootloader/api/api_bootloader.hpp")
+message(STATUS "    Bootloader baseline FSM    : include/inf_esc_core/bootloader/api/api_bootloader_baseline_state.hpp")
+message(STATUS "    Bootstrap silicon contract : include/inf_esc_core/bootstrap/api/api_bootstrap.hpp")
+message(STATUS "    Board static info          : include/inf_esc_core/board/board_api.hpp")
+message(STATUS "    Validation snapshot        : include/inf_esc_core/loop/outer/watchdog/api_validation.hpp")
+message(STATUS "    Capture ring + stats       : include/inf_esc_core/loop/outer/watchdog/api_capture.hpp")
+message(STATUS "    Watchdog loop / publish    : include/inf_esc_core/loop/outer/watchdog/api_watchdog.hpp")
+message(STATUS "    ADC input snapshot         : include/inf_esc_core/loop/common/adc/input/api_adc_input.hpp")
+message(STATUS "    Pipeline config snapshot   : include/inf_esc_core/loop/inner/pipeline/api/api_pipeline_config.hpp")
+message(STATUS "  Foundation:")
+message(STATUS "    Fixed-width types          : include/inf_esc_core/base/types.hpp")
+message(STATUS "")
 
 # -----------------------------
 # Optional: Host tests
@@ -420,11 +561,7 @@ endif()
 # -----------------------------
 # Firmware examples
 # -----------------------------
-if(INFINITY_BUILD_EXAMPLES AND INFINITY_BUILD_MCU AND CORE_BUILD_BOOTLOADER_ARTIFACTS AND NOT CORE_BUILD_FIRMWARE_ARTIFACTS)
-    message(STATUS "INFINITY_BUILD_EXAMPLES=ON and CORE_BUILD_COMPONENTS=bootloader_only: building bootloader-only artifacts.")
-    add_subdirectory(examples/firmware)
-elseif(INFINITY_BUILD_EXAMPLES AND INFINITY_BUILD_MCU AND NOT INFINITY_EXCLUDE_FIRMWARE)
-    add_subdirectory(examples/firmware)
-elseif(INFINITY_BUILD_EXAMPLES AND INFINITY_EXCLUDE_FIRMWARE)
-    message(STATUS "INFINITY_BUILD_EXAMPLES=ON but INFINITY_EXCLUDE_FIRMWARE=ON: firmware examples skipped.")
-endif()
+# The bare-metal firmware example was board-specific (board startup
+# sources, linker scripts, flash addresses) and now lives in the matching
+# board repository's examples/firmware/ tree. Core itself does not ship
+# a firmware example target.
