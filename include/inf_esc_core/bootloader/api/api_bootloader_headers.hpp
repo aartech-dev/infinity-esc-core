@@ -1,13 +1,19 @@
 #pragma once
-/*
+/**
  * @file api_bootloader_headers.hpp
- * @brief Stable bootloader header family contract for Core and future tools.
+ * @brief Stable bootloader header family contract for Core, board repos
+ *        and downstream validation tools.
  *
- * Each concrete header starts with BootloaderHeaderPrefix. Field offsets are
- * intentionally fixed so validators, tools and firmware can parse the family
- * without board-specific knowledge.
+ * Each concrete header starts with BootloaderHeaderPrefix. Field offsets
+ * are intentionally fixed so validators, tools and firmware can parse
+ * the family without board-specific knowledge. Wire layout is locked by
+ * the static_asserts at the bottom of the file; any field reorder is an
+ * ABI break.
  *
- * [placeholder-version: api_bootloader_headers.hpp v1]
+ * Concurrency: header_family_descriptor() is called from validation /
+ * boot setup paths, never on the inner-loop hot path.
+ *
+ * [placeholder-version: api_bootloader_headers.hpp v2]
  */
 
 #include <cstddef>
@@ -268,8 +274,11 @@ void inf_esc_core_bootloader_get_header_family_descriptor(BootloaderHeaderFamily
 } // namespace detail
 
 inline BootloaderHeaderFamilyDescriptor header_family_descriptor() noexcept {
-    void (*volatile rev)() noexcept = &detail::inf_esc_core_bootloader_header_family_api_rev_1;
-    (void)rev;
+    // Linker-pinned revision gate: direct call replaces the older
+    // volatile-pointer trick and survives LTO/DCE. A missing or
+    // mismatched header-family backend fails to link instead of
+    // producing UB at runtime.
+    detail::inf_esc_core_bootloader_header_family_api_rev_1();
 
     BootloaderHeaderFamilyDescriptor out{};
     detail::inf_esc_core_bootloader_get_header_family_descriptor(&out);

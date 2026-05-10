@@ -1,26 +1,27 @@
 #pragma once
-/*
+/**
  * @file api_bootloader_payload_builders.hpp
- * @brief MIT-licensed canonical builders for the bootloader header family.
+ * @brief Canonical builders for the bootloader header family.
  *
- * Pure inline functions that construct the wire-stable header records and
- * payloads declared in api_bootloader_headers.hpp. Boards (Remora public,
- * Remora private, and any future MCU repo) consume these helpers instead of
- * carrying duplicated record-construction logic.
+ * Pure inline functions that construct the wire-stable header records
+ * and payloads declared in api_bootloader_headers.hpp. Any board / MCU
+ * repository consumes these helpers instead of carrying duplicated
+ * record-construction logic.
  *
  * Design rules:
- * - No board-specific magic, no commercial state, no flash IO.
- * - Every helper takes its variable bytes (layout, identity, state) as
- *   arguments and returns a struct from api_bootloader_headers.hpp.
- * - The exported_header_family_bytes() and export_header_family() driver
- *   compute the canonical 10-record stream order (Image, Signature +
- *   ImageSecurityPayloadV1, BoardIdentity + BoardAuthorityPayloadV1,
- *   FlashLayout, VectorRelocation, ParameterStorage, ProtocolCapability,
- *   UpdateState).
- * - ABI of the records is owned by api_bootloader_headers.hpp and stays
- *   frozen at v1; this header only assembles values into those records.
+ *  - No board-specific magic, no licensed state, no flash IO.
+ *  - Every helper takes its variable bytes (layout, identity, state) as
+ *    arguments and returns a struct from api_bootloader_headers.hpp.
+ *  - exported_header_family_bytes() and export_header_family() compute
+ *    the canonical 10-record stream order (Image, Signature +
+ *    ImageSecurityPayloadV1, BoardIdentity + BoardAuthorityPayloadV1,
+ *    FlashLayout, VectorRelocation, ParameterStorage,
+ *    ProtocolCapability, UpdateState).
+ *  - ABI of the records is owned by api_bootloader_headers.hpp and
+ *    stays frozen at v1; this header only assembles values into those
+ *    records.
  *
- * [placeholder-version: api_bootloader_payload_builders.hpp v1]
+ * [placeholder-version: api_bootloader_payload_builders.hpp v2]
  */
 
 #include <cstddef>
@@ -66,7 +67,8 @@ inline constexpr std::uint32_t exported_header_family_bytes() noexcept {
 }
 
 // ---------------------------------------------------------------------------
-// Per-record builders. All take parameters from the board / engine layer.
+// Per-record builders. All take parameters from the caller (board /
+// downstream extension layer).
 // ---------------------------------------------------------------------------
 
 inline ImageHeader build_image_header(const BootloaderFlashLayout& layout,
@@ -207,9 +209,8 @@ inline ProtocolCapabilityHeader build_protocol_capability_header(std::uint32_t t
     };
 }
 
-// UpdateStateHeader carries the active slot's state. Single-slot Core builds
-// always have active_slot == AppA. Engine extensions (DualSlotStateHeader)
-// carry per-slot detail when more than one slot exists.
+// UpdateStateHeader carries the active slot's state. Core builds are
+// single-slot; active_slot is always AppA.
 inline UpdateStateHeader build_update_state_header(const BootloaderState& state,
                                                    std::uint32_t pending_slot = 0u,
                                                    std::uint32_t failure_count = 0u,

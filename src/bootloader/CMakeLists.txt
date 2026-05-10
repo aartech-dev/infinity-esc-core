@@ -1,7 +1,36 @@
 # Bootloader backend selection (OBJECT library).
 # All comments are in English (per project rules).
 #
-# [placeholder-version: src/bootloader/CMakeLists.txt v3]
+# Selection model (the bootloader is itself optional):
+#  - INF_ESC_CORE_BOOTLOADER=OFF
+#       Module disabled. bootloader_empty.cpp is linked as a placeholder
+#       so the OBJECT library is never empty.
+#  - INF_ESC_CORE_BOOTLOADER=ON, then in priority order:
+#      1. INF_ESC_CORE_BOOTLOADER_OVERRIDE=ON
+#           Core selects nothing; the higher-level build links the TU.
+#      2. INF_ESC_CORE_BOOTLOADER_BACKEND=board
+#           Board repo provides the TU through the extension hook
+#           inf_esc_extend_bootloader_selection. Validated by
+#           inf_esc_core_require_extension_selection.
+#      3. INF_ESC_CORE_BOOTLOADER_BACKEND=stub (default)
+#           Core's bootloader_stub.cpp serves a representative state +
+#           header-family stream. Suitable for host bring-up.
+#
+# Release-route safety:
+#  - INF_ESC_CORE_BOOTLOADER_REQUIRED_ROUTE=release rejects the stub
+#    backend at configure time. The escape hatch
+#    INF_ESC_CORE_BOOTLOADER_ALLOW_STUB=ON is for temporary local debug
+#    only and must not ship.
+#
+# Helper functions:
+#  - inf_esc_core_bootloader_select(<src>...) appends TU(s) into
+#    inf_esc_core_bootloader_obj. Used by the stub branch and available
+#    to extension-hook implementations.
+#  - inf_esc_core_bootloader_validate() runs the route + one-of check.
+#    Called once from the parent CMakeLists after the extension hook
+#    has had a chance to register its TUs.
+#
+# [placeholder-version: src/bootloader/CMakeLists.txt v4]
 
 add_library(inf_esc_core_bootloader_obj OBJECT)
 

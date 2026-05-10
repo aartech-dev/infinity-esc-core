@@ -1,20 +1,19 @@
 #pragma once
-/*
+/**
  * @file api_bootloader_baseline_state.hpp
- * @brief MIT-licensed baseline FSM helpers for bootloader state.
+ * @brief Baseline FSM helpers for bootloader state.
  *
- * The shared shape that both the public Remora lane and the private Remora
- * lane (and any future board) need: initialise a BootloaderState with the
- * canonical magic, mark health on success/failure, expose get/set, and
- * compute the BootloaderFlashLayout from a few primitive values without any
- * board-specific magic embedded.
+ * The shared shape that any board lane needs: initialise a
+ * BootloaderState with the canonical magic, mark health on success /
+ * failure, expose get / set, and compute the BootloaderFlashLayout from
+ * a few primitive values without any board-specific magic embedded.
  *
- * Commercial extensions (CRC validation, flash-page mirror persistence,
- * native OTA packet handling, single/dual slot latch logic) live in
- * esc.engine, not in Core. This header intentionally stays minimal and
- * board-agnostic.
+ * Advanced extensions (CRC validation, flash-page mirror persistence,
+ * native OTA packet handling, extended slot policies) are downstream
+ * concerns that live outside Core. This header intentionally stays
+ * minimal and board-agnostic.
  *
- * [placeholder-version: api_bootloader_baseline_state.hpp v1]
+ * [placeholder-version: api_bootloader_baseline_state.hpp v2]
  */
 
 #include <cstdint>

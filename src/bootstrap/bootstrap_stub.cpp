@@ -1,11 +1,17 @@
-/*
+/**
  * @file bootstrap_stub.cpp
- * @brief Generic Core-owned bootstrap contract stub.
+ * @brief Generic Core-owned bootstrap contract stub TU.
  *
- * This TU publishes the stable bootstrap ABI/API and bootloader header family
- * contract even before concrete board lanes bind their startup/linker sources.
+ * Publishes the stable bootstrap ABI / API and the bootloader header
+ * family descriptor even before concrete board lanes bind their startup
+ * / linker sources. Selected by CMake as the default backend
+ * (INF_ESC_CORE_BOOTSTRAP_BACKEND=stub).
  *
- * [placeholder-version: bootstrap_stub.cpp v1]
+ * Concurrency: get_contract / get_header_family_descriptor are read-only
+ * accessors, called from boot validation paths only — never on the
+ * inner-loop hot path.
+ *
+ * [placeholder-version: bootstrap_stub.cpp v2]
  */
 
 #include <inf_esc_core/bootstrap/api/api_bootstrap.hpp>

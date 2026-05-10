@@ -1,13 +1,21 @@
 #pragma once
-/*
+/**
  * @file api_bootstrap.hpp
- * @brief Generic bootstrap ABI/API contract for Core-owned startup ownership.
+ * @brief Generic bootstrap ABI / API contract for Core-owned startup
+ *        ownership.
  *
- * The concrete board lane binding is selected outside this header. Core owns
- * the stable contract only; public/private lanes bind to it with thin board
- * adapters.
+ * Stable silicon-rim contract that describes how the MCU wakes from
+ * reset and reaches the application image. The concrete board lane
+ * binding (vector layout, reset handler, flash regions) is selected
+ * outside this header; Core owns the contract only and publishes it as
+ * the BootstrapContract record below. Board adapters fill in the
+ * concrete addresses through the matching CMake selection.
  *
- * [placeholder-version: api_bootstrap.hpp v1]
+ * Concurrency: contract() is called once at startup (board init / boot
+ * validation) and never on the inner-loop hot path. The backing record
+ * is constant once published.
+ *
+ * [placeholder-version: api_bootstrap.hpp v2]
  */
 
 #include <cstdint>
@@ -26,9 +34,9 @@ enum class BootstrapVectorPolicy : std::uint32_t {
     RelocateViaVtor = 2
 };
 
-// Core bootstrap ABI is single-slot only. DualSlot policies are an Engine
-// extension (see esc.engine/include/inf_esc_engine/bootloader/api/
-// api_bootloader_dual_slot.hpp).
+// Core bootstrap ABI is single-slot only. Any extended slot policies
+// are downstream concerns and live outside Core; the Core enum below
+// stays minimal and never references them.
 enum class BootstrapSlotPolicy : std::uint32_t {
     Unknown = 0,
     SingleImage = 1,
@@ -71,6 +79,11 @@ struct BootstrapContract {
     std::uint32_t vtor_app_offset;
 };
 
+static_assert(sizeof(BootstrapContract) == 76,
+    "BootstrapContract ABI size must be 76 bytes (19 u32); bump rev symbol on intentional change");
+static_assert(alignof(BootstrapContract) == 4,
+    "BootstrapContract must be 4-byte aligned to match wire layout");
+
 namespace detail {
 
 extern "C" {
@@ -83,8 +96,11 @@ void inf_esc_core_bootstrap_get_contract(BootstrapContract* out) noexcept;
 } // namespace detail
 
 inline BootstrapContract contract() noexcept {
-    void (*volatile rev)() noexcept = &detail::inf_esc_core_bootstrap_api_rev_1;
-    (void)rev;
+    // Linker-pinned revision gate: direct call replaces the older
+    // volatile-pointer trick and survives LTO/DCE. A missing or
+    // mismatched bootstrap backend fails to link instead of producing
+    // UB at runtime.
+    detail::inf_esc_core_bootstrap_api_rev_1();
 
     BootstrapContract out{};
     detail::inf_esc_core_bootstrap_get_contract(&out);
