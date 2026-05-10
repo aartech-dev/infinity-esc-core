@@ -44,8 +44,8 @@ namespace {
     void abi_layout_is_locked() {
         INF_TEST_CASE("abi_layout_is_locked");
         // PipelineStateSnapshot must remain layout-stable; bumping the size
-        // is an ABI break for the Engine control extension that mutates it
-        // via pointer.
+        // is an ABI break for the external control extension that mutates
+        // it via pointer.
         static_assert(sizeof(motor_api::PipelineStateSnapshot) > 0u,
             "PipelineStateSnapshot must be defined");
         static_assert(alignof(motor_api::PipelineStateSnapshot) >= 4u,

@@ -1,7 +1,8 @@
 #pragma once
 /**
  * @file mock_motor_control_update.hpp
- * @brief Test-side mock for the Engine-supplied motor control extension hook.
+ * @brief Test-side mock for the externally-supplied motor control
+ *        extension hook.
  *
  * The motor_pipeline orchestrator calls inf_esc_core_motor_control_update
  * mid-tick to let the external control extension populate

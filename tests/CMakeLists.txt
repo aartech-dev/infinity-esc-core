@@ -151,7 +151,7 @@ else()
     message(STATUS "INF_ESC_CORE_WATCHDOG_SINK=${INF_ESC_CORE_WATCHDOG_SINK}: integration tests skipped (require capture sink).")
 endif()
 
-# Optional external test sources (per-board / per-engine extension hook).
+# Optional external test sources (per-board / per-extension hook).
 set(INF_ESC_TEST_EXTRA_SOURCES "")
 if (COMMAND inf_esc_extend_test_sources)
     inf_esc_extend_test_sources(INF_ESC_TEST_EXTRA_SOURCES)
