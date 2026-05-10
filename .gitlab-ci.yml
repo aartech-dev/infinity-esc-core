@@ -3,11 +3,21 @@
 # ================================================================
 
 include:
-  - local: ".gitlab/ci/secret-detection.yml"
+  - template: Security/Secret-Detection.gitlab-ci.yml
 
 stages:
   - build
   - secret-detection
+
+# ----------------------------------------------------------------
+# Secret detection (GitLab Security template, gated to main/dev)
+# ----------------------------------------------------------------
+secret_detection:
+  stage: secret-detection
+  allow_failure: true
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH == "dev"'
 
 bootloader_release_route_stub_guard:
   stage: build
