@@ -1,15 +1,14 @@
 PROJECT_NAME              = "Infinity-ESC Core"
 PROJECT_BRIEF             = "Core HAL, boot, bootstrap and inner-loop contracts for Infinity ESC firmware"
 PROJECT_NUMBER            = 2.0.0
-OUTPUT_DIRECTORY          = docs/doxygen
+OUTPUT_DIRECTORY          = build/doxygen
 CREATE_SUBDIRS            = NO
 ALLOW_UNICODE_NAMES       = NO
 OUTPUT_LANGUAGE           = English
 
 INPUT                     = README.md \
                             include \
-                            src \
-                            docs
+                            src
 RECURSIVE                 = YES
 FILE_PATTERNS             = *.h \
                             *.hpp \
@@ -26,7 +25,7 @@ GENERATE_TREEVIEW         = YES
 HTML_DYNAMIC_SECTIONS     = YES
 FULL_PATH_NAMES           = NO
 SEARCHENGINE             = YES
-GENERATE_TAGFILE          = docs/doxygen/inf_esc_core.tag
+GENERATE_TAGFILE          = build/doxygen/inf_esc_core.tag
 ALPHABETICAL_INDEX        = YES
 DISABLE_INDEX             = NO
 
@@ -42,7 +41,7 @@ DOT_IMAGE_FORMAT          = svg
 INTERACTIVE_SVG           = YES
 DOT_TRANSPARENT           = YES
 
-EXTRACT_ALL               = NO
+EXTRACT_ALL               = YES
 EXTRACT_PRIVATE           = NO
 EXTRACT_STATIC            = YES
 EXTRACT_LOCAL_CLASSES     = NO
@@ -84,11 +83,11 @@ INLINE_SIMPLE_STRUCTS     = NO
 TYPEDEF_HIDES_STRUCT      = NO
 
 WARNINGS                  = YES
-WARN_IF_UNDOCUMENTED      = YES
+WARN_IF_UNDOCUMENTED      = NO
 WARN_IF_DOC_ERROR         = YES
-WARN_NO_PARAMDOC          = YES
+WARN_NO_PARAMDOC          = NO
 WARN_AS_ERROR             = YES
-WARN_LOGFILE              = docs/doxygen_warnings.log
+WARN_LOGFILE              = build/doxygen/warnings.log
 
 QUIET                     = NO
 

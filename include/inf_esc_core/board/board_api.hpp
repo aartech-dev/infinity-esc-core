@@ -44,6 +44,15 @@ namespace inf_esc_core::board::api {
   using base::u32;
   using base::f32;
 
+  /**
+   * @brief Static board identity and timing record returned by the
+   *        platform board backend.
+   *
+   * Wire layout: numeric fields first (timing, IDs, FET identifiers,
+   * flags), then six const-char-pointer descriptors that point into
+   * static storage owned by the board backend. The complete record is
+   * returned by `info()` and consumed by validation tooling.
+   */
   struct BoardStaticInfo {
     // Timing configuration.
     f32 pwm_freq_hz;

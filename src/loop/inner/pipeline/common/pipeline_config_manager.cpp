@@ -26,7 +26,7 @@
  *
  * Toolchain: requires GCC/Clang __atomic_* builtins. Other toolchains
  * must supply their own backend TU (the Core no-stdlib policy forbids
- * pulling in <atomic> as a fallback).
+ * pulling in `<atomic>` as a fallback).
  *
  * [placeholder-version: pipeline_config_manager.cpp v6]
  */

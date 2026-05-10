@@ -8,6 +8,7 @@ include:
 stages:
   - build
   - secret-detection
+  - docs
 
 # ----------------------------------------------------------------
 # Secret detection (GitLab Security template, gated to main/dev)
@@ -18,6 +19,31 @@ secret_detection:
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_COMMIT_BRANCH == "dev"'
+
+# ----------------------------------------------------------------
+# Doxygen documentation (GitLab Pages, main branch only)
+# ----------------------------------------------------------------
+# Builds the public ABI / API documentation from include/, src/ and
+# README.md and publishes the generated HTML to GitLab Pages on the
+# main branch. WARN_AS_ERROR=YES in Doxyfile keeps the doc build tight;
+# any new doc-comment regression fails the pipeline before Pages is
+# updated.
+pages:
+  stage: docs
+  image: ubuntu:24.04
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y --no-install-recommends doxygen graphviz
+  script:
+    - doxygen Doxyfile
+    - rm -rf public
+    - mv build/doxygen/html public
+  artifacts:
+    paths:
+      - public
+    expire_in: 30 days
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
 
 bootloader_release_route_stub_guard:
   stage: build

@@ -10,7 +10,7 @@
  * mutated only by inf_esc_core_motor_sensors_sector_0_5 and read by the
  * paired flags / angle accessors from the same caller.
  *
- * Trigonometry: this TU intentionally does NOT pull in <cmath> / libm.
+ * Trigonometry: this TU intentionally does NOT pull in `<cmath>` / libm.
  * sin/cos use a Bhaskara I polynomial approximation valid on [0, π] with a
  * mirrored second-half [π, 2π], giving roughly 0.1° accuracy at the cost of
  * a few multiplications. That is well within the resolution required by a

@@ -11,7 +11,7 @@
  *
  * Toolchain strategy:
  *  - Preferred path uses the GCC/Clang `__UINT*_TYPE__` / `__INT*_TYPE__`
- *    builtins, which always match the matching <cstdint> aliases without
+ *    builtins, which always match the matching `<cstdint>` aliases without
  *    needing the standard library.
  *  - Fallback path uses commonly-embedded assumptions about
  *    unsigned/signed char/short/int/long long widths and verifies them
