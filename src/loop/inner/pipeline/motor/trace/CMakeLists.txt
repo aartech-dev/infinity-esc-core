@@ -1,7 +1,7 @@
 # Motor determinism trace sink selection (OBJECT library).
 # All comments are in English (per project rules).
 #
-# [placeholder-version: src/loop/inner/pipeline/motor/trace/CMakeLists.txt v2]
+# [placeholder-version: src/loop/inner/pipeline/motor/trace/CMakeLists.txt v3]
 
 add_library(inf_esc_core_motor_trace_obj OBJECT)
 
@@ -14,10 +14,10 @@ target_sources(inf_esc_core_motor_trace_obj PRIVATE
         motor_trace.cpp
 )
 
-# Override mode (engine-agnostic):
-# When ON, Core will not select any sink TU here.
-# An external repo (or higher-level build) must link exactly one sink TU that exports
-# the unified motor trace sink C symbols required by api_trace.hpp.
+# Override mode:
+# When ON, Core will not select any sink TU here. An external repo (or
+# higher-level build) must link exactly one sink TU that exports the
+# unified motor trace sink C symbols required by api_trace.hpp.
 option(INF_ESC_CORE_MOTOR_TRACE_SINK_OVERRIDE "Override Core motor trace sink selection" OFF)
 
 # Optional extension hook for external repos.
@@ -27,6 +27,14 @@ set(INF_ESC_CORE_MOTOR_TRACE_SINK_SELECTED OFF)
 
 if (COMMAND inf_esc_extend_motor_trace_sink_selection)
     inf_esc_extend_motor_trace_sink_selection(inf_esc_core_motor_trace_obj)
+endif ()
+
+if (INF_ESC_CORE_MOTOR_TRACE_SINK_OVERRIDE)
+    inf_esc_core_require_extension_selection(
+        inf_esc_extend_motor_trace_sink_selection
+        INF_ESC_CORE_MOTOR_TRACE_SINK_SELECTED
+        "motor trace sink"
+    )
 endif ()
 
 if (NOT INF_ESC_CORE_MOTOR_TRACE_SINK_OVERRIDE)

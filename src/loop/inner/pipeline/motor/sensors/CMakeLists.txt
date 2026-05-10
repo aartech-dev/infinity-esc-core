@@ -1,7 +1,7 @@
 # Motor pipeline sensors selection (OBJECT library).
 # All comments are in English (per project rules).
 #
-# [placeholder-version: src/loop/inner/pipeline/motor/sensors/CMakeLists.txt v4]
+# [placeholder-version: src/loop/inner/pipeline/motor/sensors/CMakeLists.txt v5]
 
 add_library(inf_esc_core_motor_sensors_obj OBJECT)
 
@@ -10,10 +10,10 @@ target_include_directories(inf_esc_core_motor_sensors_obj
         ${PROJECT_SOURCE_DIR}/include
 )
 
-# Override mode (engine-agnostic):
-# When ON, Core will not select any sensors TU here.
-# An external repo (or higher-level build) must link exactly one TU that exports
-# the unified motor sensors C symbols required by api_sensors.hpp.
+# Override mode:
+# When ON, Core will not select any sensors TU here. An external repo
+# (or higher-level build) must link exactly one TU that exports the unified
+# motor sensors C symbols required by api_sensors.hpp.
 option(INF_ESC_CORE_MOTOR_SENSORS_OVERRIDE "Override Core motor sensors selection" OFF)
 
 # Optional extension hook for external repos.
@@ -44,16 +44,12 @@ if (NOT INF_ESC_CORE_MOTOR_SENSORS_OVERRIDE)
             target_sources(inf_esc_core_motor_sensors_obj PRIVATE
                     sensors_observer.cpp
             )
-        elseif (INF_ESC_CORE_SENSORS_BACKEND STREQUAL "observer_libm")
-            target_sources(inf_esc_core_motor_sensors_obj PRIVATE
-                    sensors_observer.cpp
-            )
         elseif (INF_ESC_CORE_SENSORS_BACKEND STREQUAL "observer_stub")
             target_sources(inf_esc_core_motor_sensors_obj PRIVATE
                     sensors_observer_stub.cpp
             )
         else ()
-            message(FATAL_ERROR "Unsupported INF_ESC_CORE_SENSORS_BACKEND: ${INF_ESC_CORE_SENSORS_BACKEND} (allowed: hall, observer, observer_libm, observer_stub)")
+            message(FATAL_ERROR "Unsupported INF_ESC_CORE_SENSORS_BACKEND: ${INF_ESC_CORE_SENSORS_BACKEND} (allowed: hall, observer, observer_stub)")
         endif ()
     endif ()
 

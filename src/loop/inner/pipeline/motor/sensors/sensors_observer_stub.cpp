@@ -1,11 +1,12 @@
-/*
+/**
  * @file sensors_observer_stub.cpp
  * @brief Observer stub sensors backend TU (Core).
  *
- * This backend is intended for host builds or bring-up when no hall/observer is available.
- * It always returns sector 0 and flags 0.
+ * Default mock TU selected for host builds or bring-up when neither a hall
+ * nor a sensorless observer backend is configured. Always returns sector 0,
+ * flags 0, angle 0, angle_valid 0 — a defined, neutral baseline.
  *
- * [placeholder-version: sensors_observer_stub.cpp v5]
+ * [placeholder-version: sensors_observer_stub.cpp v6]
  */
 
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_sensors.hpp>

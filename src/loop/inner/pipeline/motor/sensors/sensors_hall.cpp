@@ -1,13 +1,15 @@
-/*
-* @file sensors_hall.cpp
+/**
+ * @file sensors_hall.cpp
  * @brief Hall-based sensors backend TU (Core).
  *
  * Provides the unified motor sensors C symbols consumed by api_sensors.hpp.
- * The platform/board repo provides the actual hall sampling and sector decode.
+ * The platform / board repo provides the actual hall sampling and sector
+ * decode. Producer must already normalise sector into [0..5].
  *
- * Producer must provide sector already normalized to [0..5].
+ * Concurrency: single producer (inner loop). Hall path is stateless from
+ * the Core side; the platform layer owns any debounce / direction state.
  *
- * [placeholder-version: sensors_hall.cpp v5]
+ * [placeholder-version: sensors_hall.cpp v6]
  */
 
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_sensors.hpp>

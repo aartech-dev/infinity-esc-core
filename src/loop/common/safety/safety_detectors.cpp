@@ -1,12 +1,17 @@
-/*
+/**
  * @file safety_detectors.cpp
  * @brief Safety detectors implementation (Core).
  *
- * Implements debounce + hysteresis in integer/raw domain and publishes SafetyEvents.
- * No atomics are used: these run in the inner loop context and update the Safety latch
- * via Safety publish/commit primitives.
+ * Implements debounce + hysteresis in integer/raw domain and publishes
+ * SafetyEvents. No atomics: these run in the inner loop (single producer)
+ * and update the Safety latch via Safety publish/commit primitives.
  *
- * [placeholder-version: safety_detectors.cpp v3]
+ * Hot path discipline: detector_vbus_update and detector_hardware_trips
+ * run on every inner-loop tick. The platform-faults rev_1 symbol is
+ * pinned once via detector_reset() at init time so we do not pay a symbol
+ * reference per tick.
+ *
+ * [placeholder-version: safety_detectors.cpp v4]
  */
 
 #include <inf_esc_core/loop/common/safety/api_safety.hpp>
@@ -84,11 +89,19 @@ namespace {
 
 namespace inf_esc_core::loop::common::safety {
 
-void detector_vbus_update(u16 vbus_raw, u32 timestamp) noexcept {
-  // Revision gate for platform faults ABI (strong reference, no runtime branch).
-  void (*volatile rev)() noexcept = &inf_esc_core_hal_faults_api_rev_1;
-  (void)rev;
+void detector_reset() noexcept {
+  // Linker-pinned revision gate for the platform faults ABI: invoking the
+  // noexcept no-op symbol forces it to be required at link time. Done once
+  // at init/reset so the inner-loop hot path stays free of the symbol
+  // reference.
+  inf_esc_core_hal_faults_api_rev_1();
 
+  g_cnt_ov = 0;
+  g_cnt_uv = 0;
+  g_cnt_adc_sanity = 0;
+}
+
+void detector_vbus_update(u16 vbus_raw, u32 timestamp) noexcept {
   // ADC sanity (raw range guard).
   const bool adc_bad = (vbus_raw < ADC_MIN_RAW) || (vbus_raw > ADC_MAX_RAW);
   if (adc_bad) {
@@ -146,10 +159,6 @@ void detector_vbus_update(u16 vbus_raw, u32 timestamp) noexcept {
 }
 
 void detector_hardware_trips(u32 timestamp) noexcept {
-  // Strong reference to platform faults ABI revision.
-  void (*volatile rev)() noexcept = &inf_esc_core_hal_faults_api_rev_1;
-  (void)rev;
-
   if (inf_esc_core_hal_fault_bkin_latched() != 0u) {
     publish_evt(
         0x0004u,

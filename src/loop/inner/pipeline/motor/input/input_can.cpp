@@ -1,44 +1,52 @@
-/*
-* @file input_can.cpp
- * @brief CAN input backend TU for Core (unified motor input contract).
+/**
+ * @file input_can.cpp
+ * @brief CAN input backend TU (Core, unified motor input contract).
  *
- * This TU provides the unified motor input C symbols:
- * - inf_esc_core_motor_input_api_rev_2()
- * - inf_esc_core_motor_input_init()
- * - inf_esc_core_motor_input_throttle_q15()
- * - inf_esc_core_motor_input_flags()
- * - inf_esc_core_motor_input_erpm_q16()
+ * Provides the unified motor input C symbols defined in api_input.hpp by
+ * delegating to the platform CAN HAL declared in input_can.hpp. Stateless
+ * apart from the platform layer's own CAN driver / mailbox state.
  *
- * It delegates implementation to the platform ABI:
- * - inf_esc_core_hal_can_init()
- * - inf_esc_core_hal_can_throttle_q15()
- * - inf_esc_core_hal_can_flags()
+ * Concurrency: single producer (inner loop). The unified accessors are
+ * read once per tick by the snapshot builder.
  *
- * [placeholder-version: input_can.cpp v6]
+ * Hot path: each accessor is a single direct call into the HAL. The
+ * compiler typically inlines the HAL stub on LTO builds.
+ *
+ * [placeholder-version: input_can.cpp v7]
  */
 
 #include <inf_esc_core/base/types.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/input/input_can.hpp>
 
+namespace can_detail = inf_esc_core::loop::inner::pipeline::motor::input::detail;
+
 extern "C" {
 
-void inf_esc_core_motor_input_api_rev_2() noexcept {
-}
+void inf_esc_core_motor_input_api_rev_2() noexcept {}
 
 void inf_esc_core_motor_input_init() noexcept {
-    inf_esc_core::loop::inner::pipeline::motor::input::detail::inf_esc_core_hal_can_init();
+    // Linker-pinned revision gate for the platform CAN HAL: invoking the
+    // noexcept rev_1 symbol forces it to be required at link time even
+    // with aggressive LTO/DCE. A missing or mismatched HAL fails to link
+    // instead of producing UB at runtime.
+    can_detail::inf_esc_core_hal_can_api_rev_1();
+
+    can_detail::inf_esc_core_hal_can_init();
 }
 
 inf_esc_core::base::u16 inf_esc_core_motor_input_throttle_q15() noexcept {
-    return inf_esc_core::loop::inner::pipeline::motor::input::detail::inf_esc_core_hal_can_throttle_q15();
+    return can_detail::inf_esc_core_hal_can_throttle_q15();
 }
 
 inf_esc_core::base::u16 inf_esc_core_motor_input_flags() noexcept {
-    return inf_esc_core::loop::inner::pipeline::motor::input::detail::inf_esc_core_hal_can_flags();
+    return can_detail::inf_esc_core_hal_can_flags();
 }
 
 inf_esc_core::base::u32 inf_esc_core_motor_input_erpm_q16() noexcept {
-    return static_cast<inf_esc_core::base::u32>(0U);
+    // CAN frames may carry an ERPM field, but Core treats throttle as the
+    // only normative input. Downstream code reads ERPM from the sensor
+    // pipeline. api_input.hpp documents 0 as the "unavailable" sentinel.
+    return 0u;
 }
 
 } // extern "C"

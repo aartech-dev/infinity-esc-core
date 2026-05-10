@@ -1,16 +1,22 @@
-/*
-* @file safety_events_noop.cpp
+/**
+ * @file safety_events_noop.cpp
  * @brief Noop safety implementation (Core).
  *
- * Provides the unified safety C symbols but does not store events.
- * Used when logging is completely disabled (equivalent to /dev/null).
+ * Provides the unified safety C symbols but does not store events. Used
+ * when logging is completely disabled (equivalent to /dev/null). Detectors
+ * are still selected into inf_esc_core_safety_obj alongside this TU and
+ * still call the platform faults ABI; init pins their rev symbol via
+ * detector_reset().
  *
- * [placeholder-version: safety_events_noop.cpp v1]
+ * [placeholder-version: safety_events_noop.cpp v2]
  */
 
 #include <inf_esc_core/base/types.hpp>
 #include <inf_esc_core/loop/common/safety/api_safety.hpp>
 #include <inf_esc_core/loop/common/safety/api_safety_events.hpp>
+#include <inf_esc_core/loop/common/safety/safety_detectors.hpp>
+
+namespace safety_api = inf_esc_core::loop::common::safety::api;
 
 namespace inf_esc_core::loop::common::safety::api {
 
@@ -26,34 +32,32 @@ extern "C" {
 
 void inf_esc_core_safety_api_rev_1() noexcept {}
 
-void inf_esc_core_safety_init() noexcept {}
+void inf_esc_core_safety_init() noexcept {
+    inf_esc_core::loop::common::safety::detector_reset();
+}
 
 void inf_esc_core_safety_publish(
-    const inf_esc_core::loop::common::safety::api::SafetyEvent* /*event*/) noexcept {}
+    const safety_api::SafetyEvent* /*event*/) noexcept {}
 
 inf_esc_core::base::u8 inf_esc_core_safety_pop_event(
-    inf_esc_core::loop::common::safety::api::SafetyEvent* /*out_event*/) noexcept {
+    safety_api::SafetyEvent* /*out_event*/) noexcept {
     return 0;
 }
 
 void inf_esc_core_safety_get_state(
-    inf_esc_core::loop::common::safety::api::SafetyState* out_state) noexcept {
+    safety_api::SafetyState* out_state) noexcept {
 
     if (!out_state) {
         return;
     }
-
-    inf_esc_core::loop::common::safety::api::SafetyState s{};
-    s.active_faults = 0;
-    s.mode = inf_esc_core::loop::common::safety::api::SafetyMode::ok;
-    s.last_severity = static_cast<inf_esc_core::base::u8>(inf_esc_core::loop::common::safety::api::Severity::info);
-    s.last_code = 0;
-    s.last_timestamp = 0;
-    *out_state = s;
+    // SafetyState aggregate-init zeroes all fields; SafetyMode::ok and
+    // Severity::info are both backed by 0 so this matches the documented
+    // post-init baseline without per-field assignment.
+    *out_state = safety_api::SafetyState{};
 }
 
 inf_esc_core::base::u8 inf_esc_core_safety_inner_action() noexcept {
-    return static_cast<inf_esc_core::base::u8>(inf_esc_core::loop::common::safety::api::SafetyAction::allow);
+    return static_cast<inf_esc_core::base::u8>(safety_api::SafetyAction::allow);
 }
 
 void inf_esc_core_safety_inner_commit(inf_esc_core::base::u8 /*applied_action*/) noexcept {}

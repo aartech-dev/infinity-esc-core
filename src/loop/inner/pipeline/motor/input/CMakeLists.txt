@@ -1,7 +1,7 @@
 # Motor pipeline input selection (OBJECT library).
 # All comments are in English (per project rules).
 #
-# [placeholder-version: src/loop/inner/pipeline/motor/input/CMakeLists.txt v6]
+# [placeholder-version: src/loop/inner/pipeline/motor/input/CMakeLists.txt v7]
 
 add_library(inf_esc_core_motor_input_obj OBJECT)
 
@@ -10,10 +10,10 @@ target_include_directories(inf_esc_core_motor_input_obj
         ${PROJECT_SOURCE_DIR}/include
 )
 
-# Override mode (engine-agnostic):
-# When ON, Core will not select any motor input TU here.
-# An external repo (or higher-level build) must link exactly one TU that exports
-# the unified motor input C symbols required by api_input.hpp.
+# Override mode:
+# When ON, Core will not select any motor input TU here. An external repo
+# (or higher-level build) must link exactly one TU that exports the unified
+# motor input C symbols required by api_input.hpp.
 option(INF_ESC_CORE_MOTOR_INPUT_OVERRIDE "Override Core motor input selection" OFF)
 
 # Optional extension hook for external repos.

@@ -1,8 +1,19 @@
-/*
+/**
  * @file motor_trace.cpp
- * @brief Motor determinism trace loop wrapper (Core).
+ * @brief Motor determinism trace loop wrapper TU (Core).
  *
- * [placeholder-version: motor_trace.cpp v1]
+ * Provides the loop-facing `inf_esc_core_motor_trace_*` symbols defined
+ * in api_trace.hpp. Each call is a thin forward to the selected sink TU
+ * (local / null / unified_state / external override).
+ *
+ * Concurrency: single producer (inner loop). Stateless wrapper; any state
+ * lives in the sink TU.
+ *
+ * Hot path: on_sample() runs once per tick. The null check + indirect
+ * sink call is one branch and one direct call; the compiler typically
+ * inlines the sink stub on LTO builds.
+ *
+ * [placeholder-version: motor_trace.cpp v2]
  */
 
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_trace.hpp>
@@ -12,8 +23,13 @@ namespace trace_api = inf_esc_core::loop::inner::pipeline::motor::trace::api;
 extern "C" {
 
 void inf_esc_core_motor_trace_init() noexcept {
-    void (*volatile rev)() noexcept = &trace_api::detail::inf_esc_core_motor_trace_sink_api_rev_1;
-    (void)rev;
+    // Linker-pinned revision gate for the sink ABI: invoking the noexcept
+    // rev_1 symbol forces the sink TU to provide it at link time even with
+    // aggressive LTO/DCE. A missing or mismatched sink fails to link
+    // instead of producing UB at runtime. Direct call replaces the older
+    // volatile-pointer trick.
+    trace_api::detail::inf_esc_core_motor_trace_sink_api_rev_1();
+
     trace_api::detail::inf_esc_core_motor_trace_sink_init();
 }
 

@@ -1,7 +1,7 @@
 # Safety selection (OBJECT library).
 # All comments are in English (per project rules).
 #
-# [placeholder-version: src/loop/common/safety/CMakeLists.txt v4]
+# [placeholder-version: src/loop/common/safety/CMakeLists.txt v5]
 
 add_library(inf_esc_core_safety_obj OBJECT)
 
@@ -15,10 +15,10 @@ target_sources(inf_esc_core_safety_obj PRIVATE
         safety_detectors.cpp
 )
 
-# Override mode (engine-agnostic):
-# When ON, Core will not select any safety TU here.
-# An external repo (or higher-level build) must link exactly one TU that exports
-# the unified safety C symbols required by api_safety.hpp.
+# Override mode:
+# When ON, Core will not select any safety TU here. An external repo (or
+# higher-level build) must link exactly one TU that exports the unified
+# safety C symbols required by api_safety.hpp.
 option(INF_ESC_CORE_SAFETY_OVERRIDE "Override Core safety selection" OFF)
 
 # Optional extension hook for external repos.

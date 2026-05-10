@@ -1,16 +1,32 @@
-/*
+/**
  * @file motor_pipeline.cpp
- * @brief Core motor pipeline execution (Orchestrator) using snapshots.
+ * @brief Core motor pipeline orchestrator (snapshot-driven inner loop).
  *
- * Flow:
- * - Acquire a shared config view at tick start (RCU/double-buffer pointer).
- * - Populate per-tick state snapshot (Input, Sensors, ADC).
- * - Run generic control extension ABI (an external provider may own orchestration internally).
- * - Commutation writes PhaseState into ActuationFrame (no duty, no brake).
- * - Modulation writes ActuationMode + duty_q15 based on state.
- * - Apply actuation (safety commit is handled by orchestrator).
+ * Flow per tick:
+ *   1. Decode safety action; cutoff hard-overrides everything else.
+ *   2. Require an ADC snapshot when the orchestrator demands one;
+ *      otherwise fall through to a fail-safe cutoff frame.
+ *   3. Acquire a config-snapshot view (RCU / double-buffer pointer).
+ *   4. Build the per-tick PipelineStateSnapshot (input, sensors, ADC).
+ *   5. Hand off to the external control extension via
+ *      inf_esc_core_motor_control_update; this is the single hook the
+ *      external provider uses to install its full control orchestration.
+ *   6. If a sensorless startup is active, ship its frame; otherwise run
+ *      commutation + modulation.
+ *   7. Apply derate when safety requested it.
+ *   8. Emit motor trace (compile-time gated) and apply actuation.
  *
- * [placeholder-version: motor_pipeline.cpp v19]
+ * Concurrency: single producer (inner loop). Module-local statics are
+ * mutated only from the orchestrator's own tick path. Explicit re-init
+ * is provided through inf_esc_core_motor_pipeline_init for fault-recovery
+ * and test reset; the lazy startup gate is reset from there.
+ *
+ * Performance posture: this TU is the channel coordinator, not a cycle
+ * packer. The fastest paths (control orchestration, commutation
+ * variants, observer flavours) live behind the external override hooks
+ * and are owned by the selected provider TUs.
+ *
+ * [placeholder-version: motor_pipeline.cpp v20]
  */
 
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_pipeline_snapshots.hpp>
@@ -20,6 +36,7 @@
 #include <inf_esc_core/loop/common/adc/input/api_adc_input.hpp>
 #include <inf_esc_core/loop/common/safety/api_safety.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_apply_actuation.hpp>
+#include <inf_esc_core/loop/inner/pipeline/motor/api/api_modulation.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_trace.hpp>
 
 namespace motor_api = inf_esc_core::loop::inner::pipeline::motor::api;
@@ -28,6 +45,7 @@ namespace adc_api = inf_esc_core::loop::common::adc::input::api;
 namespace safety_api = inf_esc_core::loop::common::safety::api;
 namespace trace_api = inf_esc_core::loop::inner::pipeline::motor::trace::api;
 namespace inner_api = inf_esc_core::loop::inner::api;
+namespace mod_api = inf_esc_core::loop::inner::pipeline::motor::api::modulation;
 
 #ifndef INF_ESC_CORE_REQUIRE_ORCHESTRATOR_ADC_SNAPSHOT
 #define INF_ESC_CORE_REQUIRE_ORCHESTRATOR_ADC_SNAPSHOT 1
@@ -45,46 +63,34 @@ void inf_esc_core_motor_control_update(
     motor_api::PipelinePersistentState* rt,
     motor_api::PipelineStateSnapshot* state) noexcept;
 
-// modulation (snapshot-based)
-void inf_esc_core_motor_modulation_step(
-    const motor_api::PipelineConfigSnapshot* cfg,
-    const motor_api::PipelineStateSnapshot* state,
-    motor_api::ActuationFrame* frame) noexcept;
-
 } // extern "C"
 
 namespace {
 
-static const motor_api::PipelineConfigSnapshot g_default_cfg{};
-static const motor_api::PipelineConfigSnapshot* g_last_cfg = nullptr;
-static motor_api::PipelinePersistentState g_motor_rt{};
-static bool g_startup_init = false;
+const motor_api::PipelineConfigSnapshot g_default_cfg{};
+const motor_api::PipelineConfigSnapshot* g_last_cfg = nullptr;
+motor_api::PipelinePersistentState g_motor_rt{};
+bool g_startup_init = false;
 #if INF_ESC_CORE_ENABLE_MOTOR_TRACE
-static trace_api::u32 g_trace_tick_seq = 0;
+trace_api::u32 g_trace_tick_seq = 0;
 #endif
 
-static inline motor_api::u16 derate_half(motor_api::u16 v) noexcept {
+constexpr motor_api::u16 derate_half(motor_api::u16 v) noexcept {
   return static_cast<motor_api::u16>(v >> 1);
 }
 
-static inline motor_api::u8 action_to_raw(safety_api::SafetyAction action) noexcept {
+constexpr motor_api::u8 action_to_raw(safety_api::SafetyAction action) noexcept {
   return static_cast<motor_api::u8>(action);
 }
 
-static inline void fill_cutoff_frame(motor_api::ActuationFrame& f) noexcept {
+inline void fill_cutoff_frame(motor_api::ActuationFrame& f) noexcept {
+  // Default-constructed ActuationFrame already maps to the documented
+  // cutoff baseline (mode = floating, all phases floating, duty = 0,
+  // flags = 0, extension cleared). One assignment, no per-field redundancy.
   f = motor_api::ActuationFrame{};
-  f.mode = motor_api::ActuationMode::floating;
-  f.phase = motor_api::PhaseState{};
-  f.phase.a = motor_api::PhaseDrive::floating;
-  f.phase.b = motor_api::PhaseDrive::floating;
-  f.phase.c = motor_api::PhaseDrive::floating;
-  f.phase._reserved0 = 0;
-  f.duty_q15 = 0;
-  f._reserved = 0;
-  f.flags = 0;
 }
 
-static inline void apply_derate_to_frame(motor_api::ActuationFrame& frame) noexcept {
+inline void apply_derate_to_frame(motor_api::ActuationFrame& frame) noexcept {
   if (frame.mode != motor_api::ActuationMode::drive
       && frame.mode != motor_api::ActuationMode::brake) {
     return;
@@ -103,7 +109,7 @@ static inline void apply_derate_to_frame(motor_api::ActuationFrame& frame) noexc
 }
 
 #if INF_ESC_CORE_ENABLE_MOTOR_TRACE
-static inline void emit_motor_trace(
+inline void emit_motor_trace(
     trace_api::u32 tick_seq,
     const motor_api::InputSnapshot* input,
     const adc_api::AdcInputSnapshot* adc,
@@ -148,6 +154,16 @@ static inline void emit_motor_trace(
 } // namespace
 
 extern "C" {
+
+void inf_esc_core_motor_pipeline_init() noexcept {
+  // Reset the orchestrator's lazy state so a fresh startup-init runs on
+  // the next tick and any cached config-snapshot pointer is re-resolved.
+  // The Engine-owned persistent state (g_motor_rt) is left untouched on
+  // purpose: that buffer is a control-extension payload owned by the
+  // external provider, not by the orchestrator.
+  g_startup_init = false;
+  g_last_cfg = nullptr;
+}
 
 motor_api::u8 inf_esc_core_motor_pipeline_tick(
     const adc_api::AdcInputSnapshot* adc_sn,
@@ -212,9 +228,10 @@ motor_api::u8 inf_esc_core_motor_pipeline_tick(
   }
 
   if (!g_startup_init) {
-    void (*volatile rev)() noexcept = &startup_api::inf_esc_core_motor_startup_sensorless_api_rev_1;
-    (void)rev;
-    startup_api::inf_esc_core_motor_startup_sensorless_init();
+    // Use the inline startup wrapper that pins the rev_1 and scheme-init
+    // symbols at link time through direct calls (no volatile-pointer
+    // trickery that LTO/DCE could optimise away).
+    startup_api::init();
     g_startup_init = true;
   }
 
@@ -282,7 +299,7 @@ motor_api::u8 inf_esc_core_motor_pipeline_tick(
 
   motor_api::ActuationFrame frame{};
   motor_api::inf_esc_core_motor_scheme_step(&st.input, &st.sensors, &st.control, &frame);
-  inf_esc_core_motor_modulation_step(cfg, &st, &frame);
+  mod_api::inf_esc_core_motor_modulation_step(cfg, &st, &frame);
 
   if (action == safety_api::SafetyAction::derate) {
     apply_derate_to_frame(frame);

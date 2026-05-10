@@ -1,10 +1,16 @@
-/*
+/**
  * @file inner_orchestrator.cpp
  * @brief Top-level inner loop orchestration (Core).
  *
  * This TU collects common raw snapshots and calls selected pipelines.
+ * It is a channel coordinator: the actual hot-path work lives behind the
+ * external override hooks (control extension, scheme step, sensors).
  *
- * [placeholder-version: inner_orchestrator.cpp v7]
+ * Concurrency: single producer (inner-loop / high-priority context).
+ * TU-local statics are mutated only from inf_esc_core_inner_orchestrator_*
+ * symbols and are reset by inner_orchestrator_init for fault recovery.
+ *
+ * [placeholder-version: inner_orchestrator.cpp v8]
  */
 
 #include <inf_esc_core/base/types.hpp>
@@ -12,6 +18,7 @@
 #include <inf_esc_core/loop/common/adc/input/api_adc_input.hpp>
 #include <inf_esc_core/loop/common/safety/api_safety.hpp>
 #include <inf_esc_core/loop/common/safety/safety_detectors.hpp>
+#include <inf_esc_core/loop/inner/api/api_inner_orchestrator.hpp>
 #include <inf_esc_core/loop/inner/pipeline/adc/api/api_adc_output.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_trace.hpp>
 #include <inf_esc_core/loop/outer/watchdog/api_watchdog.hpp>
@@ -58,7 +65,9 @@ namespace {
   using inf_esc_core::base::u8;
   using inf_esc_core::base::u32;
 
-  static u32 g_inner_tick_counter = 0;
+  bool g_initialised = false;
+  bool g_runtime_active_set = false;
+  u32 g_inner_tick_counter = 0;
 
 #if INF_ESC_CORE_ENABLE_RUNTIME_CONFIG_PUBLISHER
   extern "C" {
@@ -69,19 +78,30 @@ namespace {
 #endif
 
   extern "C" {
-    // Motor pipeline inner tick.
-    // Implemented by motor pipeline orchestrator TU.
+    // Motor pipeline inner tick — implemented by motor pipeline orchestrator TU.
     u8 inf_esc_core_motor_pipeline_tick(
         const adc_in_api::AdcInputSnapshot* adc_sn,
         u8 safety_action) noexcept;
+
+    // Motor pipeline re-init — clears the lazy startup gate so a fresh
+    // startup sequence runs on the next tick. Provided by the same TU.
+    void inf_esc_core_motor_pipeline_init() noexcept;
   }
 
 } // namespace
 
 extern "C" {
 
+void inf_esc_core_inner_orchestrator_api_rev_1() noexcept {}
+
 void inf_esc_core_inner_orchestrator_init() noexcept {
   validation_api::set_boot_stage(validation_api::BootStage::inner_init);
+
+  // Reset orchestrator-owned state so a re-init produces a clean slate
+  // for fault recovery and for host-test reuse.
+  g_inner_tick_counter = 0;
+  g_runtime_active_set = false;
+
   adc_in_api::init();
 
 #if INF_ESC_CORE_ENABLE_SAFETY
@@ -93,8 +113,8 @@ void inf_esc_core_inner_orchestrator_init() noexcept {
 #endif
 
 #if INF_ESC_CORE_ENABLE_RUNTIME_CONFIG_PUBLISHER
-  // Runtime-config publishers may emit UnifiedState extension records on init,
-  // so the selected watchdog sink must be ready first.
+  // Runtime-config publishers may emit UnifiedState extension records on
+  // init, so the selected watchdog sink must be ready first.
   inf_esc_core_outer_runtime_config_publish_init();
 #endif
 
@@ -106,11 +126,31 @@ void inf_esc_core_inner_orchestrator_init() noexcept {
   inf_esc_core_adc_pipeline_init();
 #endif
 
+  // Re-arm the motor pipeline lazy startup gate so the next tick starts
+  // from a known good state.
+  inf_esc_core_motor_pipeline_init();
+
   validation_api::set_boot_stage(validation_api::BootStage::runtime_ready);
+  g_initialised = true;
 }
 
 void inf_esc_core_inner_orchestrator_tick() noexcept {
-  validation_api::set_boot_stage(validation_api::BootStage::runtime_active);
+  // Safety contract: a tick that runs before init is a no-op. Returning
+  // here keeps the hardware in its boot-time safe state (whatever the
+  // platform default is) rather than letting an uninitialised pipeline
+  // push undefined frames at apply_actuation.
+  if (!g_initialised) {
+    return;
+  }
+
+  // Boot-stage transition runs once on the first tick after init, not
+  // on every tick — set_boot_stage writes a watched word and we have no
+  // reason to keep stamping the same value over and over at the inner
+  // tick rate.
+  if (!g_runtime_active_set) {
+    validation_api::set_boot_stage(validation_api::BootStage::runtime_active);
+    g_runtime_active_set = true;
+  }
   ++g_inner_tick_counter;
 
 #if INF_ESC_CORE_ENABLE_RUNTIME_CONFIG_PUBLISHER
@@ -122,7 +162,8 @@ void inf_esc_core_inner_orchestrator_tick() noexcept {
   adc_in_api::make_snapshot(adc_sn);
 
 #if INF_ESC_CORE_ENABLE_SAFETY && INF_ESC_CORE_ENABLE_SAFETY_DETECTORS
-  // 2) SAFETY DETECTORS (publish events into safety ring before action read).
+  // 2) SAFETY DETECTORS (publish events into the safety ring before the
+  //    action read so the latched state reflects this tick's inputs).
   safety_det_api::detector_vbus_update(adc_sn.vbus_raw, g_inner_tick_counter);
   safety_det_api::detector_hardware_trips(g_inner_tick_counter);
 #endif
@@ -138,7 +179,8 @@ void inf_esc_core_inner_orchestrator_tick() noexcept {
 
 #if INF_ESC_CORE_ENABLE_ADC_OUTPUT_PIPELINE
   // 5) ADC OUTPUT PIPELINE (Core stub or external provider)
-  // In Core, control is typically zero (disabled). An external provider may provide real control.
+  // In Core, control is typically zero (disabled). An external provider
+  // may provide real control.
   adc_out_api::AdcControlSnapshot ctrl{};
   adc_out_api::AdcActuationFrame out{};
   inf_esc_core_adc_pipeline_tick(&adc_sn, &ctrl, &out);

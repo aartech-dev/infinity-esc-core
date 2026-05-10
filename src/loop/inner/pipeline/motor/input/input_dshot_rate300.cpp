@@ -1,14 +1,20 @@
-/*
-* @file input_dshot_rate300.cpp
- * @brief DShot300 motor input backend TU (Core).
+/**
+ * @file input_dshot_rate300.cpp
+ * @brief DShot300 motor input backend TU (Core, unified motor input contract).
  *
- * Rate is fixed to DShot300 by selecting this translation unit at build time.
- * The specific rate is implemented by the linked platform TU in the board/MCU repo.
+ * Provides the unified motor input C symbols defined in api_input.hpp by
+ * delegating to the platform DShot300 HAL declared in
+ * input_dshot_rate300.hpp. Rate is fixed to DShot300 by selecting this TU
+ * at build time; the platform TU in the board/MCU repo implements the
+ * actual decoder.
  *
- * This TU provides the unified motor input C symbols consumed by
- * <inf_esc_core/loop/inner/pipeline/motor/api/api_input.hpp>.
+ * Concurrency: single producer (inner loop). The unified accessors are
+ * read once per tick by the snapshot builder.
  *
- * [placeholder-version: input_dshot_rate300.cpp v7]
+ * Hot path: each accessor is a single direct call into the HAL. The
+ * compiler typically inlines the HAL stub on LTO builds.
+ *
+ * [placeholder-version: input_dshot_rate300.cpp v8]
  */
 
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_input.hpp>
@@ -21,6 +27,9 @@ extern "C" {
 void inf_esc_core_motor_input_api_rev_2() noexcept {}
 
 void inf_esc_core_motor_input_init() noexcept {
+    // Linker-pinned revision gate for the platform DShot300 HAL.
+    dshot_detail::inf_esc_core_hal_dshot300_api_rev_1();
+
     dshot_detail::inf_esc_core_hal_dshot300_init();
 }
 
@@ -33,7 +42,9 @@ inf_esc_core::base::u16 inf_esc_core_motor_input_flags() noexcept {
 }
 
 inf_esc_core::base::u32 inf_esc_core_motor_input_erpm_q16() noexcept {
-    return static_cast<inf_esc_core::base::u32>(0U);
+    // Forward DShot input does not produce an electrical RPM estimate.
+    // Downstream code reads ERPM from the sensor pipeline.
+    return 0u;
 }
 
 } // extern "C"

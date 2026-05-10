@@ -1,28 +1,31 @@
-/*
+/**
  * @file safety_events_enabled.cpp
  * @brief Enabled safety implementation with ring buffer (Core).
  *
- * This implementation stores events in a bounded ring buffer and maintains a latched state.
+ * Bounded SPSC ring buffer + SeqLock-protected latched state. Non-blocking;
+ * on overflow the newest event is dropped.
  *
- * Assumptions:
- * - Single producer (inner loop) and single consumer (outer loop).
- * - Non-blocking. On overflow, the new event is dropped.
+ * Concurrency model:
+ * - Single producer (inner loop) calls publish() and updates the latch.
+ * - Single consumer (outer loop) calls pop_event() and get_state().
+ * - The SeqLock-style version counter is owned by the single producer; the
+ *   raw `next = g_state` read inside update_latch is safe because the
+ *   producer cannot race itself.
  *
- * [placeholder-version: safety_events_enabled.cpp v6]
+ * Toolchain: requires GCC/Clang __atomic_* builtins. Other toolchains must
+ * supply their own backend TU (the Core no-stdlib policy forbids pulling in
+ * <atomic> as a fallback).
+ *
+ * [placeholder-version: safety_events_enabled.cpp v7]
  */
 
 #include <inf_esc_core/base/types.hpp>
 #include <inf_esc_core/loop/common/safety/api_safety.hpp>
 #include <inf_esc_core/loop/common/safety/api_safety_events.hpp>
+#include <inf_esc_core/loop/common/safety/safety_detectors.hpp>
 
-#if defined(__GNUC__) || defined(__clang__)
-#define INF_ESC_CORE_HAS_GNU_ATOMICS 1
-#else
-#define INF_ESC_CORE_HAS_GNU_ATOMICS 0
-#endif
-
-#if !INF_ESC_CORE_HAS_GNU_ATOMICS
-#include <atomic>
+#if !defined(__GNUC__) && !defined(__clang__)
+#error "safety_events_enabled.cpp requires GCC or Clang __atomic_* builtins; no <atomic> fallback is allowed in Core."
 #endif
 
 namespace base = inf_esc_core::base;
@@ -35,7 +38,6 @@ namespace {
 
   static safety_api::SafetyEvent g_events[kCapacity]{};
 
-#if INF_ESC_CORE_HAS_GNU_ATOMICS
   static base::u16 g_head = 0;
   static base::u16 g_tail = 0;
 
@@ -65,6 +67,9 @@ namespace {
     __atomic_store_n(&g_state_version, v, __ATOMIC_RELEASE);
   }
 
+  // Single-producer SeqLock helpers. Read-modify-write is safe without
+  // atomic_fetch_add because only the single inner-loop producer mutates
+  // g_state_version.
   static inline void begin_state_write() noexcept {
     const base::u32 v = __atomic_load_n(&g_state_version, __ATOMIC_RELAXED);
     __atomic_store_n(&g_state_version, static_cast<base::u32>(v + 1u), __ATOMIC_RELEASE);
@@ -74,44 +79,6 @@ namespace {
     const base::u32 v = __atomic_load_n(&g_state_version, __ATOMIC_RELAXED);
     __atomic_store_n(&g_state_version, static_cast<base::u32>(v + 1u), __ATOMIC_RELEASE);
   }
-#else
-  static std::atomic<base::u16> g_head{0};
-  static std::atomic<base::u16> g_tail{0};
-
-  static inline base::u16 load_head() noexcept {
-    return g_head.load(std::memory_order_acquire);
-  }
-
-  static inline base::u16 load_tail() noexcept {
-    return g_tail.load(std::memory_order_acquire);
-  }
-
-  static inline void store_head(base::u16 v) noexcept {
-    g_head.store(v, std::memory_order_release);
-  }
-
-  static inline void store_tail(base::u16 v) noexcept {
-    g_tail.store(v, std::memory_order_release);
-  }
-
-  static std::atomic<base::u32> g_state_version{0};
-
-  static inline base::u32 load_state_version() noexcept {
-    return g_state_version.load(std::memory_order_acquire);
-  }
-
-  static inline void store_state_version(base::u32 v) noexcept {
-    g_state_version.store(v, std::memory_order_release);
-  }
-
-  static inline void begin_state_write() noexcept {
-    g_state_version.fetch_add(1u, std::memory_order_release);
-  }
-
-  static inline void end_state_write() noexcept {
-    g_state_version.fetch_add(1u, std::memory_order_release);
-  }
-#endif
 
   static safety_api::SafetyState g_state{};
 
@@ -144,6 +111,10 @@ namespace {
     end_state_write();
   }
 
+  // SeqLock writer: snapshot g_state, mutate locally, then publish under the
+  // odd-version window. The raw `next = g_state` read is correct because the
+  // single producer is the only writer; no concurrent writer can corrupt
+  // g_state mid-snapshot.
   static inline void update_latch(const safety_api::SafetyEvent& e) noexcept {
     safety_api::SafetyState next = g_state;
     next.last_code = e.code;
@@ -197,6 +168,12 @@ void inf_esc_core_safety_init() noexcept {
   init_state.last_code = 0;
   init_state.last_timestamp = 0;
   write_state(init_state);
+
+  // Reset shared detector debounce counters and pin the platform faults rev
+  // symbol once. Skipping this would let stale debounce state leak across
+  // re-init (recovery / tests) and produce false-positive events on the
+  // first post-init tick.
+  inf_esc_core::loop::common::safety::detector_reset();
 }
 
 void inf_esc_core_safety_publish(
