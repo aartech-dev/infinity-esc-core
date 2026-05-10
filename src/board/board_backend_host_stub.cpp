@@ -1,8 +1,21 @@
-/*
+/**
  * @file board_backend_host_stub.cpp
- * @brief Host stub board backend (Core).
+ * @brief Bare baseline TU for the board backend (Core, host build).
  *
- * [placeholder-version: board_backend_host_stub.cpp v3]
+ * Selected by CMake when INF_ESC_CORE_BOARD_BACKEND=host_stub (host /
+ * test builds with no platform board repo linked). Provides the unified
+ * board C symbols defined in board_api.hpp by reporting a "Host Stub"
+ * identity and zero-valued timing / IDs.
+ *
+ * Hot-path role: this is NOT a no-op test fixture. When linked it serves
+ * the read-only identity / info accessors that diagnostic and validation
+ * code call at any time; the backing values are static literals and
+ * trivially inlined by the compiler.
+ *
+ * Concurrency: stateless apart from the optional g_hook init pointer,
+ * which is set at startup and read once from init().
+ *
+ * [placeholder-version: board_backend_host_stub.cpp v4]
  */
 
 #include <inf_esc_core/board/board_api.hpp>
@@ -14,18 +27,10 @@ namespace {
   static board_api::init_hook_t g_hook = nullptr;
 
   static inline board_api::BoardStaticInfo board_info_value() noexcept {
+    // Value-init zeroes every numeric field including any future
+    // additions; only the human-readable string descriptors need
+    // explicit values for this stub identity.
     board_api::BoardStaticInfo info{};
-    info.pwm_freq_hz = 0.0F;
-    info.deadtime_ns = 0U;
-    info.board_id = 0U;
-    info.board_variant_id = 0U;
-    info.board_version_major = 0U;
-    info.board_version_minor = 0U;
-    info.board_version_patch = 0U;
-    info.mcu_id = 0U;
-    info.fet_output_id = 0U;
-    info.fet_reverse_id = 0U;
-    info.flags = 0U;
     info.board_name = "Host Stub";
     info.board_variant = "host";
     info.board_version = "0.0.0";

@@ -1,11 +1,20 @@
-/*
+/**
  * @file board_backend_platform.cpp
- * @brief Generic board backend (Core).
+ * @brief Generic platform board backend TU (Core).
  *
- * This fallback backend is MCU-agnostic and does not parse board details.
- * External board repos are expected to provide their own backend TU.
+ * Selected by CMake when INF_ESC_CORE_BOARD_BACKEND=platform and no
+ * external board repo registers its own backend TU through the CMake
+ * extension hook. MCU-agnostic and intentionally does not parse board
+ * details; external board repos are expected to provide their own
+ * backend TU for fully-populated identity and timing.
  *
- * [placeholder-version: board_backend_platform.cpp v4]
+ * Hot-path role: identical to the host-stub backend — read-only
+ * identity / info accessors, no per-tick work.
+ *
+ * Concurrency: stateless apart from the optional g_hook init pointer,
+ * which is set at startup and read once from init().
+ *
+ * [placeholder-version: board_backend_platform.cpp v5]
  */
 
 #include <inf_esc_core/board/board_api.hpp>
@@ -25,18 +34,10 @@ namespace {
   }
 
   static inline board_api::BoardStaticInfo board_info_value() noexcept {
+    // Value-init zeroes every numeric field including any future
+    // additions; only the human-readable string descriptors need
+    // explicit values for this generic identity.
     board_api::BoardStaticInfo info{};
-    info.pwm_freq_hz = 0.0F;
-    info.deadtime_ns = 0U;
-    info.board_id = 0U;
-    info.board_variant_id = 0U;
-    info.board_version_major = 0U;
-    info.board_version_minor = 0U;
-    info.board_version_patch = 0U;
-    info.mcu_id = 0U;
-    info.fet_output_id = 0U;
-    info.fet_reverse_id = 0U;
-    info.flags = 0U;
     info.board_name = board_name_value();
     info.board_variant = "generic";
     info.board_version = "0.0.0";
