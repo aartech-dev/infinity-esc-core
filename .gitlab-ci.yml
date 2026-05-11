@@ -50,7 +50,7 @@ bootloader_release_route_stub_guard:
   image: ubuntu:24.04
   before_script:
     - apt-get update -qq
-    - apt-get install -y --no-install-recommends cmake ninja-build
+    - apt-get install -y --no-install-recommends cmake ninja-build gcc g++
   script:
     - rm -rf "$CI_PROJECT_DIR/.ci-bootloader-route-guard"
     - |
