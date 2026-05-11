@@ -559,7 +559,13 @@ message(STATUS "")
 # -----------------------------
 # Optional: Host tests
 # -----------------------------
+# enable_testing() must run at the top-level CMakeLists.txt so ctest
+# invoked from the build root discovers tests registered under
+# tests/. The tests subdirectory also calls enable_testing() in its
+# own scope (idempotent), which keeps it valid for dev flows that
+# configure the subdir directly.
 if(INFINITY_BUILD_HOST_TESTS)
+    enable_testing()
     add_subdirectory(tests)
 endif()
 
