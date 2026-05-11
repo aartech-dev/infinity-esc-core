@@ -35,6 +35,7 @@ pages:
     - apt-get update -qq
     - apt-get install -y --no-install-recommends doxygen graphviz
   script:
+    - mkdir -p build
     - doxygen Doxyfile
     - rm -rf public
     - mv build/doxygen/html public
