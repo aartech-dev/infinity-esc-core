@@ -5,22 +5,33 @@
 
 cmake_minimum_required(VERSION 3.27)
 
-# Pre-flight: if no C / C++ compiler is reachable, downgrade the
-# project to LANGUAGES NONE and return. This lets schema, lint and
-# docs-only CI pipelines (e.g. GitLab without an installed
-# toolchain) succeed at configure time without a build host.
-find_program(_inf_esc_core_probe_cc  NAMES gcc clang cc  arm-none-eabi-gcc)
-find_program(_inf_esc_core_probe_cxx NAMES g++ clang++ c++ arm-none-eabi-g++)
-if(NOT _inf_esc_core_probe_cc OR NOT _inf_esc_core_probe_cxx)
-    project(inf_esc_core VERSION 2.0.0 LANGUAGES NONE)
-    message(STATUS
-            "[inf_esc_core] No C/C++ compiler on PATH — configure only "
-            "(LANGUAGES NONE). Install a host or cross-toolchain to enable "
-            "the full build.")
-    return()
+# Pre-flight: if the caller is NOT asking for an actual build
+# (neither MCU firmware nor host tests) and there is no C / C++
+# compiler on PATH, downgrade the project to LANGUAGES NONE and
+# return. This lets schema / lint / docs CI pipelines configure
+# without an installed toolchain. Build-asking callers (any of
+# INFINITY_BUILD_MCU=ON, INFINITY_BUILD_HOST_TESTS=ON,
+# INFINITY_BUILD_EXAMPLES=ON) fall through to the normal LANGUAGES
+# C CXX project() call so the original "no compiler" error surfaces
+# as expected, and the route-validation guards in the source tree
+# still run.
+if(NOT INFINITY_BUILD_MCU
+   AND NOT INFINITY_BUILD_HOST_TESTS
+   AND NOT INFINITY_BUILD_EXAMPLES)
+    find_program(_inf_esc_core_probe_cc  NAMES gcc clang cc  arm-none-eabi-gcc)
+    find_program(_inf_esc_core_probe_cxx NAMES g++ clang++ c++ arm-none-eabi-g++)
+    if(NOT _inf_esc_core_probe_cc OR NOT _inf_esc_core_probe_cxx)
+        project(inf_esc_core VERSION 2.0.0 LANGUAGES NONE)
+        message(STATUS
+                "[inf_esc_core] No build requested and no C/C++ compiler on "
+                "PATH — configure only (LANGUAGES NONE). Pass "
+                "-DINFINITY_BUILD_MCU=ON / -DINFINITY_BUILD_HOST_TESTS=ON "
+                "to force the full build (requires a toolchain).")
+        return()
+    endif()
+    unset(_inf_esc_core_probe_cc CACHE)
+    unset(_inf_esc_core_probe_cxx CACHE)
 endif()
-unset(_inf_esc_core_probe_cc CACHE)
-unset(_inf_esc_core_probe_cxx CACHE)
 
 project(inf_esc_core
         VERSION 2.0.0
