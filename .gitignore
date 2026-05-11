@@ -1,8 +1,11 @@
 # Build artefacts
 /build*/
-/out/
+/target/
+/output/
 /dist/
 CMakeFiles/
+/docs/internal
+/boards
 CMakeCache.txt
 cmake-build-*/
 compile_commands.json
@@ -22,6 +25,8 @@ compile_commands.json
 # IDE
 .idea/
 .vscode/
+output/
+out/
 
 # OS
 .DS_Store
@@ -29,3 +34,6 @@ Thumbs.db
 
 # Logs
 *.log
+
+AGENTS.md
+TEMPLATE.md

@@ -1,106 +1,83 @@
-# Contributing to Infinity-ESC Core
+# Contributing to Infinity ESC Core
 
-Thank you for your interest in improving Infinity-ESC Core!
-This document explains the contribution process, coding expectations, and how our CI-based semantic versioning reacts to commit messages.
+Infinity ESC Core is the MIT-licensed foundation of Infinity ESC
+v2.0.0. The repository is part of a larger workspace that includes
+board repos, container runtimes and downstream commercial extensions;
+this guide covers contributions to **Core only**.
 
 ---
 
-## 🧭 Development Workflow
+## Workflow
 
-1. **Branch from `dev`** (or fork), never from `main` for feature work.
+1. Branch from `dev` (never directly from `main`).
 2. Keep the existing layout:
-  - `src/` → Core implementation
-  - `include/` → Public headers
-  - `tests/` → Unit tests (assert-based, no external frameworks)
-  - `examples/` → Firmware / host examples
-3. Build & run tests locally:
+   - `src/` — Core implementation (C++20, MIT)
+   - `include/` — public headers (the ABI surface)
+   - `tests/` — unit / smoke / integration / bench (assert macros from
+     `<support/inf_test_runner.hpp>`, no external test framework)
+3. Configure and run host tests locally:
+
    ```bash
-   mkdir -p build && cd build
-   cmake -DCMAKE_BUILD_TYPE=Debug ..
+   mkdir -p build-host-test && cd build-host-test
+   cmake .. -G Ninja \
+       -DINFINITY_BUILD_MCU=OFF \
+       -DINFINITY_BUILD_HOST_TESTS=ON \
+       -DINF_ESC_CORE_WATCHDOG_SINK=capture
    cmake --build .
    ctest --output-on-failure
    ```
-4. Update docs when relevant. Ensure **Doxygen** runs (locally or via CI).
-5. Use **Conventional Commits** (see below) so CI can auto-bump the version.
-6. Push and open a **Merge Request** against `dev`.
+4. Push and open a Merge Request against `dev`.
+5. Once `dev` is stable, it is fast-forwarded into `main`.
 
 ---
 
-## 🧪 Testing Guidelines
+## Coding standards
 
-- New modules must include a test under `tests/`.
-- Prefer small, deterministic tests with clear tolerances (control algorithms can have small numerical drift).
-- Avoid long-running tests; keep total CI runtime low.
-
----
-
-## 🧰 Coding Standards
-
-- **C++20**, no dynamic allocation in tight control loops.
-- Use **RAII**, **constexpr**, **namespaces**, and avoid global mutable state.
-- **English-only comments** across all code.
-- Follow the existing style for includes, formatting, and directory layout.
+- **C++20**, no exceptions, no RTTI, no dynamic allocation in
+  inner-loop or hot paths.
+- POD-like ABI structs with `static_assert` size + alignment locks.
+- All comments and identifiers in **English**.
+- Every edited code file gets a `[placeholder-version: filename vN]`
+  marker bumped on each edit.
+- No board-specific names, no commercial extension names, no
+  references to external trackers in source comments.
+- Includes use `<inf_esc_core/...>` angle brackets, never
+  relative `"../../..."` paths.
 
 ---
 
-## 🪪 Name / Identity in Docs
+## Tests
 
-You may appear under an **alias/handle** rather than a legal name.
-Example in `MAINTAINERS` or `README`:
-```
-Jan "JT" Theon (alias) — Lead Architect
-```
-Alternatively, use only the organization contact if you prefer anonymity.
+A new module ships with the same five-level coverage that the rest of
+Core follows:
 
----
+- `tests/unit/...` — narrow per-TU tests
+- `tests/smoke/...` — end-to-end sanity (4096-tick loops, etc.)
+- `tests/integration/...` — multi-module behaviour (gated to the
+  capture watchdog sink)
+- `tests/bench/...` — deterministic perf benchmarks; emit lines of
+  the form `BENCH name=<id> iters=<n> total_us=<x> per_iter_ns=<y>`
+- Active break attempts (NULL inputs, boundary values, repeat-init
+  idempotency, no-state-carryover loops)
 
-## 🏷️ Conventional Commits → CI Version Bumps
-
-Our GitLab CI parses commit messages since the last tag to determine the next version:
-
-- **MAJOR** bump if:
-  - The commit **subject or body** contains the word **"breaking"** (case-insensitive), or
-  - You use the **bang** form, e.g. `feat!:`, `refactor!:`, etc.
-- **MINOR** bump if:
-  - There is at least one commit with a subject starting with `feat` (e.g., `feat(control): add torque limiter`).
-- **PATCH** bump if:
-  - There is at least one commit with a subject starting with `fix` (e.g., `fix(safety): debounce threshold`).
-
-> Tip (JetBrains/CLion AI Commit Assistant):
-> Make sure the *first token* of the subject is exactly `feat`, `fix`, or add `!` after the type for breaking changes. Examples:
-> - `feat(telemetry): add v2 framer`
-> - `fix(build): link libatomic on Linux`
-> - `feat!(api): remove legacy PI constructor` (MAJOR)
-
-The logic matches our `.gitlab-ci.yml` release job (grep-based detection).
+ABI changes require updating both the matching `static_assert` blocks
+and the unit-level ABI lock test.
 
 ---
 
-## 🚀 Release Flow (CI)
+## Project context
 
-1. MRs are merged into `dev`.
-2. When `dev` is considered stable, it's fast-forward merged to `main`.
-3. The **release job** on `main`:
-  - Computes the next version from commit messages since the last tag.
-  - Builds CPack artifacts.
-  - Updates `CHANGELOG.md`.
-  - Tags the repo (`vX.Y.Z`) and publishes a GitLab Release with assets.
-
-Manual intervention is minimal; ensure your commit messages are well-formed.
+Project planning, status, RAG-backed knowledge retrieval and review
+notes live in **Minerva**, our in-house project management system.
+Public issue trackers are not used by this repository; conversations
+that affect Core land back here as ordinary commit messages, MR
+descriptions and tagged release notes.
 
 ---
 
-## 🧩 Licensing
+## License
 
-All contributions are under the **MIT License**, identical to the repository license.
-
----
-
-## 🧑‍💻 Maintainers
-
-| Name / Alias                     | Role             | Contact                       |
-|----------------------------------|------------------|-------------------------------|
-| Infinity R&D / SlotRacingClub    | Core Maintainer  | support@slotracingclub.com    |
-| Jan "JT" Theon (alias)           | Lead Architect   | —                             |
-
-_Last updated: 2025-10-20_
+All contributions are accepted under the **MIT License** (with the
+Finnish-jurisdiction addendum in `LICENCE.FI`). By submitting a
+contribution you confirm that you have the right to do so under those
+terms.

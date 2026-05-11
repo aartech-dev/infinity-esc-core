@@ -2,7 +2,7 @@ SPDX-License-Identifier: MIT
 
 MIT License
 
-Copyright (c) 2025 Infinity R&D
+Copyright (c) 2025-2026 Infinity R&D
 https://slotracingclub.com
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -22,11 +22,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-### Acknowledgment
-
-This project is a **clean-room C++ port** inspired by the open-source project
-[ESCape32 by Neoxic](https://github.com/neoxic/ESCape32), licensed under GPLv3.
-No source code or binary material from that repository is included here.

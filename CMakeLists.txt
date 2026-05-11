@@ -1,11 +1,40 @@
 # Top-level CMake for Infinity-ESC Core (modular board structure)
 # All comments are in English (per project rules).
-# Placeholder: CMK-v110-core
+#
+# [placeholder-version: CMakeLists.txt v28]
 
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.27)
+
+# Pre-flight: if the caller is NOT asking for an actual build
+# (neither MCU firmware nor host tests) and there is no C / C++
+# compiler on PATH, downgrade the project to LANGUAGES NONE and
+# return. This lets schema / lint / docs CI pipelines configure
+# without an installed toolchain. Build-asking callers (any of
+# INFINITY_BUILD_MCU=ON, INFINITY_BUILD_HOST_TESTS=ON,
+# INFINITY_BUILD_EXAMPLES=ON) fall through to the normal LANGUAGES
+# C CXX project() call so the original "no compiler" error surfaces
+# as expected, and the route-validation guards in the source tree
+# still run.
+if(NOT INFINITY_BUILD_MCU
+   AND NOT INFINITY_BUILD_HOST_TESTS
+   AND NOT INFINITY_BUILD_EXAMPLES)
+    find_program(_inf_esc_core_probe_cc  NAMES gcc clang cc  arm-none-eabi-gcc)
+    find_program(_inf_esc_core_probe_cxx NAMES g++ clang++ c++ arm-none-eabi-g++)
+    if(NOT _inf_esc_core_probe_cc OR NOT _inf_esc_core_probe_cxx)
+        project(inf_esc_core VERSION 2.0.0 LANGUAGES NONE)
+        message(STATUS
+                "[inf_esc_core] No build requested and no C/C++ compiler on "
+                "PATH — configure only (LANGUAGES NONE). Pass "
+                "-DINFINITY_BUILD_MCU=ON / -DINFINITY_BUILD_HOST_TESTS=ON "
+                "to force the full build (requires a toolchain).")
+        return()
+    endif()
+    unset(_inf_esc_core_probe_cc CACHE)
+    unset(_inf_esc_core_probe_cxx CACHE)
+endif()
 
 project(inf_esc_core
-        VERSION 1.1.0
+        VERSION 2.0.0
         LANGUAGES C CXX
 )
 
@@ -14,270 +43,564 @@ project(inf_esc_core
 # -----------------------------
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
+
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+# Fail-fast guard for hook-driven extension points.
+function(inf_esc_core_require_extension_selection hook_name selected_var context)
+    if (NOT COMMAND ${hook_name})
+        return()
+    endif()
+
+    if (NOT DEFINED ${selected_var})
+        message(FATAL_ERROR
+                "Core hook contract for ${context} is invalid: ${hook_name} was called but ${selected_var} was not defined.")
+    endif()
+
+    if (NOT ${selected_var})
+        message(FATAL_ERROR
+                "Core hook contract for ${context} did not select a backend: ${hook_name} was called but ${selected_var}=OFF.")
+    endif()
+endfunction()
 
 # -----------------------------
 # Public options
 # -----------------------------
-set(ESC_BOARD "" CACHE STRING "Canonical board id '<family>_<token>' (e.g. remora_v10)")
-option(ESC_ENABLE_ESCAPE32_LOG "Build ESCape32 JSON logging adapter" ON)
 option(INFINITY_BUILD_MCU        "Build embedded firmware for MCU targets" ON)
 option(INFINITY_BUILD_HOST_TESTS "Force building host-side unit tests even when cross-compiling" OFF)
 option(EMIT_DEBUG_ARTIFACTS      "Keep ELF/MAP/LST next to firmware.bin" OFF)
-option(INFINITY_EXCLUDE_FIRMWARE "Exclude MCU firmware targets (host-only builds)" OFF)
-option(INF_ESC_RUN_TESTS_DURING_BUILD "Run unit tests automatically during build on host" ON)
+option(INFINITY_BUILD_EXAMPLES   "Build firmware examples" OFF)
+option(INFINITY_EXCLUDE_FIRMWARE "Exclude all MCU firmware targets" OFF)
+set(CORE_BUILD_COMPONENTS "auto" CACHE STRING "Core build components (auto|bootloader_only|firmware_only|both)")
+set_property(CACHE CORE_BUILD_COMPONENTS PROPERTY STRINGS auto bootloader_only firmware_only both)
 
-set(CORE_BUILD_PROFILE "standard" CACHE STRING "Build profile: standard|performance|extreme")
-set_property(CACHE CORE_BUILD_PROFILE PROPERTY STRINGS standard performance extreme)
-message(STATUS "[Infinity-ESC] CORE_BUILD_PROFILE=${CORE_BUILD_PROFILE}")
+set(INF_ESC_PLATFORM_HAL ON CACHE BOOL "Enable Core HAL platform ABI")
+if (NOT INF_ESC_PLATFORM_HAL)
+    message(FATAL_ERROR "INF_ESC_PLATFORM_HAL must be ON for inf_esc_core (Core is HAL-only).")
+endif ()
+add_compile_definitions(INF_ESC_PLATFORM_HAL=1)
 
 # -----------------------------
-# Sources
+# Core build-time selection (modular firmware composition)
 # -----------------------------
-file(GLOB_RECURSE INF_ESC_CORE_SOURCES
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/*.c"
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
-)
+set(INF_ESC_CORE_PIPELINE "motor" CACHE STRING "Core pipeline selection (motor)")
+set(INF_ESC_CORE_BOARD_ENTRY "" CACHE FILEPATH "Board repo CMake entrypoint (board.cmake)")
+option(INF_ESC_CORE_BOOTLOADER "Enable bootloader ABI module (Core)" OFF)
+set(INF_ESC_CORE_BOOTLOADER_BACKEND "stub" CACHE STRING "Bootloader backend (stub|board)")
+set(INF_ESC_CORE_BOOTLOADER_REQUIRED_ROUTE "any" CACHE STRING "Required bootloader route (any|release)")
+set_property(CACHE INF_ESC_CORE_BOOTLOADER_REQUIRED_ROUTE PROPERTY STRINGS any release)
 
-# Exclude GNU inline-asm atomic shim on host (MSVC or non-cross builds)
-if(MSVC OR NOT CMAKE_CROSSCOMPILING)
-  list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/compat/atomic_shim\\.c$")
+#
+
+# Default backend depends on build mode:
+# - MCU build: prefer the low-latency PWM HAL backend by default
+# - Host build: must not depend on board/MCU ABI (default: host_stub)
+if(INFINITY_BUILD_MCU)
+    set(_inf_esc_default_input_backend "pwm")
+    set(_inf_esc_default_adc_input_backend "platform")
+    # Slot-car BLDC motors are sensorless: there are no Hall ICs on
+    # the board. The observer backend (Bhaskara-polynomial PLL on BEMF
+    # samples) is therefore the correct MCU default; the hall backend
+    # remains selectable for any non-slot-car target that does ship
+    # Hall sensors.
+    set(_inf_esc_default_sensors_backend "observer")
+    set(_inf_esc_default_board_backend "platform")
+else()
+    set(_inf_esc_default_input_backend "host_stub")
+    set(_inf_esc_default_adc_input_backend "host_stub")
+    set(_inf_esc_default_sensors_backend "observer_stub")
+    set(_inf_esc_default_board_backend "host_stub")
 endif()
 
-# -----------------------------
-# Deterministic HAL selection (phase 1)
-# -----------------------------
-# Remove all HALs from the globbed list up front to avoid accidental doubles.
-list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_compat_shim\\.cpp$")
-list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_stm32\\.cpp$")
-list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_at32f421\\.cpp$")
-list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_host_adc_stub\\.cpp$")
-list(FILTER INF_ESC_CORE_SOURCES EXCLUDE REGEX ".*/src/hw/hal_host_time_stub\\.cpp$")
+set(INF_ESC_CORE_INPUT_BACKEND "${_inf_esc_default_input_backend}" CACHE STRING "Motor input backend (dshot|pwm|can|host_stub)")
+set(INF_ESC_CORE_DSHOT_RATE "600" CACHE STRING "DShot rate for dshot backend (150|300|600)")
+set(INF_ESC_CORE_ADC_INPUT_BACKEND "${_inf_esc_default_adc_input_backend}" CACHE STRING "ADC input backend (platform|host_stub)")
+set(INF_ESC_CORE_SENSORS_BACKEND "${_inf_esc_default_sensors_backend}" CACHE STRING "Motor sensors backend (hall|observer|observer_stub)")
+set(INF_ESC_CORE_BOARD_BACKEND "${_inf_esc_default_board_backend}" CACHE STRING "Board backend (platform|host_stub)")
+set(INF_ESC_CORE_SAFETY_BACKEND "enabled" CACHE STRING "Safety backend (enabled|noop)")
 
-# Host detection heuristic
-set(_INF_HOST_BUILD OFF)
-if(NOT CMAKE_CROSSCOMPILING OR INFINITY_EXCLUDE_FIRMWARE)
-  set(_INF_HOST_BUILD ON)
+# --- Safety wiring profile (master flag for inner-loop safety + detectors) ---
+#
+# The inner orchestrator's safety wiring is governed by two compile-time
+# flags: INF_ESC_CORE_ENABLE_SAFETY (event ring + state) and
+# INF_ESC_CORE_ENABLE_SAFETY_DETECTORS (vbus / hardware-trip publishers).
+# Mismatched combinations are easy to create by accident — for example
+# detectors ON without the event ring would publish into thin air.
+#
+# INF_ESC_CORE_SAFETY_PROFILE selects a coherent combination in one place
+# and is enforced here at the project root so any sub-target sees the
+# resolved values. Profile values:
+#   "core_baseline" (default): SAFETY=ON, DETECTORS=ON. Core operates
+#       alone with the selected platform HAL and provides a baseline
+#       brownout / hardware-trip cutoff path. Recommended for any build
+#       that does not bring an external control extension.
+#   "extension_driven": SAFETY=ON, DETECTORS=OFF. The event ring stays so
+#       an external control extension can publish events into it, but
+#       Core does not run its own detectors — the extension owns
+#       brownout / brake policy with its own thresholds and ramp
+#       behaviour.
+#   "disabled": SAFETY=OFF, DETECTORS=OFF. No safety wiring at all
+#       (host-only test builds, smoke compile checks).
+#   "custom": leave INF_ESC_CORE_ENABLE_SAFETY and
+#       INF_ESC_CORE_ENABLE_SAFETY_DETECTORS untouched so the caller can
+#       tune them independently. Choose this only if you know exactly
+#       what combination you want.
+set(INF_ESC_CORE_SAFETY_PROFILE "core_baseline" CACHE STRING
+        "Safety wiring profile (core_baseline | extension_driven | disabled | custom).")
+set_property(CACHE INF_ESC_CORE_SAFETY_PROFILE PROPERTY STRINGS
+        core_baseline extension_driven disabled custom)
+
+if (INF_ESC_CORE_SAFETY_PROFILE STREQUAL "core_baseline")
+    set(INF_ESC_CORE_ENABLE_SAFETY ON CACHE BOOL "Safety event ring + state" FORCE)
+    set(INF_ESC_CORE_ENABLE_SAFETY_DETECTORS ON CACHE BOOL "Safety detectors in inner loop" FORCE)
+elseif (INF_ESC_CORE_SAFETY_PROFILE STREQUAL "extension_driven")
+    set(INF_ESC_CORE_ENABLE_SAFETY ON CACHE BOOL "Safety event ring + state" FORCE)
+    set(INF_ESC_CORE_ENABLE_SAFETY_DETECTORS OFF CACHE BOOL "Safety detectors in inner loop" FORCE)
+elseif (INF_ESC_CORE_SAFETY_PROFILE STREQUAL "disabled")
+    set(INF_ESC_CORE_ENABLE_SAFETY OFF CACHE BOOL "Safety event ring + state" FORCE)
+    set(INF_ESC_CORE_ENABLE_SAFETY_DETECTORS OFF CACHE BOOL "Safety detectors in inner loop" FORCE)
+elseif (INF_ESC_CORE_SAFETY_PROFILE STREQUAL "custom")
+    if (NOT DEFINED INF_ESC_CORE_ENABLE_SAFETY)
+        set(INF_ESC_CORE_ENABLE_SAFETY ON CACHE BOOL "Safety event ring + state")
+    endif ()
+    if (NOT DEFINED INF_ESC_CORE_ENABLE_SAFETY_DETECTORS)
+        set(INF_ESC_CORE_ENABLE_SAFETY_DETECTORS ON CACHE BOOL "Safety detectors in inner loop")
+    endif ()
+else ()
+    message(FATAL_ERROR
+            "Unsupported INF_ESC_CORE_SAFETY_PROFILE: '${INF_ESC_CORE_SAFETY_PROFILE}' "
+            "(allowed: core_baseline, extension_driven, disabled, custom).")
+endif ()
+
+# Reject the dangerous combination DETECTORS=ON + SAFETY=OFF: detectors
+# would publish events into a non-existent ring. Enforced at the root so
+# every consumer sees the failure at configure time.
+if (INF_ESC_CORE_ENABLE_SAFETY_DETECTORS AND NOT INF_ESC_CORE_ENABLE_SAFETY)
+    message(FATAL_ERROR
+            "INF_ESC_CORE_ENABLE_SAFETY_DETECTORS=ON requires INF_ESC_CORE_ENABLE_SAFETY=ON. "
+            "Detectors publish events into the safety ring; turning the ring off while "
+            "leaving detectors on is a build configuration bug. Use "
+            "INF_ESC_CORE_SAFETY_PROFILE to set a coherent combination.")
+endif ()
+
+option(INF_ESC_CORE_OUTER_WATCHDOG "Enable outer watchdog loop module" ON)
+set(INF_ESC_CORE_OUTER_WATCHDOG_MAX_EVENTS "16" CACHE STRING
+        "Max safety events drained per tick when outer watchdog is enabled (0 = drain all).")
+if (NOT INF_ESC_CORE_OUTER_WATCHDOG_MAX_EVENTS MATCHES "^[0-9]+$")
+    message(FATAL_ERROR
+            "INF_ESC_CORE_OUTER_WATCHDOG_MAX_EVENTS must be a non-negative integer.")
+endif ()
+set(INF_ESC_CORE_WATCHDOG_CAPTURE_CAPACITY "64" CACHE STRING
+        "UnifiedState capture ring capacity when INF_ESC_CORE_WATCHDOG_SINK=capture.")
+if (NOT INF_ESC_CORE_WATCHDOG_CAPTURE_CAPACITY MATCHES "^[1-9][0-9]*$")
+    message(FATAL_ERROR
+            "INF_ESC_CORE_WATCHDOG_CAPTURE_CAPACITY must be a positive integer.")
+endif ()
+if(INFINITY_BUILD_MCU)
+    set(_inf_esc_default_watchdog_sink "local")
+else()
+    set(_inf_esc_default_watchdog_sink "null")
+endif()
+set(INF_ESC_CORE_WATCHDOG_SINK "${_inf_esc_default_watchdog_sink}" CACHE STRING
+        "Watchdog sink backend (local|null|capture)")
+set_property(CACHE INF_ESC_CORE_WATCHDOG_SINK PROPERTY STRINGS local null capture)
+option(INF_ESC_CORE_MOTOR_TRACE "Enable motor determinism trace module" OFF)
+if(INFINITY_BUILD_MCU)
+    set(_inf_esc_default_motor_trace_sink "local")
+else()
+    set(_inf_esc_default_motor_trace_sink "null")
+endif()
+set(INF_ESC_CORE_MOTOR_TRACE_SINK "${_inf_esc_default_motor_trace_sink}" CACHE STRING
+        "Motor trace sink backend (local|null|unified_state)")
+set_property(CACHE INF_ESC_CORE_MOTOR_TRACE_SINK PROPERTY STRINGS local null unified_state)
+option(INF_ESC_CORE_MOTOR_SENSORS_OVERRIDE "Override Core motor sensors selection" OFF)
+
+# Motor sensors unified API revision gate.
+# rev1: sector_0_5 + flags only (legacy override compatibility)
+# rev2: adds angle_q16 + angle_valid
+if (NOT DEFINED INF_ESC_CORE_MOTOR_SENSORS_API_REV)
+    if (DEFINED INF_ESC_CORE_MOTOR_SENSORS_OVERRIDE AND INF_ESC_CORE_MOTOR_SENSORS_OVERRIDE)
+        set(_inf_esc_default_motor_sensors_api_rev "1")
+    else ()
+        set(_inf_esc_default_motor_sensors_api_rev "2")
+    endif ()
+    set(INF_ESC_CORE_MOTOR_SENSORS_API_REV "${_inf_esc_default_motor_sensors_api_rev}" CACHE STRING
+            "Motor sensors unified API revision (1|2)")
+    unset(_inf_esc_default_motor_sensors_api_rev)
+endif ()
+set_property(CACHE INF_ESC_CORE_MOTOR_SENSORS_API_REV PROPERTY STRINGS 1 2)
+if (NOT INF_ESC_CORE_MOTOR_SENSORS_API_REV STREQUAL "1"
+        AND NOT INF_ESC_CORE_MOTOR_SENSORS_API_REV STREQUAL "2")
+    message(FATAL_ERROR "Unsupported INF_ESC_CORE_MOTOR_SENSORS_API_REV: ${INF_ESC_CORE_MOTOR_SENSORS_API_REV} (allowed: 1, 2)")
+endif ()
+add_compile_definitions(INF_ESC_CORE_MOTOR_SENSORS_API_REV=${INF_ESC_CORE_MOTOR_SENSORS_API_REV})
+
+# Motor commutation / scheme selection.
+# Core provides 6-step. External providers may extend via the extension hook.
+set(INF_ESC_CORE_MOTOR_SCHEME "6step" CACHE STRING "Motor scheme (6step)")
+
+# Force host-safe backend when MCU build is disabled.
+if(NOT INFINITY_BUILD_MCU AND INF_ESC_CORE_INPUT_BACKEND STREQUAL "dshot")
+    message(STATUS "INFINITY_BUILD_MCU=OFF: forcing INF_ESC_CORE_INPUT_BACKEND=host_stub to avoid board/MCU ABI dependency.")
+    set(INF_ESC_CORE_INPUT_BACKEND "host_stub" CACHE STRING "Motor input backend (dshot|pwm|can|host_stub)" FORCE)
 endif()
 
-# For host/CI builds we add the shims explicitly and ONLY here.
-# For MCU builds we add vendor HAL later (after overlay resolves ESC_MCU).
-if(_INF_HOST_BUILD)
-  set(_HAL_SHIM         "${CMAKE_CURRENT_SOURCE_DIR}/src/hw/hal_compat_shim.cpp")
-  set(_HAL_HOST_ADC     "${CMAKE_CURRENT_SOURCE_DIR}/src/hw/hal_host_adc_stub.cpp")
-  set(_HAL_HOST_TIME    "${CMAKE_CURRENT_SOURCE_DIR}/src/hw/hal_host_time_stub.cpp")
-
-  foreach(_f IN LISTS _HAL_SHIM _HAL_HOST_ADC _HAL_HOST_TIME)
-    if(NOT EXISTS "${_f}")
-      message(FATAL_ERROR "Host build requires ${_f} but it was not found.")
-    endif()
-  endforeach()
-
-  message(STATUS "[Infinity-ESC] HAL (host): ${_HAL_SHIM}, ${_HAL_HOST_ADC}, ${_HAL_HOST_TIME}")
-  list(APPEND INF_ESC_CORE_SOURCES "${_HAL_SHIM}" "${_HAL_HOST_ADC}" "${_HAL_HOST_TIME}")
-  add_definitions(-DINF_ESC_HOST_BUILD=1)
+if(NOT INFINITY_BUILD_MCU AND INF_ESC_CORE_ADC_INPUT_BACKEND STREQUAL "platform")
+    message(STATUS "INFINITY_BUILD_MCU=OFF: forcing INF_ESC_CORE_ADC_INPUT_BACKEND=host_stub to avoid board/MCU ABI dependency.")
+    set(INF_ESC_CORE_ADC_INPUT_BACKEND "host_stub" CACHE STRING "ADC input backend (platform|host_stub)" FORCE)
 endif()
 
+option(INF_ESC_CORE_HOST_PROVIDES_PLATFORM_HAL
+        "Host build supplies the platform HAL via test mocks; allows non-stub sensor backends without an MCU board."
+        OFF)
+
+if(NOT INFINITY_BUILD_MCU AND NOT INF_ESC_CORE_HOST_PROVIDES_PLATFORM_HAL AND NOT INF_ESC_CORE_SENSORS_BACKEND STREQUAL "observer_stub")
+    message(STATUS "INFINITY_BUILD_MCU=OFF: forcing INF_ESC_CORE_SENSORS_BACKEND=observer_stub to avoid board/MCU ABI dependency.")
+    set(INF_ESC_CORE_SENSORS_BACKEND "observer_stub" CACHE STRING "Motor sensors backend (hall|observer|observer_stub)" FORCE)
+endif()
+
+if(NOT INFINITY_BUILD_MCU AND INF_ESC_CORE_BOARD_BACKEND STREQUAL "platform")
+    message(STATUS "INFINITY_BUILD_MCU=OFF: forcing INF_ESC_CORE_BOARD_BACKEND=host_stub to avoid board/MCU ABI dependency.")
+    set(INF_ESC_CORE_BOARD_BACKEND "host_stub" CACHE STRING "Board backend (platform|host_stub)" FORCE)
+endif()
+
+unset(_inf_esc_default_input_backend)
+unset(_inf_esc_default_adc_input_backend)
+unset(_inf_esc_default_sensors_backend)
+unset(_inf_esc_default_board_backend)
+unset(_inf_esc_default_watchdog_sink)
+unset(_inf_esc_default_motor_trace_sink)
+
+# Sensorless startup module selection (compile-time, optional).
+option(INF_ESC_CORE_STARTUP_SENSORLESS "Enable sensorless startup module (Core)" OFF)
+
 # -----------------------------
-# Core library
+# Core library target
 # -----------------------------
-add_library(inf_esc_core ${INF_ESC_CORE_SOURCES})
+add_library(inf_esc_core STATIC)
 
 target_include_directories(inf_esc_core
         PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/boards>
-        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
-# Silence builtin type-mismatch warnings for our bare-metal shim
-get_target_property(_shim_srcs inf_esc_core SOURCES)
-foreach(_s ${_shim_srcs})
-  if(_s MATCHES ".*/src/compat/atomic_shim\\.c$")
-    set_source_files_properties(${_s} PROPERTIES
-            COMPILE_OPTIONS
-            "$<$<OR:$<C_COMPILER_ID:GNU>,$<C_COMPILER_ID:Clang>,$<C_COMPILER_ID:AppleClang>>:-Wno-builtin-declaration-mismatch>"
+# -----------------------------
+# Common embedded-friendly compile options
+# -----------------------------
+target_compile_options(inf_esc_core
+        PRIVATE
+        $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>
+        $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>
+        $<$<COMPILE_LANGUAGE:C>:-ffunction-sections>
+        $<$<COMPILE_LANGUAGE:C>:-fdata-sections>
+        $<$<COMPILE_LANGUAGE:CXX>:-ffunction-sections>
+        $<$<COMPILE_LANGUAGE:CXX>:-fdata-sections>
+)
+
+set_target_properties(inf_esc_core PROPERTIES
+        LINKER_LANGUAGE CXX
+)
+
+# -----------------------------
+# Board selection (early hook registration)
+# -----------------------------
+# Board entrypoints may include provider hook files that define
+# inf_esc_extend_motor_* CMake functions used by motor sub-modules.
+add_subdirectory(src/board)
+
+# Resolve component policy after board selection variables are applied.
+set(_core_default_build_components "${CORE_BUILD_COMPONENTS}")
+if(_core_default_build_components STREQUAL "" OR _core_default_build_components STREQUAL "auto")
+  if(DEFINED INFINITY_EXCLUDE_FIRMWARE AND INFINITY_EXCLUDE_FIRMWARE)
+    set(_core_default_build_components "bootloader_only")
+  elseif(INF_ESC_CORE_BOOTLOADER)
+    set(_core_default_build_components "both")
+  else()
+    set(_core_default_build_components "firmware_only")
+  endif()
+endif()
+
+if(NOT _core_default_build_components STREQUAL "bootloader_only"
+    AND NOT _core_default_build_components STREQUAL "firmware_only"
+    AND NOT _core_default_build_components STREQUAL "both")
+  message(FATAL_ERROR
+          "CORE_BUILD_COMPONENTS is invalid: ${_core_default_build_components}. "
+          "Allowed values: bootloader_only, firmware_only, both.")
+endif()
+
+if(_core_default_build_components STREQUAL "bootloader_only")
+  set(CORE_BUILD_BOOTLOADER_ARTIFACTS ON CACHE BOOL "Build bootloader image artifacts in Core." FORCE)
+  set(CORE_BUILD_FIRMWARE_ARTIFACTS OFF CACHE BOOL "Build firmware image artifacts in Core." FORCE)
+elseif(_core_default_build_components STREQUAL "both")
+  set(CORE_BUILD_BOOTLOADER_ARTIFACTS ON CACHE BOOL "Build bootloader image artifacts in Core." FORCE)
+  set(CORE_BUILD_FIRMWARE_ARTIFACTS ON CACHE BOOL "Build firmware image artifacts in Core." FORCE)
+else()
+  set(CORE_BUILD_BOOTLOADER_ARTIFACTS OFF CACHE BOOL "Build bootloader image artifacts in Core." FORCE)
+  set(CORE_BUILD_FIRMWARE_ARTIFACTS ON CACHE BOOL "Build firmware image artifacts in Core." FORCE)
+endif()
+
+set(CORE_BUILD_COMPONENTS "${_core_default_build_components}"
+  CACHE STRING "Core build components (auto|bootloader_only|firmware_only|both)" FORCE)
+set(INF_ESC_CORE_BOOTLOADER ${CORE_BUILD_BOOTLOADER_ARTIFACTS}
+  CACHE BOOL "Enable bootloader ABI module (Core)" FORCE)
+if(CORE_BUILD_FIRMWARE_ARTIFACTS)
+  set(INFINITY_EXCLUDE_FIRMWARE OFF CACHE BOOL "Exclude all MCU firmware targets" FORCE)
+else()
+  set(INFINITY_EXCLUDE_FIRMWARE ON CACHE BOOL "Exclude all MCU firmware targets" FORCE)
+endif()
+unset(_core_default_build_components)
+
+# -----------------------------
+# Pipeline selection
+# -----------------------------
+if(INF_ESC_CORE_PIPELINE STREQUAL "motor")
+    add_subdirectory(src/loop/inner/pipeline/motor)
+
+    target_link_libraries(inf_esc_core PRIVATE inf_esc_core_motor_pipeline)
+
+    # Motor pipeline must provide:
+    # - inf_esc_core_motor_input_obj  (one TU selected)
+    # - inf_esc_core_motor_scheme_obj (one TU selected)
+    target_sources(inf_esc_core PRIVATE
+            $<TARGET_OBJECTS:inf_esc_core_motor_pipeline_obj>
+            $<TARGET_OBJECTS:inf_esc_core_motor_input_obj>
+            $<TARGET_OBJECTS:inf_esc_core_motor_sensors_obj>
+            $<TARGET_OBJECTS:inf_esc_core_motor_scheme_obj>
+            $<TARGET_OBJECTS:inf_esc_core_motor_control_obj>
+            $<TARGET_OBJECTS:inf_esc_core_motor_modulation_obj>
+            $<TARGET_OBJECTS:inf_esc_core_motor_apply_actuation_obj>
+            $<TARGET_OBJECTS:inf_esc_core_motor_startup_obj>
     )
-  endif()
-endforeach()
-
-# -----------------------------
-# Optional log adapter
-# -----------------------------
-if(ESC_ENABLE_ESCAPE32_LOG)
-  set(_LOG_ADAPTER_SRC "${CMAKE_CURRENT_SOURCE_DIR}/src/telemetry/log_adapter.cpp")
-  if(EXISTS "${_LOG_ADAPTER_SRC}")
-    target_sources(inf_esc_core PRIVATE "${_LOG_ADAPTER_SRC}")
-    target_compile_definitions(inf_esc_core PUBLIC ESC_HAVE_ESCAPE32_LOG=1)
-    message(STATUS "[Infinity-ESC] log_adapter.cpp added")
-  else()
-    message(WARNING "ESC_ENABLE_ESCAPE32_LOG=ON but ${_LOG_ADAPTER_SRC} not found; disabling")
-    target_compile_definitions(inf_esc_core PUBLIC ESC_HAVE_ESCAPE32_LOG=0)
-  endif()
-else()
-  target_compile_definitions(inf_esc_core PUBLIC ESC_HAVE_ESCAPE32_LOG=0)
-endif()
-
-# ---- Profile flags ----
-if(CORE_BUILD_PROFILE STREQUAL "performance")
-  target_compile_definitions(inf_esc_core PUBLIC INF_ESC_PROFILE_PERF=1)
-elseif(CORE_BUILD_PROFILE STREQUAL "extreme")
-  target_compile_definitions(inf_esc_core PUBLIC INF_ESC_PROFILE_PERF=1 INF_ESC_FAST_MATH=1)
-endif()
-
-# -----------------------------
-# Board / overlay (MCU only)
-# -----------------------------
-if(INFINITY_BUILD_MCU AND NOT INFINITY_EXCLUDE_FIRMWARE AND NOT _INF_HOST_BUILD)
-
-  if(ESC_BOARD STREQUAL "")
-    message(FATAL_ERROR
-            "ESC_BOARD is not set. Pass -DESC_BOARD=<family>_<token>, e.g. -DESC_BOARD=remora_v10.")
-  endif()
-
-  if(ESC_BOARD MATCHES "^([A-Za-z0-9]+)_([A-Za-z0-9]+)$")
-    string(REGEX REPLACE "^([A-Za-z0-9]+)_([A-Za-z0-9]+)$" "\\1" ESC_BOARD_FAMILY "${ESC_BOARD}")
-    string(REGEX REPLACE "^([A-Za-z0-9]+)_([A-Za-z0-9]+)$" "\\2" ESC_BOARD_TOKEN  "${ESC_BOARD}")
-  else()
-    message(FATAL_ERROR "ESC_BOARD='${ESC_BOARD}' must be canonical '<family>_<token>'")
-  endif()
-
-  message(STATUS "[Infinity-ESC] Board resolved: ${ESC_BOARD_FAMILY}/${ESC_BOARD_TOKEN}")
-
-  set(_OVERLAY_PATH "${CMAKE_CURRENT_SOURCE_DIR}/boards/${ESC_BOARD_FAMILY}/${ESC_BOARD_TOKEN}/overlay.cmake")
-  if(EXISTS "${_OVERLAY_PATH}")
-    include("${_OVERLAY_PATH}")
-    message(STATUS "[Infinity-ESC] Overlay included: ${_OVERLAY_PATH}")
-  else()
-    message(FATAL_ERROR "Overlay missing for board ${ESC_BOARD}")
-  endif()
-
-  if(NOT DEFINED ESC_MCU OR ESC_MCU STREQUAL "")
-    message(FATAL_ERROR "Overlay did not define ESC_MCU for ${ESC_BOARD}")
-  endif()
-
-  # Deterministic HAL selection (phase 2): add exactly one vendor HAL now.
-  if(ESC_MCU STREQUAL "at32f421")
-    set(_HAL_VENDOR "${CMAKE_CURRENT_SOURCE_DIR}/src/hw/hal_at32f421.cpp")
-  else()
-    set(_HAL_VENDOR "${CMAKE_CURRENT_SOURCE_DIR}/src/hw/hal_stm32.cpp")
-  endif()
-
-  if(EXISTS "${_HAL_VENDOR}")
-    message(STATUS "[Infinity-ESC] HAL (MCU): ${_HAL_VENDOR}")
-    target_sources(inf_esc_core PRIVATE "${_HAL_VENDOR}")
-  else()
-    message(FATAL_ERROR "Vendor HAL source not found: ${_HAL_VENDOR}")
-  endif()
-
-  # Board macros & version defines (MCU only)
-  string(TOUPPER "${ESC_BOARD_FAMILY}" _FAM_UP)
-  string(TOUPPER "${ESC_BOARD_TOKEN}"  _TOK_UP)
-  target_compile_definitions(inf_esc_core PUBLIC
-          "ESC_BOARD_${_FAM_UP}_${_TOK_UP}"
-          "inf_esc_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}"
-          "inf_esc_VERSION_MINOR=${PROJECT_VERSION_MINOR}"
-          "inf_esc_VERSION_PATCH=${PROJECT_VERSION_PATCH}"
-  )
-else()
-  # Host builds: still export version defines
-  target_compile_definitions(inf_esc_core PUBLIC
-          "inf_esc_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}"
-          "inf_esc_VERSION_MINOR=${PROJECT_VERSION_MINOR}"
-          "inf_esc_VERSION_PATCH=${PROJECT_VERSION_PATCH}"
-  )
-  message(STATUS "[Infinity-ESC] Host build: skipping overlay logic.")
-endif()
-
-# -----------------------------
-# Link & atomic handling
-# -----------------------------
-if(NOT MSVC)
-  target_link_libraries(inf_esc_core PUBLIC m)
-endif()
-
-set(_ARM_EABI FALSE)
-if(CMAKE_C_COMPILER MATCHES "arm-none-eabi" OR CMAKE_CXX_COMPILER MATCHES "arm-none-eabi")
-  set(_ARM_EABI TRUE)
-endif()
-
-option(INF_ESC_FORCE_ATOMIC_SHIM "Force using built-in atomic shim instead of libatomic" ${_ARM_EABI})
-
-if(CMAKE_CROSSCOMPILING AND (INF_ESC_FORCE_ATOMIC_SHIM OR _ARM_EABI))
-  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/compat/atomic_shim.c")
-    target_sources(inf_esc_core PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/compat/atomic_shim.c")
-  endif()
-  target_compile_definitions(inf_esc_core PUBLIC INF_ESC_ATOMIC_SHIM=1)
-  message(STATUS "[Infinity-ESC] Atomic: using built-in shim")
-else()
-  include(CheckLibraryExists)
-  check_library_exists(atomic __atomic_store "" HAVE_LIBATOMIC)
-  if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND HAVE_LIBATOMIC)
-    target_link_libraries(inf_esc_core PUBLIC atomic)
-    message(STATUS "[Infinity-ESC] Atomic: linking libatomic")
-  else()
-    message(STATUS "[Infinity-ESC] Atomic: not linking libatomic (not needed or unavailable)")
-  endif()
-endif()
-
-# -----------------------------
-# Repro flags
-# -----------------------------
-function(inf_apply_repro_flags tgt)
-  set(REPRO_FLAGS "$ENV{REPRO_FLAGS}")
-  if(REPRO_FLAGS)
-    separate_arguments(REPRO_FLAGS_LIST NATIVE_COMMAND "${REPRO_FLAGS}")
-    message(STATUS "[Infinity-ESC] REPRO_FLAGS → ${tgt}: ${REPRO_FLAGS}")
-    target_compile_options(${tgt} PUBLIC ${REPRO_FLAGS_LIST})
-    target_link_options(${tgt} PUBLIC ${REPRO_FLAGS_LIST})
-  endif()
-endfunction()
-inf_apply_repro_flags(inf_esc_core)
-
-# -----------------------------
-# Tests
-# -----------------------------
-include(CTest)
-if(CMAKE_CROSSCOMPILING)
-  set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
-endif()
-
-if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
-  enable_testing()
-  file(GLOB TEST_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cpp")
-  add_custom_target(inf_core_tests ALL DEPENDS)
-  set(_TEST_TARGETS)
-  foreach(TS ${TEST_SOURCES})
-    get_filename_component(TNAME "${TS}" NAME_WE)
-    add_executable(${TNAME} ${TS})
-    target_link_libraries(${TNAME} PRIVATE inf_esc_core)
-    if(NOT MSVC)
-      target_link_libraries(${TNAME} PRIVATE m)
+    if(INF_ESC_CORE_MOTOR_TRACE)
+        target_sources(inf_esc_core PRIVATE
+                $<TARGET_OBJECTS:inf_esc_core_motor_trace_obj>
+        )
     endif()
-    add_test(NAME ${TNAME} COMMAND $<TARGET_FILE:${TNAME}>)
-    add_dependencies(inf_core_tests ${TNAME})
-    list(APPEND _TEST_TARGETS ${TNAME})
-  endforeach()
-  if(INF_ESC_RUN_TESTS_DURING_BUILD)
-    add_custom_target(check ALL
-            COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure -C $<CONFIG> --timeout 120
-            DEPENDS ${_TEST_TARGETS}
-            WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
-            COMMENT "Running unit tests with ctest (output on failure)"
-    )
-  endif()
 else()
-  message(STATUS "[Infinity-ESC] Skipping unit tests (BUILD_TESTING=OFF or cross-compiling).")
+    message(FATAL_ERROR "Unsupported INF_ESC_CORE_PIPELINE for Core: ${INF_ESC_CORE_PIPELINE}")
+endif()
+
+# -----------------------------
+# Common infra selection
+# -----------------------------
+add_subdirectory(src/bootloader)
+add_subdirectory(src/bootstrap)
+add_subdirectory(src/loop/common/adc/input)
+add_subdirectory(src/loop/common/safety)
+if(INF_ESC_CORE_OUTER_WATCHDOG)
+    add_subdirectory(src/loop/outer/watchdog)
+endif()
+
+target_sources(inf_esc_core PRIVATE
+        $<TARGET_OBJECTS:inf_esc_core_bootstrap_obj>
+        $<TARGET_OBJECTS:inf_esc_core_board_obj>
+        $<TARGET_OBJECTS:inf_esc_core_adc_input_obj>
+        $<TARGET_OBJECTS:inf_esc_core_safety_obj>
+)
+
+if(INF_ESC_CORE_OUTER_WATCHDOG)
+    target_sources(inf_esc_core PRIVATE
+            $<TARGET_OBJECTS:inf_esc_core_watchdog_obj>
+    )
+endif()
+
+if(INF_ESC_CORE_BOOTLOADER)
+    target_sources(inf_esc_core PRIVATE
+            $<TARGET_OBJECTS:inf_esc_core_bootloader_obj>
+    )
+endif()
+
+inf_esc_core_bootstrap_validate()
+inf_esc_core_bootloader_validate()
+
+# -----------------------------
+# Inner loop composition
+# -----------------------------
+add_subdirectory(src/loop/inner)
+
+# Inner loop must provide:
+# - inf_esc_core_inner_loop_obj
+target_sources(inf_esc_core PRIVATE
+        $<TARGET_OBJECTS:inf_esc_core_inner_loop_obj>
+)
+
+# -----------------------------
+# libatomic guard (size and speed)
+# -----------------------------
+function(inf_esc_core_fail_on_libatomic)
+    set(_vars
+            CMAKE_C_IMPLICIT_LINK_LIBRARIES
+            CMAKE_CXX_IMPLICIT_LINK_LIBRARIES
+            CMAKE_C_STANDARD_LIBRARIES
+            CMAKE_CXX_STANDARD_LIBRARIES
+    )
+
+    foreach(_var IN LISTS _vars)
+        if(DEFINED ${_var})
+            foreach(_item IN LISTS ${_var})
+                if(_item STREQUAL "-latomic"
+                        OR _item STREQUAL "atomic"
+                        OR _item STREQUAL "libatomic"
+                        OR _item MATCHES "libatomic\\.a$"
+                        OR _item MATCHES "libatomic\\.so$")
+                    message(FATAL_ERROR "libatomic is not allowed in Core. ${_var} includes '${_item}'.")
+                endif()
+            endforeach()
+        endif()
+    endforeach()
+
+    get_target_property(_link_libs inf_esc_core LINK_LIBRARIES)
+    if(_link_libs AND NOT _link_libs STREQUAL "LINK_LIBRARIES-NOTFOUND")
+        foreach(_item IN LISTS _link_libs)
+            if(_item STREQUAL "atomic" OR _item STREQUAL "libatomic")
+                message(FATAL_ERROR "libatomic is not allowed in Core. inf_esc_core links '${_item}'.")
+            endif()
+        endforeach()
+    endif()
+
+    get_target_property(_link_opts inf_esc_core LINK_OPTIONS)
+    if(_link_opts AND NOT _link_opts STREQUAL "LINK_OPTIONS-NOTFOUND")
+        foreach(_item IN LISTS _link_opts)
+            if(_item STREQUAL "-latomic"
+                    OR _item MATCHES "libatomic\\.a$"
+                    OR _item MATCHES "libatomic\\.so$")
+                message(FATAL_ERROR "libatomic is not allowed in Core. inf_esc_core link option '${_item}'.")
+            endif()
+        endforeach()
+    endif()
+endfunction()
+
+inf_esc_core_fail_on_libatomic()
+
+# -----------------------------
+# Diagnostics
+# -----------------------------
+set(_inf_esc_input_summary "${INF_ESC_CORE_INPUT_BACKEND}")
+if (INF_ESC_CORE_INPUT_BACKEND STREQUAL "dshot")
+    set(_inf_esc_input_summary "${INF_ESC_CORE_INPUT_BACKEND}@${INF_ESC_CORE_DSHOT_RATE}")
+endif ()
+
+message(STATUS "INF_ESC_CORE_PIPELINE      = ${INF_ESC_CORE_PIPELINE}")
+message(STATUS "INF_ESC_CORE_INPUT         = ${_inf_esc_input_summary}")
+message(STATUS "INF_ESC_CORE_ADC_INPUT_BACKEND = ${INF_ESC_CORE_ADC_INPUT_BACKEND}")
+message(STATUS "INF_ESC_CORE_SAFETY_BACKEND    = ${INF_ESC_CORE_SAFETY_BACKEND}")
+message(STATUS "INF_ESC_CORE_SAFETY_PROFILE    = ${INF_ESC_CORE_SAFETY_PROFILE} "
+        "(SAFETY=${INF_ESC_CORE_ENABLE_SAFETY}, DETECTORS=${INF_ESC_CORE_ENABLE_SAFETY_DETECTORS})")
+message(STATUS "INF_ESC_CORE_OUTER_WATCHDOG    = ${INF_ESC_CORE_OUTER_WATCHDOG}")
+message(STATUS "INF_ESC_CORE_WATCHDOG_SINK     = ${INF_ESC_CORE_WATCHDOG_SINK}")
+if (INF_ESC_CORE_WATCHDOG_SINK STREQUAL "capture")
+    message(STATUS "INF_ESC_CORE_WATCHDOG_CAPTURE_CAPACITY = ${INF_ESC_CORE_WATCHDOG_CAPTURE_CAPACITY}")
+endif ()
+message(STATUS "INF_ESC_CORE_MOTOR_TRACE       = ${INF_ESC_CORE_MOTOR_TRACE}")
+message(STATUS "INF_ESC_CORE_MOTOR_TRACE_SINK  = ${INF_ESC_CORE_MOTOR_TRACE_SINK}")
+message(STATUS "INF_ESC_CORE_SENSORS_BACKEND   = ${INF_ESC_CORE_SENSORS_BACKEND}")
+message(STATUS "INF_ESC_CORE_MOTOR_SENSORS_API_REV = ${INF_ESC_CORE_MOTOR_SENSORS_API_REV}")
+message(STATUS "INF_ESC_CORE_BOARD_BACKEND     = ${INF_ESC_CORE_BOARD_BACKEND}")
+message(STATUS "INF_ESC_CORE_STARTUP_SENSORLESS = ${INF_ESC_CORE_STARTUP_SENSORLESS}")
+message(STATUS "INF_ESC_CORE_BOARD_ENTRY       = ${INF_ESC_CORE_BOARD_ENTRY}")
+message(STATUS "INF_ESC_CORE_MOTOR_SCHEME  = ${INF_ESC_CORE_MOTOR_SCHEME}")
+message(STATUS "INF_ESC_CORE_BOOTLOADER    = ${INF_ESC_CORE_BOOTLOADER}")
+message(STATUS "INF_ESC_CORE_BOOTLOADER_BACKEND = ${INF_ESC_CORE_BOOTLOADER_BACKEND}")
+message(STATUS "INF_ESC_CORE_BOOTLOADER_REQUIRED_ROUTE = ${INF_ESC_CORE_BOOTLOADER_REQUIRED_ROUTE}")
+message(STATUS "INF_ESC_CORE_BOOTSTRAP_BACKEND = ${INF_ESC_CORE_BOOTSTRAP_BACKEND}")
+message(STATUS "INF_ESC_PLATFORM_HAL = ${INF_ESC_PLATFORM_HAL}")
+message(STATUS "INFINITY_BUILD_MCU    = ${INFINITY_BUILD_MCU}")
+message(STATUS "EMIT_DEBUG_ARTIFACTS  = ${EMIT_DEBUG_ARTIFACTS}")
+
+# -----------------------------
+# Linked-in object libraries (compiled into inf_esc_core). Conditional
+# modules are flagged so it is obvious from configure output which TUs
+# end up in the static archive for this build.
+# -----------------------------
+message(STATUS "")
+message(STATUS "Linked-in object libraries (compiled into inf_esc_core):")
+message(STATUS "  Foundation:")
+message(STATUS "    inf_esc_core_board_obj             (backend: ${INF_ESC_CORE_BOARD_BACKEND})")
+message(STATUS "    inf_esc_core_bootstrap_obj         (backend: ${INF_ESC_CORE_BOOTSTRAP_BACKEND})")
+message(STATUS "    inf_esc_core_safety_obj            (backend: ${INF_ESC_CORE_SAFETY_BACKEND}, profile: ${INF_ESC_CORE_SAFETY_PROFILE})")
+message(STATUS "    inf_esc_core_adc_input_obj         (backend: ${INF_ESC_CORE_ADC_INPUT_BACKEND})")
+message(STATUS "    inf_esc_core_inner_loop_obj")
+if (INF_ESC_CORE_BOOTLOADER)
+    message(STATUS "    inf_esc_core_bootloader_obj        (backend: ${INF_ESC_CORE_BOOTLOADER_BACKEND}, route: ${INF_ESC_CORE_BOOTLOADER_REQUIRED_ROUTE})")
+else ()
+    message(STATUS "    [bootloader module disabled]")
+endif ()
+if (INF_ESC_CORE_PIPELINE STREQUAL "motor")
+    message(STATUS "  Motor pipeline:")
+    message(STATUS "    inf_esc_core_motor_pipeline_obj    (orchestrator)")
+    message(STATUS "    inf_esc_core_motor_input_obj       (backend: ${_inf_esc_input_summary})")
+    message(STATUS "    inf_esc_core_motor_sensors_obj     (backend: ${INF_ESC_CORE_SENSORS_BACKEND}, api rev: ${INF_ESC_CORE_MOTOR_SENSORS_API_REV})")
+    message(STATUS "    inf_esc_core_motor_scheme_obj      (scheme: ${INF_ESC_CORE_MOTOR_SCHEME})")
+    message(STATUS "    inf_esc_core_motor_control_obj")
+    message(STATUS "    inf_esc_core_motor_modulation_obj")
+    message(STATUS "    inf_esc_core_motor_apply_actuation_obj")
+    message(STATUS "    inf_esc_core_motor_startup_obj     (sensorless: ${INF_ESC_CORE_STARTUP_SENSORLESS})")
+    if (INF_ESC_CORE_MOTOR_TRACE)
+        message(STATUS "    inf_esc_core_motor_trace_obj       (sink: ${INF_ESC_CORE_MOTOR_TRACE_SINK})")
+    else ()
+        message(STATUS "    [motor trace disabled]")
+    endif ()
+endif ()
+message(STATUS "  Outer loop:")
+if (INF_ESC_CORE_OUTER_WATCHDOG)
+    message(STATUS "    inf_esc_core_watchdog_obj          (sink: ${INF_ESC_CORE_WATCHDOG_SINK}, max events/tick: ${INF_ESC_CORE_OUTER_WATCHDOG_MAX_EVENTS})")
+else ()
+    message(STATUS "    [outer watchdog disabled]")
+endif ()
+message(STATUS "")
+
+unset(_inf_esc_input_summary)
+
+# -----------------------------
+# External ABI surface (public headers consumed by CLI, validation
+# tools and board adapters). Listed here so that anyone configuring the
+# build sees at a glance which contracts the firmware emits and which
+# state the CLI can read back.
+# -----------------------------
+message(STATUS "")
+message(STATUS "External ABI surface (read by CLI / validation / board adapters):")
+message(STATUS "  Wire-out records (firmware -> consumer):")
+message(STATUS "    UnifiedState records       : include/inf_esc_core/loop/outer/watchdog/api_unified_state.hpp")
+message(STATUS "    Bootloader header family   : include/inf_esc_core/bootloader/api/api_bootloader_headers.hpp")
+message(STATUS "    Bootloader payload builders: include/inf_esc_core/bootloader/api/api_bootloader_payload_builders.hpp")
+message(STATUS "    Motor trace samples        : include/inf_esc_core/loop/inner/pipeline/motor/api/api_trace.hpp")
+message(STATUS "    Safety events / state      : include/inf_esc_core/loop/common/safety/api_safety.hpp")
+message(STATUS "    Safety events queue meta   : include/inf_esc_core/loop/common/safety/api_safety_events.hpp")
+message(STATUS "  State queries (CLI / validation pulls these from firmware):")
+message(STATUS "    Bootloader state + layout  : include/inf_esc_core/bootloader/api/api_bootloader.hpp")
+message(STATUS "    Bootloader baseline FSM    : include/inf_esc_core/bootloader/api/api_bootloader_baseline_state.hpp")
+message(STATUS "    Bootstrap silicon contract : include/inf_esc_core/bootstrap/api/api_bootstrap.hpp")
+message(STATUS "    Board static info          : include/inf_esc_core/board/board_api.hpp")
+message(STATUS "    Validation snapshot        : include/inf_esc_core/loop/outer/watchdog/api_validation.hpp")
+message(STATUS "    Capture ring + stats       : include/inf_esc_core/loop/outer/watchdog/api_capture.hpp")
+message(STATUS "    Watchdog loop / publish    : include/inf_esc_core/loop/outer/watchdog/api_watchdog.hpp")
+message(STATUS "    ADC input snapshot         : include/inf_esc_core/loop/common/adc/input/api_adc_input.hpp")
+message(STATUS "    Pipeline config snapshot   : include/inf_esc_core/loop/inner/pipeline/api/api_pipeline_config.hpp")
+message(STATUS "  Foundation:")
+message(STATUS "    Fixed-width types          : include/inf_esc_core/base/types.hpp")
+message(STATUS "")
+
+# -----------------------------
+# Optional: Host tests
+# -----------------------------
+# enable_testing() must run at the top-level CMakeLists.txt so ctest
+# invoked from the build root discovers tests registered under
+# tests/. The tests subdirectory also calls enable_testing() in its
+# own scope (idempotent), which keeps it valid for dev flows that
+# configure the subdir directly.
+if(INFINITY_BUILD_HOST_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
 endif()
 
 # -----------------------------
 # Firmware examples
 # -----------------------------
-if(NOT INFINITY_EXCLUDE_FIRMWARE)
-  add_subdirectory(examples/stm32_firmware)
-else()
-  message(STATUS "[Infinity-ESC] Host-only: skipping firmware build.")
-endif()
+# The bare-metal firmware example was board-specific (board startup
+# sources, linker scripts, flash addresses) and now lives in the matching
+# board repository's examples/firmware/ tree. Core itself does not ship
+# a firmware example target.
