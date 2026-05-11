@@ -30,11 +30,13 @@ enable_testing()
 # The HAL-level apply_actuation mock is included so apply_actuation_platform.cpp
 # can resolve its forward-call to a recordable HAL implementation.
 add_library(inf_esc_core_test_support_common_base OBJECT
+        "${CMAKE_CURRENT_LIST_DIR}/support/mock_hal_adc.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/support/mock_hal_apply_actuation.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/support/mock_hal_faults.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/support/mock_hal_observer.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/support/mock_hal_pwm.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/support/mock_hal_sensors.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/support/mock_hal_watchdog.cpp"
 )
 target_include_directories(inf_esc_core_test_support_common_base PUBLIC
         "${CMAKE_CURRENT_LIST_DIR}"
@@ -47,10 +49,12 @@ target_include_directories(inf_esc_core_test_support_common_base PUBLIC
 # pipeline state from outside.
 add_library(inf_esc_core_test_support_common OBJECT
         "${CMAKE_CURRENT_LIST_DIR}/support/mock_apply_actuation.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/support/mock_hal_adc.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/support/mock_hal_faults.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/support/mock_hal_observer.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/support/mock_hal_pwm.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/support/mock_hal_sensors.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/support/mock_hal_watchdog.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/support/mock_motor_control_update.cpp"
 )
 target_include_directories(inf_esc_core_test_support_common PUBLIC
@@ -62,10 +66,12 @@ target_include_directories(inf_esc_core_test_support_common PUBLIC
 # unless it explicitly opts out via inf_esc_core_test_support_no_scheme_mock.
 add_library(inf_esc_core_test_support OBJECT
         "${CMAKE_CURRENT_LIST_DIR}/support/mock_apply_actuation.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/support/mock_hal_adc.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/support/mock_hal_faults.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/support/mock_hal_observer.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/support/mock_hal_pwm.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/support/mock_hal_sensors.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/support/mock_hal_watchdog.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/support/mock_motor_control_update.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/support/mock_motor_scheme_step.cpp"
 )

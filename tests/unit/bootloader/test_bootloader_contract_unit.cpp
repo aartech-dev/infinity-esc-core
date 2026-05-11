@@ -202,6 +202,62 @@ void anonymous_security_payload_is_well_formed() {
     INF_TEST_REQUIRE_EQ(payload.inspection_authority_kind, bootloader_api::kAuthorityKindNone);
 }
 
+constexpr bootloader_api::ExportedHeaderFamilyInputs sample_header_inputs() noexcept {
+    bootloader_api::ExportedHeaderFamilyInputs in{};
+    bootloader_api::BaselineFlashLayoutInputs layout_in{
+        0x08000000u, 65536u, 2048u,
+        0x08000000u, 0x1000u,
+        0x08001000u, 0xF000u,
+        0u, 0u, 0u};
+    bootloader_api::baseline_fill_flash_layout(layout_in, &in.layout);
+    bootloader_api::baseline_init_state(in.state);
+    in.board_family_id = 0x52454D52u;  // "REMR"
+    in.board_variant_id = 0x00010002u;
+    in.hardware_revision = 0x00010002u;
+    in.image_id = 0x00010002u;
+    in.image_version = 0x00010002u;
+    in.signature_kind = bootloader_api::kImageHashKindSha256;
+    in.vector_alignment_bytes = 256u;
+    in.vector_policy_id =
+        static_cast<std::uint32_t>(bootloader_api::VectorRelocationPolicyId::RelocateViaVtor);
+    in.parameter_format_revision = bootloader_api::kParameterStorageFormatRevisionV1;
+    in.protocol_revision = 1u;
+    in.image_security_payload = bootloader_api::make_anonymous_image_security_payload();
+    in.board_authority_payload =
+        bootloader_api::make_anonymous_board_authority_payload(in.board_family_id, in.board_variant_id);
+    return in;
+}
+
+void make_header_family_bytes_evaluates_at_compile_time() {
+    INF_TEST_CASE("make_header_family_bytes_evaluates_at_compile_time");
+    constexpr auto inputs = sample_header_inputs();
+    constexpr auto bytes = bootloader_api::make_header_family_bytes(inputs);
+    static_assert(bytes.size() == bootloader_api::exported_header_family_bytes(),
+                  "header family byte array size must match the canonical stream length");
+    static_assert(bytes[0] == 0x48u && bytes[1] == 0x42u
+                  && bytes[2] == 0x45u && bytes[3] == 0x49u,
+                  "first record must start with the IEBH magic in little-endian order");
+    INF_TEST_REQUIRE_EQ(bytes.size(), bootloader_api::exported_header_family_bytes());
+    INF_TEST_REQUIRE_EQ(static_cast<unsigned>(bytes[0]), 0x48u);
+    INF_TEST_REQUIRE_EQ(static_cast<unsigned>(bytes[1]), 0x42u);
+    INF_TEST_REQUIRE_EQ(static_cast<unsigned>(bytes[2]), 0x45u);
+    INF_TEST_REQUIRE_EQ(static_cast<unsigned>(bytes[3]), 0x49u);
+}
+
+void make_header_family_bytes_matches_runtime_export() {
+    INF_TEST_CASE("make_header_family_bytes_matches_runtime_export");
+    const auto inputs = sample_header_inputs();
+    const auto compile_time = bootloader_api::make_header_family_bytes(inputs);
+    std::array<std::uint8_t, bootloader_api::exported_header_family_bytes()> runtime{};
+    const std::uint32_t written = bootloader_api::export_header_family(
+        inputs, runtime.data(), static_cast<std::uint32_t>(runtime.size()));
+    INF_TEST_REQUIRE_EQ(written, bootloader_api::exported_header_family_bytes());
+    INF_TEST_REQUIRE_EQ(compile_time.size(), runtime.size());
+    for (std::size_t i = 0; i < compile_time.size(); ++i) {
+        INF_TEST_REQUIRE_EQ(compile_time[i], runtime[i]);
+    }
+}
+
 } // namespace
 
 int main() {
@@ -217,5 +273,7 @@ int main() {
     make_header_prefix_stamps_family_magic();
     exported_header_family_byte_budget_is_stable();
     anonymous_security_payload_is_well_formed();
+    make_header_family_bytes_evaluates_at_compile_time();
+    make_header_family_bytes_matches_runtime_export();
     INF_TEST_MAIN_RETURN();
 }

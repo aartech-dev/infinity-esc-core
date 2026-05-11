@@ -29,7 +29,7 @@ inline constexpr std::uint32_t kBootloaderStateMagicV1 = 0x42535431u;
 // Baseline state lifecycle.
 // ---------------------------------------------------------------------------
 
-inline void baseline_init_state(BootloaderState& state) noexcept {
+inline constexpr void baseline_init_state(BootloaderState& state) noexcept {
     state = BootloaderState{};
     state.magic = kBootloaderStateMagicV1;
     state.active_slot = static_cast<std::uint8_t>(BootloaderSlot::AppA);
@@ -89,8 +89,8 @@ struct BaselineFlashLayoutInputs {
     std::uint32_t vtor_app_offset;
 };
 
-inline void baseline_fill_flash_layout(const BaselineFlashLayoutInputs& in,
-                                       BootloaderFlashLayout* out) noexcept {
+inline constexpr void baseline_fill_flash_layout(const BaselineFlashLayoutInputs& in,
+                                                 BootloaderFlashLayout* out) noexcept {
     if (!out) {
         return;
     }

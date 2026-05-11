@@ -16,6 +16,7 @@
 #include <inf_esc_core/loop/inner/api/api_inner_orchestrator.hpp>
 #include <inf_esc_core/loop/outer/watchdog/api_capture.hpp>
 #include <inf_esc_core/loop/outer/watchdog/api_unified_state.hpp>
+#include <inf_esc_core/loop/outer/watchdog/api_watchdog.hpp>
 
 int main() {
   namespace inner_api = inf_esc_core::loop::inner::api;
@@ -23,9 +24,15 @@ int main() {
   namespace unified_state_api = inf_esc_core::loop::outer::watchdog::unified_state::api;
   namespace trace_api = inf_esc_core::loop::inner::pipeline::motor::trace::api;
 
+  namespace watchdog_loop_api = inf_esc_core::loop::outer::watchdog::api::loop;
+
   capture_api::reset();
   inner_api::inf_esc_core_inner_orchestrator_init();
   inner_api::inf_esc_core_inner_orchestrator_tick();
+
+  // The inner tick no longer drives the outer watchdog. Drive it
+  // explicitly here to drain the events the inner tick produced.
+  watchdog_loop_api::inf_esc_core_watchdog_tick(0u);
 
   capture_api::CaptureStats stats{};
   capture_api::get_stats(stats);

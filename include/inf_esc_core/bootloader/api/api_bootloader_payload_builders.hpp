@@ -21,9 +21,11 @@
  *    stays frozen at v1; this header only assembles values into those
  *    records.
  *
- * [placeholder-version: api_bootloader_payload_builders.hpp v2]
+ * [placeholder-version: api_bootloader_payload_builders.hpp v3]
  */
 
+#include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -71,7 +73,7 @@ inline constexpr std::uint32_t exported_header_family_bytes() noexcept {
 // downstream extension layer).
 // ---------------------------------------------------------------------------
 
-inline ImageHeader build_image_header(const BootloaderFlashLayout& layout,
+inline constexpr ImageHeader build_image_header(const BootloaderFlashLayout& layout,
                                       std::uint32_t image_id,
                                       std::uint32_t image_version,
                                       std::uint32_t verification_flags) noexcept {
@@ -91,7 +93,7 @@ inline ImageHeader build_image_header(const BootloaderFlashLayout& layout,
     };
 }
 
-inline SignatureHeader build_signature_header(const BootloaderFlashLayout& layout,
+inline constexpr SignatureHeader build_signature_header(const BootloaderFlashLayout& layout,
                                               const ImageSecurityPayloadV1& payload,
                                               std::uint32_t signature_kind,
                                               std::uint32_t key_id) noexcept {
@@ -111,7 +113,7 @@ inline SignatureHeader build_signature_header(const BootloaderFlashLayout& layou
     };
 }
 
-inline BoardIdentityHeader build_board_identity_header(std::uint32_t board_family_id,
+inline constexpr BoardIdentityHeader build_board_identity_header(std::uint32_t board_family_id,
                                                        std::uint32_t board_variant_id,
                                                        std::uint32_t hardware_revision,
                                                        std::uint32_t compatibility_flags,
@@ -128,11 +130,14 @@ inline BoardIdentityHeader build_board_identity_header(std::uint32_t board_famil
         compatibility_flags,
         {},
     };
-    std::memcpy(h.board_uuid, board_uuid, sizeof(h.board_uuid));
+    // constexpr-friendly byte copy (std::memcpy is not constexpr).
+    for (std::size_t i = 0; i < sizeof(h.board_uuid); ++i) {
+        h.board_uuid[i] = board_uuid[i];
+    }
     return h;
 }
 
-inline FlashLayoutHeader build_flash_layout_header(const BootloaderFlashLayout& layout) noexcept {
+inline constexpr FlashLayoutHeader build_flash_layout_header(const BootloaderFlashLayout& layout) noexcept {
     return FlashLayoutHeader{
         make_header_prefix(BootloaderHeaderKind::FlashLayout,
                            1u,
@@ -151,7 +156,7 @@ inline FlashLayoutHeader build_flash_layout_header(const BootloaderFlashLayout& 
     };
 }
 
-inline VectorRelocationHeader build_vector_header(const BootloaderFlashLayout& layout,
+inline constexpr VectorRelocationHeader build_vector_header(const BootloaderFlashLayout& layout,
                                                   std::uint32_t vector_alignment_bytes,
                                                   std::uint32_t policy_id,
                                                   std::uint32_t symbol_mask) noexcept {
@@ -169,7 +174,7 @@ inline VectorRelocationHeader build_vector_header(const BootloaderFlashLayout& l
     };
 }
 
-inline ParameterStorageHeader build_parameter_storage_header(std::uint32_t storage_base,
+inline constexpr ParameterStorageHeader build_parameter_storage_header(std::uint32_t storage_base,
                                                              std::uint32_t storage_bytes,
                                                              std::uint32_t erase_block_bytes,
                                                              std::uint32_t record_bytes,
@@ -189,7 +194,7 @@ inline ParameterStorageHeader build_parameter_storage_header(std::uint32_t stora
     };
 }
 
-inline ProtocolCapabilityHeader build_protocol_capability_header(std::uint32_t transport_mask,
+inline constexpr ProtocolCapabilityHeader build_protocol_capability_header(std::uint32_t transport_mask,
                                                                  std::uint32_t command_mask,
                                                                  std::uint32_t capability_flags,
                                                                  std::uint32_t protocol_revision,
@@ -211,7 +216,7 @@ inline ProtocolCapabilityHeader build_protocol_capability_header(std::uint32_t t
 
 // UpdateStateHeader carries the active slot's state. Core builds are
 // single-slot; active_slot is always AppA.
-inline UpdateStateHeader build_update_state_header(const BootloaderState& state,
+inline constexpr UpdateStateHeader build_update_state_header(const BootloaderState& state,
                                                    std::uint32_t pending_slot = 0u,
                                                    std::uint32_t failure_count = 0u,
                                                    std::uint32_t monotonic_counter = 0u,
@@ -236,7 +241,7 @@ inline UpdateStateHeader build_update_state_header(const BootloaderState& state,
 // Default-anonymous payload builders. Boards may override or layer on top.
 // ---------------------------------------------------------------------------
 
-inline ImageSecurityPayloadV1 make_anonymous_image_security_payload() noexcept {
+inline constexpr ImageSecurityPayloadV1 make_anonymous_image_security_payload() noexcept {
     ImageSecurityPayloadV1 payload{};
     payload.contract_revision = kIdentitySecurityContractRevisionV1;
     payload.checksum_kind = kImageChecksumKindCrc32;
@@ -249,7 +254,7 @@ inline ImageSecurityPayloadV1 make_anonymous_image_security_payload() noexcept {
     return payload;
 }
 
-inline BoardAuthorityPayloadV1 make_anonymous_board_authority_payload(std::uint32_t board_family_id,
+inline constexpr BoardAuthorityPayloadV1 make_anonymous_board_authority_payload(std::uint32_t board_family_id,
                                                                      std::uint32_t board_variant_id) noexcept {
     BoardAuthorityPayloadV1 payload{};
     payload.contract_revision = kIdentitySecurityContractRevisionV1;
@@ -300,6 +305,65 @@ struct ExportedHeaderFamilyInputs {
     ImageSecurityPayloadV1 image_security_payload;
     BoardAuthorityPayloadV1 board_authority_payload;
 };
+
+// constexpr-friendly byte append: copies sizeof(T) bytes from `value`
+// into `dest` starting at `offset`, advances offset. Uses std::bit_cast
+// (constexpr in C++20) so the function evaluates at compile time when
+// inputs are constexpr — that is what lets boards build their wire
+// header family as a `static constexpr std::array<u8, N>` placed into
+// a flash linker section via `[[gnu::section(...)]]`.
+template <typename T>
+inline constexpr void append_bytes(std::array<std::uint8_t, exported_header_family_bytes()>& dest,
+                                   std::size_t& offset,
+                                   const T& value) noexcept {
+    static_assert(std::is_trivially_copyable_v<T>,
+                  "header / payload type must be trivially copyable");
+    const auto bytes = std::bit_cast<std::array<std::uint8_t, sizeof(T)>>(value);
+    for (std::size_t i = 0; i < sizeof(T); ++i) {
+        dest[offset + i] = bytes[i];
+    }
+    offset += sizeof(T);
+}
+
+// Compile-time builder: returns the canonical header-family wire byte
+// stream as `std::array<u8, exported_header_family_bytes()>`. Boards
+// declare the array as `[[gnu::section(".bootloader_headers"), gnu::used]]
+// inline constexpr auto kBootloaderHeaderFamilyImage = make_header_family_bytes(in);`
+// to embed the records directly into the firmware/bootloader image at
+// a known flash offset, so an external programmer can dump the headers
+// straight from the chip without booting it.
+inline constexpr std::array<std::uint8_t, exported_header_family_bytes()>
+make_header_family_bytes(const ExportedHeaderFamilyInputs& in) noexcept {
+    std::array<std::uint8_t, exported_header_family_bytes()> dest{};
+    std::size_t offset = 0;
+    append_bytes(dest, offset, build_image_header(
+        in.layout, in.image_id, in.image_version,
+        in.image_security_payload.verification_flags));
+    append_bytes(dest, offset, build_signature_header(
+        in.layout, in.image_security_payload,
+        in.signature_kind, in.signature_key_id));
+    append_bytes(dest, offset, in.image_security_payload);
+    append_bytes(dest, offset, build_board_identity_header(
+        in.board_family_id, in.board_variant_id, in.hardware_revision,
+        in.board_compatibility_flags, in.board_uuid));
+    append_bytes(dest, offset, in.board_authority_payload);
+    append_bytes(dest, offset, build_flash_layout_header(in.layout));
+    append_bytes(dest, offset, build_vector_header(
+        in.layout, in.vector_alignment_bytes,
+        in.vector_policy_id, in.vector_symbol_mask));
+    append_bytes(dest, offset, build_parameter_storage_header(
+        in.parameter_storage_base, in.parameter_storage_bytes,
+        in.parameter_erase_block_bytes, in.parameter_record_bytes,
+        in.parameter_format_revision, in.parameter_storage_flags));
+    append_bytes(dest, offset, build_protocol_capability_header(
+        in.protocol_transport_mask, in.protocol_command_mask,
+        in.protocol_capability_flags, in.protocol_revision,
+        in.protocol_max_transfer_bytes, in.protocol_timeout_ms));
+    append_bytes(dest, offset, build_update_state_header(
+        in.state, in.pending_slot, in.failure_count,
+        in.monotonic_counter, in.last_error_code));
+    return dest;
+}
 
 inline std::uint32_t export_header_family(const ExportedHeaderFamilyInputs& in,
                                           std::uint8_t* out_bytes,
