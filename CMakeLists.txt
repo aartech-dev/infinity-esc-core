@@ -5,6 +5,23 @@
 
 cmake_minimum_required(VERSION 3.27)
 
+# Pre-flight: if no C / C++ compiler is reachable, downgrade the
+# project to LANGUAGES NONE and return. This lets schema, lint and
+# docs-only CI pipelines (e.g. GitLab without an installed
+# toolchain) succeed at configure time without a build host.
+find_program(_inf_esc_core_probe_cc  NAMES gcc clang cc  arm-none-eabi-gcc)
+find_program(_inf_esc_core_probe_cxx NAMES g++ clang++ c++ arm-none-eabi-g++)
+if(NOT _inf_esc_core_probe_cc OR NOT _inf_esc_core_probe_cxx)
+    project(inf_esc_core VERSION 2.0.0 LANGUAGES NONE)
+    message(STATUS
+            "[inf_esc_core] No C/C++ compiler on PATH — configure only "
+            "(LANGUAGES NONE). Install a host or cross-toolchain to enable "
+            "the full build.")
+    return()
+endif()
+unset(_inf_esc_core_probe_cc CACHE)
+unset(_inf_esc_core_probe_cxx CACHE)
+
 project(inf_esc_core
         VERSION 2.0.0
         LANGUAGES C CXX
