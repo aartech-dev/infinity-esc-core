@@ -23,8 +23,9 @@ host tools) builds on top of.
 ## What does not live here
 
 - Any board-specific identity, linker script, flash layout or BSP code.
-- Hardware-spec inputs (those live in board repos under
-  `esc.boards.<family>.{public,private}`).
+- Hardware-spec inputs (those live in each board's own repository —
+  the layout follows `esc.boards.<brand>.<lane>` locally; the contract
+  Core consumes is documented in `docs/board_manifest_contract.md`).
 - Container runtime for build / test / validate pipelines (those live
   in the `tools.docker` repo).
 - Higher-level commercial control extensions (those live alongside
@@ -60,10 +61,12 @@ cmake --build .
 ctest --output-on-failure
 ```
 
-For MCU and full pipeline builds, see the matching board repository
-under `esc.boards.<family>.public` (or `.private` for licensed
-firmware) — the board owns the toolchain file, request packs and
-release variants.
+For MCU and full pipeline builds, see the matching board repository.
+Each board repo publishes a `board.manifest.json` at its root following
+the contract in `docs/board_manifest_contract.md`; the board owns its
+own toolchain file, request packs, capability declaration and release
+variants. Workspace tooling discovers any board repo at run time from
+that manifest — no central board registry exists in this codebase.
 
 ## License
 

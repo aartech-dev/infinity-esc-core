@@ -25,7 +25,7 @@
 #define INF_ESC_DETAIL_DSHOT300_HAL_TOKEN_(x) #x
 #define INF_ESC_DETAIL_DSHOT300_HAL_TOKEN(x) INF_ESC_DETAIL_DSHOT300_HAL_TOKEN_(x)
 static_assert(sizeof(INF_ESC_DETAIL_DSHOT300_HAL_TOKEN(INF_ESC_PLATFORM_HAL)) > 1,
-    "INF_ESC_PLATFORM_HAL must be a non-empty identifier (e.g. -DINF_ESC_PLATFORM_HAL=at32f421).");
+    "INF_ESC_PLATFORM_HAL must be a non-empty identifier (e.g. -DINF_ESC_PLATFORM_HAL=<mcu_family_id>; the literal is opaque to Core).");
 #undef INF_ESC_DETAIL_DSHOT300_HAL_TOKEN
 #undef INF_ESC_DETAIL_DSHOT300_HAL_TOKEN_
 

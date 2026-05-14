@@ -21,7 +21,7 @@ if(NOT INFINITY_BUILD_MCU
     find_program(_inf_esc_core_probe_cc  NAMES gcc clang cc  arm-none-eabi-gcc)
     find_program(_inf_esc_core_probe_cxx NAMES g++ clang++ c++ arm-none-eabi-g++)
     if(NOT _inf_esc_core_probe_cc OR NOT _inf_esc_core_probe_cxx)
-        project(inf_esc_core VERSION 2.0.0 LANGUAGES NONE)
+        project(inf_esc_core VERSION 2.1.0 LANGUAGES NONE)
         message(STATUS
                 "[inf_esc_core] No build requested and no C/C++ compiler on "
                 "PATH — configure only (LANGUAGES NONE). Pass "
@@ -33,10 +33,20 @@ if(NOT INFINITY_BUILD_MCU
     unset(_inf_esc_core_probe_cxx CACHE)
 endif()
 
+# 2.1.0 development cycle: introduces board capability-list intake
+# (INF_ESC_BOARD_CAPABILITIES) + symmetric capability gate, and removes
+# board-family identifier references from Core comments/docs. ABI stays
+# binary-compatible with 2.0.0 — additive only.
 project(inf_esc_core
-        VERSION 2.0.0
+        VERSION 2.1.0
         LANGUAGES C CXX
 )
+
+# Workspace capability gate (board / Core / Engine atom-list contract).
+# Additive in 2.1.0: defines the interface and reads INF_ESC_BOARD_CAPABILITIES
+# from cache, but does not yet require any specific atom — individual Core
+# lanes opt in by calling inf_esc_core_require_capability() at their own scope.
+include(${CMAKE_CURRENT_LIST_DIR}/cmake/capability_gate.cmake)
 
 # -----------------------------
 # Language & basic options
@@ -582,6 +592,56 @@ message(STATUS "    ADC input snapshot         : include/inf_esc_core/loop/commo
 message(STATUS "    Pipeline config snapshot   : include/inf_esc_core/loop/inner/pipeline/api/api_pipeline_config.hpp")
 message(STATUS "  Foundation:")
 message(STATUS "    Fixed-width types          : include/inf_esc_core/base/types.hpp")
+message(STATUS "")
+
+# -----------------------------
+# Core own capability declaration
+# -----------------------------
+# Capability atoms describe *what* Core itself offers in the current
+# configuration. Boards consume the same atom vocabulary through the
+# board.manifest.json contract; Engine consumes it through its own
+# compat gate. No brand names, tier names, or license names appear
+# here — capability is a pure feature-presence statement.
+#
+# Vocabulary registry: see docs/board_manifest_contract.md and the
+# capability vocabulary maintained alongside it. Adding a new atom
+# below requires no consumer changes; gates do flat string-membership
+# checks against INF_ESC_CORE_OWN_CAPABILITIES.
+inf_esc_core_set_own_capabilities(pipeline_${INF_ESC_CORE_PIPELINE})
+
+if(DEFINED INF_ESC_CORE_MOTOR_SCHEME AND NOT INF_ESC_CORE_MOTOR_SCHEME STREQUAL "")
+    inf_esc_core_set_own_capabilities(commutation_${INF_ESC_CORE_MOTOR_SCHEME})
+endif()
+
+if(INF_ESC_CORE_INPUT_BACKEND STREQUAL "dshot")
+    inf_esc_core_set_own_capabilities(input_dshot_${INF_ESC_CORE_DSHOT_RATE})
+elseif(NOT INF_ESC_CORE_INPUT_BACKEND STREQUAL "")
+    inf_esc_core_set_own_capabilities(input_${INF_ESC_CORE_INPUT_BACKEND})
+endif()
+
+if(NOT INF_ESC_CORE_ADC_INPUT_BACKEND STREQUAL "")
+    inf_esc_core_set_own_capabilities(adc_input_${INF_ESC_CORE_ADC_INPUT_BACKEND})
+endif()
+
+if(NOT INF_ESC_CORE_SENSORS_BACKEND STREQUAL "")
+    inf_esc_core_set_own_capabilities(sensors_${INF_ESC_CORE_SENSORS_BACKEND})
+endif()
+
+if(NOT INF_ESC_CORE_BOARD_BACKEND STREQUAL "")
+    inf_esc_core_set_own_capabilities(board_adapter_${INF_ESC_CORE_BOARD_BACKEND})
+endif()
+
+if(NOT INF_ESC_CORE_SAFETY_BACKEND STREQUAL "")
+    inf_esc_core_set_own_capabilities(safety_${INF_ESC_CORE_SAFETY_BACKEND})
+endif()
+
+if(INF_ESC_CORE_BOOTLOADER)
+    inf_esc_core_set_own_capabilities(bootloader_${INF_ESC_CORE_BOOTLOADER_BACKEND})
+endif()
+
+message(STATUS "")
+message(STATUS "Core own capabilities: ${INF_ESC_CORE_OWN_CAPABILITIES}")
+message(STATUS "Board declared capabilities: ${INF_ESC_BOARD_CAPABILITIES}")
 message(STATUS "")
 
 # -----------------------------
