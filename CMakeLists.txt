@@ -399,6 +399,7 @@ endif()
 # -----------------------------
 add_subdirectory(src/bootloader)
 add_subdirectory(src/bootstrap)
+add_subdirectory(src/observability)
 add_subdirectory(src/loop/common/adc/input)
 add_subdirectory(src/loop/common/safety)
 if(INF_ESC_CORE_OUTER_WATCHDOG)
@@ -410,6 +411,7 @@ target_sources(inf_esc_core PRIVATE
         $<TARGET_OBJECTS:inf_esc_core_board_obj>
         $<TARGET_OBJECTS:inf_esc_core_adc_input_obj>
         $<TARGET_OBJECTS:inf_esc_core_safety_obj>
+        $<TARGET_OBJECTS:inf_esc_core_observability_obj>
 )
 
 if(INF_ESC_CORE_OUTER_WATCHDOG)
