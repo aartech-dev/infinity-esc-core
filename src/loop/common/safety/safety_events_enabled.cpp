@@ -19,10 +19,13 @@
  * [placeholder-version: safety_events_enabled.cpp v7]
  */
 
+#define INF_ESC_LOG_SOURCE_ID 0x0800u /* kSourceEngineSafetyAdapter mirror */
+
 #include <inf_esc_core/base/types.hpp>
 #include <inf_esc_core/loop/common/safety/api_safety.hpp>
 #include <inf_esc_core/loop/common/safety/api_safety_events.hpp>
 #include <inf_esc_core/loop/common/safety/safety_detectors.hpp>
+#include <inf_esc_core/observability/api_log.hpp>
 
 #if !defined(__GNUC__) && !defined(__clang__)
 #error "safety_events_enabled.cpp requires GCC or Clang __atomic_* builtins; no <atomic> fallback is allowed in Core."
@@ -194,6 +197,34 @@ void inf_esc_core_safety_publish(
   store_head(next);
 
   update_latch(*event);
+
+  // Mirror the event to the unified observability ring on the EVENT
+  // lane. Severity maps directly into the PSR-3 level band so the CLI
+  // dump renders critical / warning consistently with the legacy
+  // SafetyEvent latch. Production race builds with
+  // log:compile_fatal_only compile this away at every call site below
+  // FATAL. INF_ESC_LOG is lock-free; per ADR 0008 the EVENT lane is
+  // protected by a reserved-slot quota so TRACE flood cannot evict it.
+  inf_esc_core::base::u16 obs_level = inf_esc_core::observability::api::kLevelInfo;
+  switch (event->severity) {
+    case inf_esc_core::loop::common::safety::api::Severity::info:
+      obs_level = inf_esc_core::observability::api::kLevelInfo;
+      break;
+    case inf_esc_core::loop::common::safety::api::Severity::warning:
+      obs_level = inf_esc_core::observability::api::kLevelWarning;
+      break;
+    case inf_esc_core::loop::common::safety::api::Severity::critical:
+      obs_level = inf_esc_core::observability::api::kLevelCritical;
+      break;
+    case inf_esc_core::loop::common::safety::api::Severity::fatal:
+      obs_level = inf_esc_core::observability::api::kLevelFatal;
+      break;
+    default:
+      obs_level = inf_esc_core::observability::api::kLevelInfo;
+      break;
+  }
+  INF_ESC_LOG(obs_level, inf_esc_core::observability::api::kLaneEvent,
+              event, sizeof(*event));
 }
 
 base::u8 inf_esc_core_safety_pop_event(
