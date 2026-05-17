@@ -29,6 +29,13 @@ int main() {
         seed = seed * 1103515245u + 12345u;
         return seed;
     };
+    // The PRNG is only consumed under one of the
+    // INF_ESC_TEST_SENSORS_BACKEND_{OBSERVER,HALL} branches inside the
+    // loop. Mark seed + next as intentionally used in every build
+    // configuration so -Werror=unused-but-set-variable does not fire
+    // when neither branch is selected.
+    (void)next;
+    (void)seed;
 
     constexpr unsigned kTicks = 4096u;
     for (unsigned i = 0; i < kTicks; ++i) {

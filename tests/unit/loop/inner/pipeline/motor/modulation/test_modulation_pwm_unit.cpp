@@ -57,7 +57,7 @@ namespace {
                f.duty_abc.c_q15 == 0;
     }
 
-    bool extension_is_preserved(const motor_api::ActuationFrame& f) noexcept {
+    [[maybe_unused]] bool extension_is_preserved(const motor_api::ActuationFrame& f) noexcept {
         return (f.flags & motor_api::kActuationFlagBlendQ15Valid) != 0u &&
                (f.flags & motor_api::kActuationFlagDutyAbcValid) != 0u &&
                f.blend_q15 == 0x1234 &&

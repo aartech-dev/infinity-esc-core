@@ -16,6 +16,7 @@ target_include_directories(inf_esc_core_observability_obj
 
 target_sources(inf_esc_core_observability_obj PRIVATE
     log_ring.cpp
+    inner_tick_budget_detector.cpp
 )
 
 # Apply the cmake bridge that maps log:* atoms to numeric defines.
