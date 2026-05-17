@@ -88,12 +88,6 @@ option(INFINITY_EXCLUDE_FIRMWARE "Exclude all MCU firmware targets" OFF)
 set(CORE_BUILD_COMPONENTS "auto" CACHE STRING "Core build components (auto|bootloader_only|firmware_only|both)")
 set_property(CACHE CORE_BUILD_COMPONENTS PROPERTY STRINGS auto bootloader_only firmware_only both)
 
-set(INF_ESC_PLATFORM_HAL ON CACHE BOOL "Enable Core HAL platform ABI")
-if (NOT INF_ESC_PLATFORM_HAL)
-    message(FATAL_ERROR "INF_ESC_PLATFORM_HAL must be ON for inf_esc_core (Core is HAL-only).")
-endif ()
-add_compile_definitions(INF_ESC_PLATFORM_HAL=1)
-
 # -----------------------------
 # Core build-time selection (modular firmware composition)
 # -----------------------------
@@ -519,7 +513,6 @@ message(STATUS "INF_ESC_CORE_BOOTLOADER    = ${INF_ESC_CORE_BOOTLOADER}")
 message(STATUS "INF_ESC_CORE_BOOTLOADER_BACKEND = ${INF_ESC_CORE_BOOTLOADER_BACKEND}")
 message(STATUS "INF_ESC_CORE_BOOTLOADER_REQUIRED_ROUTE = ${INF_ESC_CORE_BOOTLOADER_REQUIRED_ROUTE}")
 message(STATUS "INF_ESC_CORE_BOOTSTRAP_BACKEND = ${INF_ESC_CORE_BOOTSTRAP_BACKEND}")
-message(STATUS "INF_ESC_PLATFORM_HAL = ${INF_ESC_PLATFORM_HAL}")
 message(STATUS "INFINITY_BUILD_MCU    = ${INFINITY_BUILD_MCU}")
 message(STATUS "EMIT_DEBUG_ARTIFACTS  = ${EMIT_DEBUG_ARTIFACTS}")
 

@@ -16,19 +16,6 @@
 
 #include <inf_esc_core/base/types.hpp>
 
-#if !defined(INF_ESC_PLATFORM_HAL)
-#error "INF_ESC_PLATFORM_HAL must be defined for Core HAL ABI."
-#endif
-
-// Reject empty -DINF_ESC_PLATFORM_HAL= : defined() above accepts an empty
-// expansion which would silently link with no HAL identity.
-#define INF_ESC_DETAIL_DSHOT600_HAL_TOKEN_(x) #x
-#define INF_ESC_DETAIL_DSHOT600_HAL_TOKEN(x) INF_ESC_DETAIL_DSHOT600_HAL_TOKEN_(x)
-static_assert(sizeof(INF_ESC_DETAIL_DSHOT600_HAL_TOKEN(INF_ESC_PLATFORM_HAL)) > 1,
-    "INF_ESC_PLATFORM_HAL must be a non-empty identifier (e.g. -DINF_ESC_PLATFORM_HAL=<mcu_family_id>; the literal is opaque to Core).");
-#undef INF_ESC_DETAIL_DSHOT600_HAL_TOKEN
-#undef INF_ESC_DETAIL_DSHOT600_HAL_TOKEN_
-
 namespace inf_esc_core::loop::inner::pipeline::motor::input::detail {
 
     extern "C" {

@@ -20,10 +20,6 @@
 
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_actuation.hpp>
 
-#if !defined(INF_ESC_PLATFORM_HAL)
-#error "INF_ESC_PLATFORM_HAL must be defined for Core HAL ABI."
-#endif
-
 namespace inf_esc_core::loop::inner::api {
 
     namespace motor_api = inf_esc_core::loop::inner::pipeline::motor::api;

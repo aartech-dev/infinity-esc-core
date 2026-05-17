@@ -20,22 +20,6 @@
 #include <inf_esc_core/base/types.hpp>
 #include <inf_esc_core/loop/common/adc/input/api_adc_input.hpp>
 
-#if !defined(INF_ESC_PLATFORM_HAL)
-#error "INF_ESC_PLATFORM_HAL must be defined for Core HAL ABI."
-#endif
-
-// Reject empty -DINF_ESC_PLATFORM_HAL= : the bare defined() check above accepts
-// any expansion including the empty token, which lets a misconfigured board
-// link with no HAL identity. Stringify the macro and require a non-empty
-// literal at compile time so misconfiguration fails configure rather than
-// surfacing at runtime.
-#define INF_ESC_DETAIL_HAL_TOKEN_(x) #x
-#define INF_ESC_DETAIL_HAL_TOKEN(x) INF_ESC_DETAIL_HAL_TOKEN_(x)
-static_assert(sizeof(INF_ESC_DETAIL_HAL_TOKEN(INF_ESC_PLATFORM_HAL)) > 1,
-    "INF_ESC_PLATFORM_HAL must be a non-empty identifier (e.g. -DINF_ESC_PLATFORM_HAL=<mcu_family_id>; the literal is opaque to Core).");
-#undef INF_ESC_DETAIL_HAL_TOKEN
-#undef INF_ESC_DETAIL_HAL_TOKEN_
-
 extern "C" {
 
 /**

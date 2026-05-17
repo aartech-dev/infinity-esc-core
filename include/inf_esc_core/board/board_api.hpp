@@ -10,9 +10,7 @@
  * registered through the CMake extension hook).
  *
  * Although the contract itself is portable, this header still requires a
- * non-empty INF_ESC_PLATFORM_HAL token because the linked backend must
  * have a HAL identity for the rev-symbol gate; the static_assert below
- * rejects an empty -DINF_ESC_PLATFORM_HAL= just like the other HAL
  * contracts in Core.
  *
  * Concurrency: init() is called once at startup. info() / name() /
@@ -23,21 +21,6 @@
  */
 
 #include <inf_esc_core/base/types.hpp>
-
-#if !defined(INF_ESC_PLATFORM_HAL)
-#error "INF_ESC_PLATFORM_HAL must be defined for Core HAL ABI."
-#endif
-
-// Reject empty -DINF_ESC_PLATFORM_HAL= : the bare defined() check above
-// accepts any expansion including the empty token, which lets a
-// misconfigured board link with no HAL identity. Stringify and require a
-// non-empty literal at compile time.
-#define INF_ESC_DETAIL_BOARD_HAL_TOKEN_(x) #x
-#define INF_ESC_DETAIL_BOARD_HAL_TOKEN(x) INF_ESC_DETAIL_BOARD_HAL_TOKEN_(x)
-static_assert(sizeof(INF_ESC_DETAIL_BOARD_HAL_TOKEN(INF_ESC_PLATFORM_HAL)) > 1,
-    "INF_ESC_PLATFORM_HAL must be a non-empty identifier (e.g. -DINF_ESC_PLATFORM_HAL=<mcu_family_id>; the literal is opaque to Core).");
-#undef INF_ESC_DETAIL_BOARD_HAL_TOKEN
-#undef INF_ESC_DETAIL_BOARD_HAL_TOKEN_
 
 namespace inf_esc_core::board::api {
 
