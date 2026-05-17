@@ -205,26 +205,40 @@ void inf_esc_core_safety_publish(
   // log:compile_fatal_only compile this away at every call site below
   // FATAL. INF_ESC_LOG is lock-free; per ADR 0008 the EVENT lane is
   // protected by a reserved-slot quota so TRACE flood cannot evict it.
-  inf_esc_core::base::u16 obs_level = inf_esc_core::observability::api::kLevelInfo;
+  //
+  // INF_ESC_LOG's runtime level must be a compile-time constant — the
+  // macro evaluates it through `if constexpr`. A dynamic local variable
+  // breaks the compile-time ceiling check that strips log calls below
+  // the build's level cap. Branch on severity here and emit through
+  // four parallel macro invocations so each invocation carries a
+  // constant level.
   switch (event->severity) {
     case inf_esc_core::loop::common::safety::api::Severity::info:
-      obs_level = inf_esc_core::observability::api::kLevelInfo;
+      INF_ESC_LOG(inf_esc_core::observability::api::kLevelInfo,
+                  inf_esc_core::observability::api::kLaneEvent,
+                  event, sizeof(*event));
       break;
     case inf_esc_core::loop::common::safety::api::Severity::warning:
-      obs_level = inf_esc_core::observability::api::kLevelWarning;
+      INF_ESC_LOG(inf_esc_core::observability::api::kLevelWarning,
+                  inf_esc_core::observability::api::kLaneEvent,
+                  event, sizeof(*event));
       break;
     case inf_esc_core::loop::common::safety::api::Severity::critical:
-      obs_level = inf_esc_core::observability::api::kLevelCritical;
+      INF_ESC_LOG(inf_esc_core::observability::api::kLevelCritical,
+                  inf_esc_core::observability::api::kLaneEvent,
+                  event, sizeof(*event));
       break;
     case inf_esc_core::loop::common::safety::api::Severity::fatal:
-      obs_level = inf_esc_core::observability::api::kLevelFatal;
+      INF_ESC_LOG(inf_esc_core::observability::api::kLevelFatal,
+                  inf_esc_core::observability::api::kLaneEvent,
+                  event, sizeof(*event));
       break;
     default:
-      obs_level = inf_esc_core::observability::api::kLevelInfo;
+      INF_ESC_LOG(inf_esc_core::observability::api::kLevelInfo,
+                  inf_esc_core::observability::api::kLaneEvent,
+                  event, sizeof(*event));
       break;
   }
-  INF_ESC_LOG(obs_level, inf_esc_core::observability::api::kLaneEvent,
-              event, sizeof(*event));
 }
 
 base::u8 inf_esc_core_safety_pop_event(
