@@ -655,6 +655,14 @@ message(STATUS "")
 # own scope (idempotent), which keeps it valid for dev flows that
 # configure the subdir directly.
 if(INFINITY_BUILD_HOST_TESTS)
+    # Host-test builds run -Wall -Wextra -Werror so every warning the
+    # compiler raises must be addressed before CI closes. Firmware /
+    # target builds keep their own toolchain-level flags from
+    # cmake/toolchains/*.cmake and are NOT promoted to -Werror here —
+    # vendor SDK headers and per-MCU startup code occasionally surface
+    # warnings that belong in the board-side build gate, not the
+    # host-test contract.
+    add_compile_options(-Wall -Wextra -Werror)
     enable_testing()
     add_subdirectory(tests)
 endif()
