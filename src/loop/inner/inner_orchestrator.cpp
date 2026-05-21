@@ -20,6 +20,7 @@
 #include <inf_esc_core/loop/common/safety/safety_detectors.hpp>
 #include <inf_esc_core/loop/inner/api/api_inner_orchestrator.hpp>
 #include <inf_esc_core/loop/inner/pipeline/adc/api/api_adc_output.hpp>
+#include <inf_esc_core/loop/inner/pipeline/motor/api/api_input.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_trace.hpp>
 #include <inf_esc_core/loop/outer/watchdog/api_watchdog.hpp>
 #include <inf_esc_core/loop/outer/watchdog/api_validation.hpp>
@@ -28,6 +29,7 @@ namespace adc_in_api = inf_esc_core::loop::common::adc::input::api;
 namespace safety_api = inf_esc_core::loop::common::safety::api;
 namespace safety_det_api = inf_esc_core::loop::common::safety;
 namespace adc_out_api = inf_esc_core::loop::inner::pipeline::adc::api;
+namespace motor_input_api = inf_esc_core::loop::inner::pipeline::motor::api::input;
 namespace motor_trace_api = inf_esc_core::loop::inner::pipeline::motor::trace::api;
 namespace watchdog_api = inf_esc_core::loop::outer::watchdog::api;
 namespace validation_api = inf_esc_core::loop::outer::watchdog::validation::api;
@@ -129,6 +131,21 @@ void inf_esc_core_inner_orchestrator_init() noexcept {
   // Re-arm the motor pipeline lazy startup gate so the next tick starts
   // from a known good state.
   inf_esc_core_motor_pipeline_init();
+
+  // Drive the motor-input HAL init. The unified ABI exists so every
+  // input backend (analog throttle, pwm, dshot, can, host_stub) gets
+  // a guaranteed init pass before the first tick reads a sample.
+  // Before this call landed (2026-05-21 audit fallout) the init body
+  // was dead code in every backend — the orchestrator never invoked
+  // it, so the lazy hw-init only fired on the first q15 read AND any
+  // latch a backend needed to publish at startup (PWM, DShot, CAN)
+  // stayed at its zero default. Concrete symptom: motor refused to
+  // spin because the input bridge read a never-published latch. The
+  // analog-throttle path masked this because its q15 read forced
+  // remora_adc_hw_init via the lazy chain, so analog "just worked"
+  // — but only by accident. Calling init here makes the contract
+  // explicit and gives every backend the cold-start window it needs.
+  motor_input_api::init();
 
   validation_api::set_boot_stage(validation_api::BootStage::runtime_ready);
   g_initialised = true;
