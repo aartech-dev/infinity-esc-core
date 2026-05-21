@@ -48,6 +48,14 @@ project(inf_esc_core
 # lanes opt in by calling inf_esc_core_require_capability() at their own scope.
 include(${CMAKE_CURRENT_LIST_DIR}/cmake/capability_gate.cmake)
 
+# Firmware-ELF symbol audit. Provides inf_esc_core_audit_firmware_symbols
+# (generic) and inf_esc_core_audit_firmware_with_core_abi (Core ABI
+# contract baked in). Every board's firmware-example CMake calls one
+# of these as a POST_BUILD step so a regression that silently drops a
+# Core HAL ABI symbol, drops the motor-input init chain, or leaks a
+# host-stub TU into an ARM firmware ELF fails the build at link time.
+include(${CMAKE_CURRENT_LIST_DIR}/cmake/audit_firmware_symbols.cmake)
+
 # -----------------------------
 # Language & basic options
 # -----------------------------
