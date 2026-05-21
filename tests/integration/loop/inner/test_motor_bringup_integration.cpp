@@ -90,7 +90,7 @@ void prep_inner_loop() noexcept {
     inf_test::mock_motor_control_update::reset();
     inf_test::mock_hal_observer::reset();
     inf_test::mock_hal_pwm::reset();
-    inf_test::mock_hal_faults::reset_all();
+    inf_test::mock_hal::reset_all();
     set_mock_vbus(kVbusNormalRaw);
     set_mock_adc_flags(0u);
 

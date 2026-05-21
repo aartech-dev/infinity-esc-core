@@ -57,6 +57,10 @@ int main() {
     assert(capture_api::read(1u, record1) == 1u);
     assert(capture_api::read(2u, record2) == 1u);
     assert(capture_api::read(3u, record2) == 0u);
+    // assert(...) compiles out under NDEBUG; mark used so -Werror=unused-variable stays clean.
+    (void)record0;
+    (void)record1;
+    (void)record2;
 
     assert(record0.header.kind == unified_state_api::RecordKind::safety_event);
     assert(record0.payload.safety_event.code == 10u);

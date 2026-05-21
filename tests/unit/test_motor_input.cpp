@@ -17,6 +17,7 @@ int main() {
   const auto erpm = erpm_q16();
 
   assert(q15 <= 32767u);
+  (void)q15;  // assert(...) compiles out under NDEBUG
   (void)f;
   (void)erpm;
 

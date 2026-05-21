@@ -65,6 +65,11 @@ int main() {
   assert(found_safety_state);
   assert(motor_trace_sequence > 0u);
   assert(safety_state_sequence > motor_trace_sequence);
+  // assert(...) compiles out under NDEBUG; mark used so -Werror=unused-but-set-variable stays clean.
+  (void)found_motor_trace;
+  (void)found_safety_state;
+  (void)motor_trace_sequence;
+  (void)safety_state_sequence;
 
   assert(trace_sample.tick_seq == 1u);
   assert(trace_sample.apply_tick == 1u);
