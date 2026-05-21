@@ -118,18 +118,21 @@ foreach(_inf_esc_test_support_target IN ITEMS
                 INF_ESC_TEST_SENSORS_BACKEND_HALL=1)
     endif()
 
-    if (INF_ESC_CORE_INPUT_BACKEND STREQUAL "pwm")
+    if (INF_ESC_CORE_INPUT_PROFILE STREQUAL "pwm")
         target_compile_definitions(${_inf_esc_test_support_target} PUBLIC
-                INF_ESC_TEST_INPUT_BACKEND_PWM=1)
-    elseif (INF_ESC_CORE_INPUT_BACKEND STREQUAL "dshot")
+                INF_ESC_TEST_INPUT_PROFILE_PWM=1)
+    elseif (INF_ESC_CORE_INPUT_PROFILE STREQUAL "dshot")
         target_compile_definitions(${_inf_esc_test_support_target} PUBLIC
-                INF_ESC_TEST_INPUT_BACKEND_DSHOT=1)
-    elseif (INF_ESC_CORE_INPUT_BACKEND STREQUAL "can")
+                INF_ESC_TEST_INPUT_PROFILE_DSHOT=1)
+    elseif (INF_ESC_CORE_INPUT_PROFILE STREQUAL "analog")
         target_compile_definitions(${_inf_esc_test_support_target} PUBLIC
-                INF_ESC_TEST_INPUT_BACKEND_CAN=1)
-    elseif (INF_ESC_CORE_INPUT_BACKEND STREQUAL "host_stub")
+                INF_ESC_TEST_INPUT_PROFILE_ANALOG=1)
+    elseif (INF_ESC_CORE_INPUT_PROFILE STREQUAL "can")
         target_compile_definitions(${_inf_esc_test_support_target} PUBLIC
-                INF_ESC_TEST_INPUT_BACKEND_HOST_STUB=1)
+                INF_ESC_TEST_INPUT_PROFILE_CAN=1)
+    elseif (INF_ESC_CORE_INPUT_PROFILE STREQUAL "host_stub")
+        target_compile_definitions(${_inf_esc_test_support_target} PUBLIC
+                INF_ESC_TEST_INPUT_PROFILE_HOST_STUB=1)
     endif()
 endforeach()
 unset(_inf_esc_test_support_target)

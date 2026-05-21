@@ -11,7 +11,7 @@
  *   - HAL rev_1 link-pin works (post B1-fix).
  *   - InputSnapshot ABI layout is locked.
  *
- * Built only when INF_ESC_CORE_INPUT_BACKEND=pwm.
+ * Built only when INF_ESC_CORE_INPUT_PROFILE=pwm.
  *
  * [placeholder-version: test_input_pwm_unit.cpp v2]
  */
@@ -21,7 +21,7 @@
 #include <support/inf_test_runner.hpp>
 #include <support/mock_hal_pwm.hpp>
 
-#if defined(INF_ESC_TEST_INPUT_BACKEND_PWM)
+#if defined(INF_ESC_TEST_INPUT_PROFILE_PWM)
 
 namespace api_input = inf_esc_core::loop::inner::pipeline::motor::api::input;
 namespace motor_api = inf_esc_core::loop::inner::pipeline::motor::api;

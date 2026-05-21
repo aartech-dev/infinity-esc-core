@@ -16,7 +16,7 @@
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_input.hpp>
 #include <support/inf_test_runner.hpp>
 
-#if defined(INF_ESC_TEST_INPUT_BACKEND_PWM)
+#if defined(INF_ESC_TEST_INPUT_PROFILE_PWM)
 
 #include <support/mock_hal_pwm.hpp>
 

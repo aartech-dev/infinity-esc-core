@@ -1,7 +1,7 @@
 # Motor pipeline input selection (OBJECT library).
 # All comments are in English (per project rules).
 #
-# [placeholder-version: src/loop/inner/pipeline/motor/input/CMakeLists.txt v7]
+# [placeholder-version: src/loop/inner/pipeline/motor/input/CMakeLists.txt v8]
 
 add_library(inf_esc_core_motor_input_obj OBJECT)
 
@@ -41,41 +41,50 @@ if (NOT INF_ESC_CORE_MOTOR_INPUT_OVERRIDE)
 
     if (NOT INF_ESC_CORE_MOTOR_INPUT_SELECTED)
 
-        if (INF_ESC_CORE_INPUT_BACKEND STREQUAL "dshot")
+        if (INF_ESC_CORE_INPUT_PROFILE STREQUAL "dshot")
 
-            if (INF_ESC_CORE_DSHOT_RATE STREQUAL "600")
+            if (INF_ESC_CORE_INPUT_DSHOT_RATE STREQUAL "600")
                 target_sources(inf_esc_core_motor_input_obj PRIVATE
                         input_dshot_rate600.cpp
                 )
-            elseif (INF_ESC_CORE_DSHOT_RATE STREQUAL "300")
+            elseif (INF_ESC_CORE_INPUT_DSHOT_RATE STREQUAL "300")
                 target_sources(inf_esc_core_motor_input_obj PRIVATE
                         input_dshot_rate300.cpp
                 )
-            elseif (INF_ESC_CORE_DSHOT_RATE STREQUAL "150")
+            elseif (INF_ESC_CORE_INPUT_DSHOT_RATE STREQUAL "150")
                 target_sources(inf_esc_core_motor_input_obj PRIVATE
                         input_dshot_rate150.cpp
                 )
             else ()
-                message(FATAL_ERROR "Unsupported INF_ESC_CORE_DSHOT_RATE for dshot backend: ${INF_ESC_CORE_DSHOT_RATE} (allowed: 150, 300, 600)")
+                message(FATAL_ERROR "Unsupported INF_ESC_CORE_INPUT_DSHOT_RATE for dshot backend: ${INF_ESC_CORE_INPUT_DSHOT_RATE} (allowed: 150, 300, 600)")
             endif ()
 
-        elseif (INF_ESC_CORE_INPUT_BACKEND STREQUAL "host_stub")
+        elseif (INF_ESC_CORE_INPUT_PROFILE STREQUAL "host_stub")
             target_sources(inf_esc_core_motor_input_obj PRIVATE
                     input_host_stub.cpp
             )
 
-        elseif (INF_ESC_CORE_INPUT_BACKEND STREQUAL "pwm")
+        elseif (INF_ESC_CORE_INPUT_PROFILE STREQUAL "pwm")
+            # Servo-pulse capture (untouched per ADR 0008).
             target_sources(inf_esc_core_motor_input_obj PRIVATE
                     input_pwm.cpp
             )
 
-        elseif (INF_ESC_CORE_INPUT_BACKEND STREQUAL "can")
+        elseif (INF_ESC_CORE_INPUT_PROFILE STREQUAL "analog")
+            # DC analog throttle (per ADR 0008 — new parallel family,
+            # used by slot-racing Remora hardware on PA6 via 10K/2.2K
+            # voltage divider).
+            target_sources(inf_esc_core_motor_input_obj PRIVATE
+                    input_analog_throttle.cpp
+            )
+
+        elseif (INF_ESC_CORE_INPUT_PROFILE STREQUAL "can")
             target_sources(inf_esc_core_motor_input_obj PRIVATE
                     input_can.cpp
             )
 
         else ()
-            message(FATAL_ERROR "Unsupported INF_ESC_CORE_INPUT_BACKEND: ${INF_ESC_CORE_INPUT_BACKEND} (allowed: dshot, pwm, can, host_stub)")
+            message(FATAL_ERROR "Unsupported INF_ESC_CORE_INPUT_PROFILE: ${INF_ESC_CORE_INPUT_PROFILE} (allowed: dshot, pwm, analog, can, host_stub)")
         endif ()
 
     endif ()

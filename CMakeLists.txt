@@ -120,8 +120,13 @@ else()
     set(_inf_esc_default_board_backend "host_stub")
 endif()
 
-set(INF_ESC_CORE_INPUT_BACKEND "${_inf_esc_default_input_backend}" CACHE STRING "Motor input backend (dshot|pwm|can|host_stub)")
-set(INF_ESC_CORE_DSHOT_RATE "600" CACHE STRING "DShot rate for dshot backend (150|300|600)")
+# ADR 0008: two-axis input selection. PROFILE = decoder family.
+# SOURCE = physical signal origin (recorded for build identity).
+set(INF_ESC_CORE_INPUT_PROFILE "${_inf_esc_default_input_backend}"
+    CACHE STRING "Motor input profile (dshot|pwm|analog|can|host_stub)")
+set(INF_ESC_CORE_INPUT_SOURCE "host_stub"
+    CACHE STRING "Motor input source (radio|track|can_bus|host_stub)")
+set(INF_ESC_CORE_INPUT_DSHOT_RATE "600" CACHE STRING "DShot rate for dshot backend (150|300|600)")
 set(INF_ESC_CORE_ADC_INPUT_BACKEND "${_inf_esc_default_adc_input_backend}" CACHE STRING "ADC input backend (platform|host_stub)")
 set(INF_ESC_CORE_SENSORS_BACKEND "${_inf_esc_default_sensors_backend}" CACHE STRING "Motor sensors backend (hall|observer|observer_stub)")
 set(INF_ESC_CORE_BOARD_BACKEND "${_inf_esc_default_board_backend}" CACHE STRING "Board backend (platform|host_stub)")
@@ -248,9 +253,9 @@ add_compile_definitions(INF_ESC_CORE_MOTOR_SENSORS_API_REV=${INF_ESC_CORE_MOTOR_
 set(INF_ESC_CORE_MOTOR_SCHEME "6step" CACHE STRING "Motor scheme (6step)")
 
 # Force host-safe backend when MCU build is disabled.
-if(NOT INFINITY_BUILD_MCU AND INF_ESC_CORE_INPUT_BACKEND STREQUAL "dshot")
-    message(STATUS "INFINITY_BUILD_MCU=OFF: forcing INF_ESC_CORE_INPUT_BACKEND=host_stub to avoid board/MCU ABI dependency.")
-    set(INF_ESC_CORE_INPUT_BACKEND "host_stub" CACHE STRING "Motor input backend (dshot|pwm|can|host_stub)" FORCE)
+if(NOT INFINITY_BUILD_MCU AND INF_ESC_CORE_INPUT_PROFILE STREQUAL "dshot")
+    message(STATUS "INFINITY_BUILD_MCU=OFF: forcing INF_ESC_CORE_INPUT_PROFILE=host_stub to avoid board/MCU ABI dependency.")
+    set(INF_ESC_CORE_INPUT_PROFILE "host_stub" CACHE STRING "Motor input backend (dshot|pwm|can|host_stub)" FORCE)
 endif()
 
 if(NOT INFINITY_BUILD_MCU AND INF_ESC_CORE_ADC_INPUT_BACKEND STREQUAL "platform")
@@ -485,9 +490,9 @@ inf_esc_core_fail_on_libatomic()
 # -----------------------------
 # Diagnostics
 # -----------------------------
-set(_inf_esc_input_summary "${INF_ESC_CORE_INPUT_BACKEND}")
-if (INF_ESC_CORE_INPUT_BACKEND STREQUAL "dshot")
-    set(_inf_esc_input_summary "${INF_ESC_CORE_INPUT_BACKEND}@${INF_ESC_CORE_DSHOT_RATE}")
+set(_inf_esc_input_summary "${INF_ESC_CORE_INPUT_PROFILE}")
+if (INF_ESC_CORE_INPUT_PROFILE STREQUAL "dshot")
+    set(_inf_esc_input_summary "${INF_ESC_CORE_INPUT_PROFILE}@${INF_ESC_CORE_INPUT_DSHOT_RATE}")
 endif ()
 
 message(STATUS "INF_ESC_CORE_PIPELINE      = ${INF_ESC_CORE_PIPELINE}")
@@ -608,10 +613,10 @@ if(DEFINED INF_ESC_CORE_MOTOR_SCHEME AND NOT INF_ESC_CORE_MOTOR_SCHEME STREQUAL 
     inf_esc_core_set_own_capabilities(commutation_${INF_ESC_CORE_MOTOR_SCHEME})
 endif()
 
-if(INF_ESC_CORE_INPUT_BACKEND STREQUAL "dshot")
-    inf_esc_core_set_own_capabilities(input_dshot_${INF_ESC_CORE_DSHOT_RATE})
-elseif(NOT INF_ESC_CORE_INPUT_BACKEND STREQUAL "")
-    inf_esc_core_set_own_capabilities(input_${INF_ESC_CORE_INPUT_BACKEND})
+if(INF_ESC_CORE_INPUT_PROFILE STREQUAL "dshot")
+    inf_esc_core_set_own_capabilities(input_dshot_${INF_ESC_CORE_INPUT_DSHOT_RATE})
+elseif(NOT INF_ESC_CORE_INPUT_PROFILE STREQUAL "")
+    inf_esc_core_set_own_capabilities(input_${INF_ESC_CORE_INPUT_PROFILE})
 endif()
 
 if(NOT INF_ESC_CORE_ADC_INPUT_BACKEND STREQUAL "")

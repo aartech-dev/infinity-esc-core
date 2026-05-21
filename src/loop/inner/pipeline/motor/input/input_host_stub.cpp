@@ -2,7 +2,7 @@
  * @file input_host_stub.cpp
  * @brief Bare host fallback for the unified motor input symbols (Core).
  *
- * Selected by CMake when INF_ESC_CORE_INPUT_BACKEND=host_stub (host /
+ * Selected by CMake when INF_ESC_CORE_INPUT_PROFILE=host_stub (host /
  * test builds with no platform HAL linked). Provides the unified motor
  * input C symbols defined in api_input.hpp by returning deterministic
  * zeros: no throttle, no flags, no ERPM.
