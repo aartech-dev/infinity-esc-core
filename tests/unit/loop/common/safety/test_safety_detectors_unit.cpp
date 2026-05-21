@@ -12,6 +12,7 @@
  * [placeholder-version: test_safety_detectors_unit.cpp v1]
  */
 
+#include <inf_esc_core/loop/common/adc/input/api_adc_input.hpp>
 #include <inf_esc_core/loop/common/safety/api_safety.hpp>
 #include <inf_esc_core/loop/common/safety/safety_detectors.hpp>
 #include <support/inf_test_runner.hpp>
@@ -53,7 +54,7 @@ namespace {
         // Mid-range vBUS far from over/under thresholds (defaults: under_hi=1000,
         // over_lo=3600); 2000 is firmly inside the normal window.
         for (unsigned i = 0; i < 32; ++i) {
-            sd::detector_vbus_update(2000u, i);
+            sd::detector_vbus_update(2000u, 0u, i);
         }
         INF_TEST_REQUIRE_EQ(drain(), 0u);
     }
@@ -64,11 +65,11 @@ namespace {
         sd::detector_reset();
         // Defaults: VBUS_OVER_HI_RAW=3800, DEBOUNCE_LIMIT=8.
         // Below threshold: nothing.
-        sd::detector_vbus_update(3700u, 1u);
+        sd::detector_vbus_update(3700u, 0u, 1u);
         INF_TEST_REQUIRE_EQ(drain(), 0u);
         // Cross the upper threshold; need DEBOUNCE_LIMIT+ samples.
         for (unsigned i = 0; i < 8u; ++i) {
-            sd::detector_vbus_update(3900u, 100u + i);
+            sd::detector_vbus_update(3900u, 0u, 100u + i);
         }
         // The 8th call publishes (counter == limit triggers).
         s::SafetyEvent ev{};
@@ -84,16 +85,16 @@ namespace {
         sd::detector_reset();
         // Push 7 over-threshold samples (one short of debounce).
         for (unsigned i = 0; i < 7u; ++i) {
-            sd::detector_vbus_update(3900u, i);
+            sd::detector_vbus_update(3900u, 0u, i);
         }
         // Drop below the LO hysteresis threshold to reset the counter.
-        sd::detector_vbus_update(3500u, 100u);
+        sd::detector_vbus_update(3500u, 0u, 100u);
         // Now 7 more over-threshold samples must NOT trigger because the
         // counter was reset; the debounce starts from 0 again.
         unsigned baseline = drain();
         INF_TEST_REQUIRE_EQ(baseline, 0u);
         for (unsigned i = 0; i < 7u; ++i) {
-            sd::detector_vbus_update(3900u, 200u + i);
+            sd::detector_vbus_update(3900u, 0u, 200u + i);
         }
         INF_TEST_REQUIRE_EQ(drain(), 0u);
     }
@@ -104,7 +105,7 @@ namespace {
         sd::detector_reset();
         // Defaults: VBUS_UNDER_LO_RAW=900.
         for (unsigned i = 0; i < 8u; ++i) {
-            sd::detector_vbus_update(800u, 100u + i);
+            sd::detector_vbus_update(800u, 0u, 100u + i);
         }
         s::SafetyEvent ev{};
         INF_TEST_REQUIRE_EQ(drain_until_code(0x0002u, ev), 1u);
@@ -118,7 +119,7 @@ namespace {
         sd::detector_reset();
         // Defaults: ADC_MIN_RAW=1, ADC_MAX_RAW=4094. 4095 is out-of-range.
         for (unsigned i = 0; i < 8u; ++i) {
-            sd::detector_vbus_update(4095u, 100u + i);
+            sd::detector_vbus_update(4095u, 0u, 100u + i);
         }
         s::SafetyEvent ev{};
         INF_TEST_REQUIRE_EQ(drain_until_code(0x0003u, ev), 1u);
@@ -131,12 +132,29 @@ namespace {
         sd::detector_reset();
         // ADC_MIN_RAW=1 means raw==0 is treated as bad.
         for (unsigned i = 0; i < 8u; ++i) {
-            sd::detector_vbus_update(0u, 100u + i);
+            sd::detector_vbus_update(0u, 0u, 100u + i);
         }
         // Both adc_sanity AND under-voltage paths can fire at 0; we only
         // require that AT LEAST adc_sanity event is present.
         s::SafetyEvent ev{};
         INF_TEST_REQUIRE_EQ(drain_until_code(0x0003u, ev), 1u);
+    }
+
+    void vbus_unavailable_flag_skips_detection() {
+        INF_TEST_CASE("vbus_unavailable_flag_skips_detection");
+        s::init();
+        sd::detector_reset();
+        // Boards without an ADC vbus channel (Remora's PA1 carries the
+        // comparator reference, not an ADC tap) publish vbus_raw=0 with
+        // the unavailable flag set. The detector must skip the entire
+        // window — without that, every tick would latch adc_sanity AND
+        // under-voltage, inhibiting the motor permanently.
+        constexpr inf_esc_core::base::u16 kFlag =
+            inf_esc_core::loop::common::adc::input::api::kAdcFlagVbusUnavailable;
+        for (unsigned i = 0; i < 64u; ++i) {
+            sd::detector_vbus_update(0u, kFlag, 100u + i);
+        }
+        INF_TEST_REQUIRE_EQ(drain(), 0u);
     }
 
     void hardware_trip_bkin_publishes_fatal_motor() {
@@ -190,13 +208,13 @@ namespace {
         sd::detector_reset();
         // 7 over-threshold samples (short of debounce limit).
         for (unsigned i = 0; i < 7u; ++i) {
-            sd::detector_vbus_update(3900u, i);
+            sd::detector_vbus_update(3900u, 0u, i);
         }
         INF_TEST_REQUIRE_EQ(drain(), 0u);
         // Reset clears the partial counter; 7 more must still not trigger.
         sd::detector_reset();
         for (unsigned i = 0; i < 7u; ++i) {
-            sd::detector_vbus_update(3900u, 100u + i);
+            sd::detector_vbus_update(3900u, 0u, 100u + i);
         }
         INF_TEST_REQUIRE_EQ(drain(), 0u);
     }
@@ -209,7 +227,7 @@ namespace {
         // saturated at 0xFFFF and event continues to publish each tick beyond
         // debounce limit. Drain mid-way to avoid filling the ring.
         for (unsigned i = 0; i < 200u; ++i) {
-            sd::detector_vbus_update(3900u, i);
+            sd::detector_vbus_update(3900u, 0u, i);
             if ((i & 0x3Fu) == 0u) {
                 drain();
             }
@@ -232,7 +250,7 @@ namespace {
         // Alternate over-HI and clearly under-LO; counter is reset every other
         // sample so debounce limit is never reached.
         for (unsigned i = 0; i < 100u; ++i) {
-            sd::detector_vbus_update((i & 1u) ? 3900u : 3500u, i);
+            sd::detector_vbus_update((i & 1u) ? 3900u : 3500u, 0u, i);
         }
         INF_TEST_REQUIRE_EQ(drain(), 0u);
     }
@@ -261,6 +279,7 @@ int main() {
     under_voltage_debounce_then_fatal();
     adc_sanity_out_of_range_publishes();
     adc_sanity_zero_is_out_of_range();
+    vbus_unavailable_flag_skips_detection();
     hardware_trip_bkin_publishes_fatal_motor();
     hardware_trip_gate_publishes_fatal_motor();
     hardware_trip_clear_does_not_publish();

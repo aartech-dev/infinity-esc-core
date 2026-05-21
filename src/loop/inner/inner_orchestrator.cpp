@@ -164,7 +164,7 @@ void inf_esc_core_inner_orchestrator_tick() noexcept {
 #if INF_ESC_CORE_ENABLE_SAFETY && INF_ESC_CORE_ENABLE_SAFETY_DETECTORS
   // 2) SAFETY DETECTORS (publish events into the safety ring before the
   //    action read so the latched state reflects this tick's inputs).
-  safety_det_api::detector_vbus_update(adc_sn.vbus_raw, g_inner_tick_counter);
+  safety_det_api::detector_vbus_update(adc_sn.vbus_raw, adc_sn.flags, g_inner_tick_counter);
   safety_det_api::detector_hardware_trips(g_inner_tick_counter);
 #endif
 

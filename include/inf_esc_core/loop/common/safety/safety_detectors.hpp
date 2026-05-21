@@ -32,8 +32,17 @@ namespace inf_esc_core::loop::common::safety {
 
     /**
      * @brief Update vBUS window detector based on raw ADC value.
+     *
+     * @param vbus_raw   Raw ADC sample (platform-normalised units).
+     * @param adc_flags  AdcInputSnapshot::flags from the same snapshot;
+     *                   when kAdcFlagVbusUnavailable is set the board has
+     *                   no ADC vbus channel and the detector skips the
+     *                   range/under/over checks (the input value is
+     *                   guaranteed to be a sentinel zero, not a real
+     *                   measurement).
+     * @param timestamp  Inner-loop tick counter for the event record.
      */
-    void detector_vbus_update(u16 vbus_raw, u32 timestamp) noexcept;
+    void detector_vbus_update(u16 vbus_raw, u16 adc_flags, u32 timestamp) noexcept;
 
     /**
      * @brief Detect hardware trip signals (BKIN, gate nFAULT) via platform ABI.

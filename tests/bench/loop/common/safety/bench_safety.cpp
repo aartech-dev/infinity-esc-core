@@ -78,7 +78,7 @@ int main() {
     sd::detector_reset();
     INF_BENCH_RUN("safety_detector_vbus_normal", kIter, per_iter_ns,
         [](unsigned long i) {
-            sd::detector_vbus_update(2000u, static_cast<s::u32>(i));
+            sd::detector_vbus_update(2000u, 0u, static_cast<s::u32>(i));
         });
     INF_BENCH_REQUIRE_NS_PER_ITER(per_iter_ns, 2000);
 

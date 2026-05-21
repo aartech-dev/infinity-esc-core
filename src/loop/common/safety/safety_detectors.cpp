@@ -14,6 +14,7 @@
  * [placeholder-version: safety_detectors.cpp v4]
  */
 
+#include <inf_esc_core/loop/common/adc/input/api_adc_input.hpp>
 #include <inf_esc_core/loop/common/safety/api_safety.hpp>
 #include <inf_esc_core/loop/common/safety/api_platform_faults.hpp>
 #include <inf_esc_core/loop/common/safety/safety_detectors.hpp>
@@ -118,7 +119,24 @@ void detector_reset() noexcept {
   g_lat_gate = false;
 }
 
-void detector_vbus_update(u16 vbus_raw, u32 timestamp) noexcept {
+void detector_vbus_update(u16 vbus_raw, u16 adc_flags, u32 timestamp) noexcept {
+  // Boards without an ADC vbus channel (e.g. Remora, where vbus reaches
+  // the comparator via a divider on PA1 rather than the ADC) publish a
+  // sentinel zero with kAdcFlagVbusUnavailable set. Treating that as a
+  // real sample would flag adc_sanity (0 < ADC_MIN_RAW) AND under-voltage
+  // every tick, latching the safety subsystem and inhibiting motor
+  // commutation forever. Skip the entire window when the bit is set.
+  if ((adc_flags
+       & inf_esc_core::loop::common::adc::input::api::kAdcFlagVbusUnavailable) != 0u) {
+    g_cnt_adc_sanity = 0;
+    g_cnt_ov = 0;
+    g_cnt_uv = 0;
+    g_lat_adc_sanity = false;
+    g_lat_ov = false;
+    g_lat_uv = false;
+    return;
+  }
+
   // ADC sanity (raw range guard).
   const bool adc_bad = (vbus_raw < ADC_MIN_RAW) || (vbus_raw > ADC_MAX_RAW);
   if (adc_bad) {
