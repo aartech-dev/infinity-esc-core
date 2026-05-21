@@ -41,4 +41,11 @@ namespace inf_test::mock_motor_control_update {
     // mirrors input.command_q15 into state.control.drive_q15.
     void set_override(bool enable) noexcept;
 
+    // Captured copies of the most recently observed input fields. Lets
+    // motor bring-up integration tests assert what the orchestrator
+    // actually forwarded into the control stage without instrumenting
+    // motor_pipeline.cpp itself. Reset by reset().
+    u16 last_command_q15() noexcept;
+    u16 last_flags() noexcept;
+
 } // namespace inf_test::mock_motor_control_update

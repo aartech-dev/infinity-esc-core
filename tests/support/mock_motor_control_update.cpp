@@ -15,6 +15,8 @@ namespace {
     inf_esc_core::base::u16 g_brake_q15 = 0;
     inf_esc_core::base::u16 g_flags = 0;
     bool g_override = false;
+    inf_esc_core::base::u16 g_last_command_q15 = 0;
+    inf_esc_core::base::u16 g_last_flags = 0;
 }
 
 namespace inf_test::mock_motor_control_update {
@@ -25,6 +27,8 @@ namespace inf_test::mock_motor_control_update {
         g_brake_q15 = 0;
         g_flags = 0;
         g_override = false;
+        g_last_command_q15 = 0;
+        g_last_flags = 0;
     }
 
     u32 call_count() noexcept { return g_calls; }
@@ -32,6 +36,8 @@ namespace inf_test::mock_motor_control_update {
     void set_brake_strength_q15(u16 v) noexcept { g_brake_q15 = v; }
     void set_control_flags(u16 v) noexcept { g_flags = v; }
     void set_override(bool enable) noexcept { g_override = enable; }
+    u16 last_command_q15() noexcept { return g_last_command_q15; }
+    u16 last_flags() noexcept { return g_last_flags; }
 
 } // namespace inf_test::mock_motor_control_update
 
@@ -46,6 +52,11 @@ void inf_esc_core_motor_control_update(
     if (!state) {
         return;
     }
+
+    // Capture what the orchestrator actually forwarded so motor
+    // bring-up integration tests can assert end-to-end propagation.
+    g_last_command_q15 = state->input.command_q15;
+    g_last_flags = state->input.flags;
 
     if (g_override) {
         state->control.drive_q15 = g_drive_q15;
