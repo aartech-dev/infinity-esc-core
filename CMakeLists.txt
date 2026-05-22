@@ -404,6 +404,7 @@ endif()
 # -----------------------------
 # Common infra selection
 # -----------------------------
+add_subdirectory(src/init_registry)
 add_subdirectory(src/bootloader)
 add_subdirectory(src/bootstrap)
 add_subdirectory(src/observability)

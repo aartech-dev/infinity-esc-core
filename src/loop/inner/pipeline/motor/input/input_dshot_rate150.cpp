@@ -17,24 +17,24 @@
  * [placeholder-version: input_dshot_rate150.cpp v8]
  */
 
+#include <inf_esc_core/init_registry/api_init_registry.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_input.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/input/input_dshot_rate150.hpp>
 
 namespace dshot_detail = inf_esc_core::loop::inner::pipeline::motor::input::detail;
 
-extern "C" {
+namespace {
 
-void inf_esc_core_motor_input_api_rev_2() noexcept {}
-
-void inf_esc_core_motor_input_init() noexcept {
-    // Linker-pinned revision gate for the platform DShot150 HAL: invoking
-    // the noexcept rev_1 symbol forces it to be required at link time even
-    // with aggressive LTO/DCE. A missing or mismatched HAL fails to link
-    // instead of producing UB at runtime.
+void dshot150_backend_init() noexcept {
     dshot_detail::inf_esc_core_hal_dshot150_api_rev_1();
-
     dshot_detail::inf_esc_core_hal_dshot150_init();
 }
+
+}  // namespace
+
+INF_ESC_REGISTER_INIT(motor_input_dshot150, &dshot150_backend_init);
+
+extern "C" {
 
 inf_esc_core::base::u16 inf_esc_core_motor_input_throttle_q15() noexcept {
     return dshot_detail::inf_esc_core_hal_dshot150_throttle_q15();

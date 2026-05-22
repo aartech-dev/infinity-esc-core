@@ -16,23 +16,23 @@
  */
 
 #include <inf_esc_core/base/types.hpp>
+#include <inf_esc_core/init_registry/api_init_registry.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/input/input_can.hpp>
 
 namespace can_detail = inf_esc_core::loop::inner::pipeline::motor::input::detail;
 
-extern "C" {
+namespace {
 
-void inf_esc_core_motor_input_api_rev_2() noexcept {}
-
-void inf_esc_core_motor_input_init() noexcept {
-    // Linker-pinned revision gate for the platform CAN HAL: invoking the
-    // noexcept rev_1 symbol forces it to be required at link time even
-    // with aggressive LTO/DCE. A missing or mismatched HAL fails to link
-    // instead of producing UB at runtime.
+void can_backend_init() noexcept {
     can_detail::inf_esc_core_hal_can_api_rev_1();
-
     can_detail::inf_esc_core_hal_can_init();
 }
+
+}  // namespace
+
+INF_ESC_REGISTER_INIT(motor_input_can, &can_backend_init);
+
+extern "C" {
 
 inf_esc_core::base::u16 inf_esc_core_motor_input_throttle_q15() noexcept {
     return can_detail::inf_esc_core_hal_can_throttle_q15();

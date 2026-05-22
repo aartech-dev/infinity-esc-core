@@ -17,21 +17,24 @@
  * [placeholder-version: input_dshot_rate300.cpp v8]
  */
 
+#include <inf_esc_core/init_registry/api_init_registry.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_input.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/input/input_dshot_rate300.hpp>
 
 namespace dshot_detail = inf_esc_core::loop::inner::pipeline::motor::input::detail;
 
-extern "C" {
+namespace {
 
-void inf_esc_core_motor_input_api_rev_2() noexcept {}
-
-void inf_esc_core_motor_input_init() noexcept {
-    // Linker-pinned revision gate for the platform DShot300 HAL.
+void dshot300_backend_init() noexcept {
     dshot_detail::inf_esc_core_hal_dshot300_api_rev_1();
-
     dshot_detail::inf_esc_core_hal_dshot300_init();
 }
+
+}  // namespace
+
+INF_ESC_REGISTER_INIT(motor_input_dshot300, &dshot300_backend_init);
+
+extern "C" {
 
 inf_esc_core::base::u16 inf_esc_core_motor_input_throttle_q15() noexcept {
     return dshot_detail::inf_esc_core_hal_dshot300_throttle_q15();

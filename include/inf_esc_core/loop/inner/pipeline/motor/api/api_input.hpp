@@ -28,12 +28,14 @@ namespace inf_esc_core::loop::inner::pipeline::motor::api::input {
 
         extern "C" {
 
-        // Link-time API revision gate for this header contract.
-        // Backend TU must define this exact symbol.
-        void inf_esc_core_motor_input_api_rev_2() noexcept;
-
-        // Unified motor input lifecycle.
-        void inf_esc_core_motor_input_init() noexcept;
+        // Per-tick accessors. The backend's `_init` is no longer
+        // declared at the ABI surface — backends self-register their
+        // init into the `inf_esc_init_list` linker section via
+        // INF_ESC_REGISTER_INIT() and the inner orchestrator invokes
+        // every entry through `inf_esc_core_run_init_registry()`. The
+        // legacy `_api_rev_2` link-pin is similarly gone: the
+        // backend's TU stays in the link graph because its registry
+        // entry sits in a section the iterator references.
 
         // Normalized command as Q15 in range [0..32767].
         u16 inf_esc_core_motor_input_throttle_q15() noexcept;
@@ -48,14 +50,6 @@ namespace inf_esc_core::loop::inner::pipeline::motor::api::input {
         } // extern "C"
 
     } // namespace detail
-
-    inline void init() noexcept {
-        // Linker-pinned revision gate: invoking the noexcept rev_2 symbol
-        // forces the backend TU to provide it at link time. Direct call
-        // survives LTO/DCE; no volatile-pointer trickery.
-        detail::inf_esc_core_motor_input_api_rev_2();
-        detail::inf_esc_core_motor_input_init();
-    }
 
     inline u16 command_q15() noexcept {
         // Defensive Q15 clamp: the ABI documents [0..32767] but a buggy

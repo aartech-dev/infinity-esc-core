@@ -106,12 +106,18 @@ function(inf_esc_core_audit_firmware_with_core_abi target elf_path)
   set(_core_required
     # Board ABI: HAL board init reachable from main → orchestrator init.
     inf_esc_core_hal_board_init
-    # Motor input ABI link gate. Surviving --gc-sections proves the
-    # orchestrator's api::input::init() call is reachable; before that
-    # call landed (core commit ea4ec48) the whole input init chain was
-    # dead code and lazy backends silently no-op'd. Catches the
-    # 2026-05-21 bug class at link time.
-    inf_esc_core_motor_input_api_rev_2)
+    # Init registry iterator. The orchestrator delegates ALL backend
+    # init to the section-based registry; this symbol surviving
+    # --gc-sections proves the orchestrator's registry call is
+    # reachable and a backend that needs cold-start gets one.
+    # Replaces the per-ABI `_api_rev_*` link-pin convention (which
+    # required orchestrator updates per new ABI — didn't scale).
+    inf_esc_core_run_init_registry
+    # Section anchor — at least the anchor entry is present, proving
+    # the `inf_esc_init_list` section was preserved through link.
+    # Backend-specific entries get checked via Engine's audit helper
+    # (or via EXTRA_REQUIRED from the board).
+    _inf_esc_init_registry_anchor)
 
   set(_core_forbidden
     # Host-stub TUs are host-test no-op defaults. None of them have

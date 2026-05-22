@@ -18,12 +18,23 @@
  */
 
 #include <inf_esc_core/base/types.hpp>
+#include <inf_esc_core/init_registry/api_init_registry.hpp>
+
+namespace {
+
+void host_stub_backend_init() noexcept {
+    // Intentional no-op. The registry entry registers presence so the
+    // section is non-empty even on host builds without a real
+    // platform HAL; the audit (which runs only on ARM builds) catches
+    // a host_stub leak by its symbol name (`*_host_stub*`), not by
+    // its registry entry — host builds are not audited.
+}
+
+}  // namespace
+
+INF_ESC_REGISTER_INIT(motor_input_host_stub, &host_stub_backend_init);
 
 extern "C" {
-
-void inf_esc_core_motor_input_api_rev_2() noexcept {}
-
-void inf_esc_core_motor_input_init() noexcept {}
 
 inf_esc_core::base::u16 inf_esc_core_motor_input_throttle_q15() noexcept {
     return 0u;
