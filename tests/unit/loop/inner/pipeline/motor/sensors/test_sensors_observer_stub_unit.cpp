@@ -7,6 +7,7 @@
  * [placeholder-version: test_sensors_observer_stub_unit.cpp v1]
  */
 
+#include <inf_esc_core/init_registry/api_init_registry.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_sensors.hpp>
 #include <support/inf_test_runner.hpp>
 
@@ -17,7 +18,9 @@ namespace motor_api = inf_esc_core::loop::inner::pipeline::motor::api;
 
 int main() {
     INF_TEST_CASE("sensors_observer_stub_returns_zero_baseline");
-    api_sensors::init();
+    // Registry iterator runs every backend's init; for a single-backend
+    // host build that is exactly this stub TU's `_inf_esc_init_entry_*`.
+    inf_esc_core::init_registry::inf_esc_core_run_init_registry();
     INF_TEST_REQUIRE_EQ(api_sensors::sector_0_5(), 0u);
     INF_TEST_REQUIRE_EQ(api_sensors::flags(), 0u);
     INF_TEST_REQUIRE_EQ(api_sensors::angle_q16(), 0u);
@@ -30,9 +33,6 @@ int main() {
     INF_TEST_REQUIRE_EQ(snap.flags, 0u);
     INF_TEST_REQUIRE_EQ(snap.angle_q16, 0u);
     INF_TEST_REQUIRE_EQ(snap.angle_valid, 0u);
-
-    api_sensors::detail::inf_esc_core_motor_sensors_api_rev_1();
-    api_sensors::detail::inf_esc_core_motor_sensors_api_rev_2();
 
     INF_TEST_MAIN_RETURN();
 }

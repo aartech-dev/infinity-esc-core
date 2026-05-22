@@ -8,6 +8,7 @@
  * [placeholder-version: test_sensors_hall_unit.cpp v1]
  */
 
+#include <inf_esc_core/init_registry/api_init_registry.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_sensors.hpp>
 #include <support/inf_test_runner.hpp>
 #include <support/mock_hal_sensors.hpp>
@@ -20,7 +21,7 @@ namespace motor_api = inf_esc_core::loop::inner::pipeline::motor::api;
 int main() {
     INF_TEST_CASE("sensors_hall_delegates_to_hal");
     inf_test::mock_hal_sensors::reset();
-    api_sensors::init();
+    inf_esc_core::init_registry::inf_esc_core_run_init_registry();
 
     for (motor_api::u8 sec = 0; sec < 6; ++sec) {
         inf_test::mock_hal_sensors::set_sector(sec);
@@ -33,9 +34,6 @@ int main() {
     // Hall does not provide a continuous angle in the current API rev.
     INF_TEST_REQUIRE_EQ(api_sensors::angle_q16(), 0u);
     INF_TEST_REQUIRE_EQ(api_sensors::angle_valid(), 0u);
-
-    api_sensors::detail::inf_esc_core_motor_sensors_api_rev_1();
-    api_sensors::detail::inf_esc_core_motor_sensors_api_rev_2();
 
     INF_TEST_MAIN_RETURN();
 }

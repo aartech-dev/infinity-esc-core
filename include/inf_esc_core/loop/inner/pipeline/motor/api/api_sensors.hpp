@@ -32,13 +32,6 @@ namespace inf_esc_core::loop::inner::pipeline::motor::api::sensors {
 
     extern "C" {
 
-    // Link-time API revision gate for baseline header contract.
-    // Backend TU must always define rev_1.
-    void inf_esc_core_motor_sensors_api_rev_1() noexcept;
-
-    // Backend lifecycle.
-    void inf_esc_core_motor_sensors_init() noexcept;
-
     // Optional: configure backend based on the active pipeline config snapshot.
     void inf_esc_core_motor_sensors_configure(
         const inf_esc_core::loop::inner::pipeline::api::PipelineConfigSnapshot* cfg) noexcept;
@@ -50,10 +43,6 @@ namespace inf_esc_core::loop::inner::pipeline::motor::api::sensors {
     u16 inf_esc_core_motor_sensors_flags() noexcept;
 
 #if (INF_ESC_CORE_MOTOR_SENSORS_API_REV >= 2)
-    // Link-time API revision gate for extended angle contract.
-    // Backend TU must define this symbol when rev2 is selected.
-    void inf_esc_core_motor_sensors_api_rev_2() noexcept;
-
     // Electrical angle in Q16 unsigned turn representation [0..65535].
     // Value is meaningful only when angle_valid() is non-zero.
     u16 inf_esc_core_motor_sensors_angle_q16() noexcept;
@@ -65,17 +54,6 @@ namespace inf_esc_core::loop::inner::pipeline::motor::api::sensors {
     } // extern "C"
 
   } // namespace detail
-
-  inline void init() noexcept {
-    // Linker-pinned revision gates: invoking the noexcept rev symbols
-    // forces the backend TU to provide them at link time. No volatile
-    // pointer trickery — direct calls survive LTO/DCE.
-    detail::inf_esc_core_motor_sensors_api_rev_1();
-#if (INF_ESC_CORE_MOTOR_SENSORS_API_REV >= 2)
-    detail::inf_esc_core_motor_sensors_api_rev_2();
-#endif
-    detail::inf_esc_core_motor_sensors_init();
-  }
 
   inline void configure(const inf_esc_core::loop::inner::pipeline::api::PipelineConfigSnapshot* cfg) noexcept {
     detail::inf_esc_core_motor_sensors_configure(cfg);

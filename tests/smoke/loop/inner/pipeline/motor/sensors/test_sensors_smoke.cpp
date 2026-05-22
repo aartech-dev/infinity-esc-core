@@ -8,6 +8,7 @@
  * [placeholder-version: test_sensors_smoke.cpp v1]
  */
 
+#include <inf_esc_core/init_registry/api_init_registry.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_sensors.hpp>
 #include <support/inf_test_runner.hpp>
 
@@ -22,7 +23,7 @@ namespace api_sensors = inf_esc_core::loop::inner::pipeline::motor::api::sensors
 
 int main() {
     INF_TEST_CASE("sensors_smoke");
-    api_sensors::init();
+    inf_esc_core::init_registry::inf_esc_core_run_init_registry();
 
     inf_esc_core::base::u32 seed = 0xDEADBEEFu;
     auto next = [&seed]() noexcept {

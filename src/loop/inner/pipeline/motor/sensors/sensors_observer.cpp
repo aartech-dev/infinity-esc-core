@@ -25,6 +25,7 @@
  */
 
 #include <inf_esc_core/base/types.hpp>
+#include <inf_esc_core/init_registry/api_init_registry.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_sensors.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/sensors/detail/api_platform_observer.hpp>
 
@@ -203,15 +204,7 @@ INF_ESC_HOT_INLINE float update_observer(const obs_detail::ObserverSample& in) n
   return g_st.theta_e;
 }
 
-} // namespace
-
-extern "C" {
-
-void inf_esc_core_motor_sensors_api_rev_1() noexcept {}
-
-void inf_esc_core_motor_sensors_api_rev_2() noexcept {}
-
-void inf_esc_core_motor_sensors_init() noexcept {
+void sensors_observer_backend_init() noexcept {
   // Linker-pinned revision gate for the platform observer ABI. Direct call
   // (rather than a volatile pointer) so LTO/DCE cannot drop the dependency.
   obs_detail::inf_esc_core_hal_observer_api_rev_1();
@@ -226,6 +219,12 @@ void inf_esc_core_motor_sensors_init() noexcept {
   sanitize_config(g_cfg);
   reset_state();
 }
+
+} // namespace
+
+INF_ESC_REGISTER_INIT(motor_sensors_observer, &sensors_observer_backend_init);
+
+extern "C" {
 
 void inf_esc_core_motor_sensors_configure(
     const cfg_api::PipelineConfigSnapshot* cfg) noexcept {

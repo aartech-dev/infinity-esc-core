@@ -106,8 +106,23 @@ extern const init_fn_t __stop_inf_esc_init_list[];
  *  - `[[gnu::section("inf_esc_init_list")]]` places the function-
  *    pointer entry in the registry section.
  */
+#ifdef INF_ESC_REGISTRY_DISABLE
+/* Test-only escape hatch: when a unit/bench TU `#include`s a backend
+ * .cpp under a macro rename to A/B two backends in one binary, the
+ * registry entry would duplicate the one shipped by the engine library
+ * (or collide with the sibling backend's entry). Defining
+ * `INF_ESC_REGISTRY_DISABLE` before the `#include` suppresses the
+ * registration; the bench/unit TU then drives backend init manually.
+ *
+ * Production code MUST NOT define this macro. The Engine audit
+ * helper verifies the section is non-empty in release ELFs.
+ */
+#define INF_ESC_REGISTER_INIT(symbol_id, init_fn)                             \
+    static_assert(true, "INF_ESC_REGISTER_INIT requires trailing semicolon")
+#else
 #define INF_ESC_REGISTER_INIT(symbol_id, init_fn)                             \
     extern "C" const ::inf_esc_core::init_registry::init_fn_t                 \
         _inf_esc_init_entry_##symbol_id                                       \
         __attribute__((used, section("inf_esc_init_list"))) = (init_fn);      \
     static_assert(true, "INF_ESC_REGISTER_INIT requires trailing semicolon")
+#endif

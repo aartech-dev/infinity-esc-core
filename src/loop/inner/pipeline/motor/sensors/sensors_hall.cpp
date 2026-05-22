@@ -12,6 +12,7 @@
  * [placeholder-version: sensors_hall.cpp v6]
  */
 
+#include <inf_esc_core/init_registry/api_init_registry.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_sensors.hpp>
 
 // Generic Platform Hall/Sector ABI (Implemented by board/MCU repo).
@@ -21,15 +22,15 @@ inf_esc_core::base::u8 inf_esc_core_hal_sensors_sector_0_5() noexcept;
 inf_esc_core::base::u16 inf_esc_core_hal_sensors_flags() noexcept;
 }
 
-extern "C" {
-
-void inf_esc_core_motor_sensors_api_rev_1() noexcept {}
-
-void inf_esc_core_motor_sensors_api_rev_2() noexcept {}
-
-void inf_esc_core_motor_sensors_init() noexcept {
+namespace {
+void sensors_hall_backend_init() noexcept {
     inf_esc_core_hal_sensors_init();
 }
+}  // namespace
+
+INF_ESC_REGISTER_INIT(motor_sensors_hall, &sensors_hall_backend_init);
+
+extern "C" {
 
 void inf_esc_core_motor_sensors_configure(
     const inf_esc_core::loop::inner::pipeline::api::PipelineConfigSnapshot* /*cfg*/) noexcept {

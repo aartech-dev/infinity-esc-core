@@ -9,6 +9,7 @@
  * [placeholder-version: bench_sensors_observer.cpp v1]
  */
 
+#include <inf_esc_core/init_registry/api_init_registry.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_sensors.hpp>
 #include <support/inf_test_runner.hpp>
 
@@ -21,7 +22,7 @@ namespace obs_detail = inf_esc_core::loop::inner::pipeline::motor::sensors::deta
 
 int main() {
     INF_TEST_CASE("bench_sensors_observer");
-    api_sensors::init();
+    inf_esc_core::init_registry::inf_esc_core_run_init_registry();
 
     obs_detail::ObserverSample s{};
     s.v_alpha = 3.0f;

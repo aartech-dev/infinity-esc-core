@@ -9,15 +9,16 @@
  * [placeholder-version: sensors_observer_stub.cpp v6]
  */
 
+#include <inf_esc_core/init_registry/api_init_registry.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_sensors.hpp>
 
+namespace {
+void sensors_observer_stub_backend_init() noexcept {}
+}  // namespace
+
+INF_ESC_REGISTER_INIT(motor_sensors_observer_stub, &sensors_observer_stub_backend_init);
+
 extern "C" {
-
-void inf_esc_core_motor_sensors_api_rev_1() noexcept {}
-
-void inf_esc_core_motor_sensors_api_rev_2() noexcept {}
-
-void inf_esc_core_motor_sensors_init() noexcept {}
 
 void inf_esc_core_motor_sensors_configure(
     const inf_esc_core::loop::inner::pipeline::api::PipelineConfigSnapshot* /*cfg*/) noexcept {

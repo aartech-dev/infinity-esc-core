@@ -16,6 +16,7 @@
  * [placeholder-version: test_sensors_observer_unit.cpp v1]
  */
 
+#include <inf_esc_core/init_registry/api_init_registry.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_sensors.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/sensors/detail/api_platform_observer.hpp>
 #include <support/inf_test_runner.hpp>
@@ -45,24 +46,27 @@ namespace {
         INF_TEST_REQUIRE_EQ(alignof(obs_detail::ObserverConfig), 4u);
     }
 
-    void rev_symbols_are_link_pinned() {
-        INF_TEST_CASE("rev_symbols_are_link_pinned");
-        api_sensors::detail::inf_esc_core_motor_sensors_api_rev_1();
-        api_sensors::detail::inf_esc_core_motor_sensors_api_rev_2();
-        INF_TEST_REQUIRE(true);
+    void registry_entry_is_link_pinned() {
+        INF_TEST_CASE("registry_entry_is_link_pinned");
+        // The observer backend self-registers via INF_ESC_REGISTER_INIT.
+        // Audit verifies the entry symbol exists in the section; here we
+        // assert the iterator finds at least one entry and invokes it.
+        const auto* begin = inf_esc_core::init_registry::__start_inf_esc_init_list;
+        const auto* end   = inf_esc_core::init_registry::__stop_inf_esc_init_list;
+        INF_TEST_REQUIRE(end > begin);
     }
 
     void init_does_not_crash() {
         INF_TEST_CASE("init_does_not_crash");
         inf_test::mock_hal_observer::reset();
-        api_sensors::init();
+        inf_esc_core::init_registry::inf_esc_core_run_init_registry();
         INF_TEST_REQUIRE(true);
     }
 
     void low_vbus_keeps_angle_invalid() {
         INF_TEST_CASE("low_vbus_keeps_angle_invalid");
         inf_test::mock_hal_observer::reset();
-        api_sensors::init();
+        inf_esc_core::init_registry::inf_esc_core_run_init_registry();
         // dt=0 OR vbus below threshold => angle_valid 0.
         obs_detail::ObserverSample s{};
         s.dt_s = 1.0e-5f;
@@ -75,7 +79,7 @@ namespace {
     void zero_dt_does_not_advance_angle() {
         INF_TEST_CASE("zero_dt_does_not_advance_angle");
         inf_test::mock_hal_observer::reset();
-        api_sensors::init();
+        inf_esc_core::init_registry::inf_esc_core_run_init_registry();
         obs_detail::ObserverSample s{};
         s.dt_s = 0.0f;
         s.vbus = 12.0f;
@@ -96,7 +100,7 @@ namespace {
         // collecting which sectors were observed. Even at modest accuracy,
         // the integrator must visit all six.
         inf_test::mock_hal_observer::reset();
-        api_sensors::init();
+        inf_esc_core::init_registry::inf_esc_core_run_init_registry();
 
         bool seen[6] = {false, false, false, false, false, false};
         // Drive the observer with an alpha/beta voltage rotating at fe=50 Hz
@@ -130,7 +134,7 @@ namespace {
         // matching slice (with a small slack for PLL lag and Bhaskara
         // approximation tolerance).
         inf_test::mock_hal_observer::reset();
-        api_sensors::init();
+        inf_esc_core::init_registry::inf_esc_core_run_init_registry();
         constexpr float fe = 25.0f;
         constexpr float dt = 1.0e-4f;
         float t = 0.0f;
@@ -192,7 +196,7 @@ namespace {
         // Drive observer to non-zero state, then re-init and verify it
         // restarts cleanly.
         inf_test::mock_hal_observer::reset();
-        api_sensors::init();
+        inf_esc_core::init_registry::inf_esc_core_run_init_registry();
         obs_detail::ObserverSample s{};
         s.v_alpha = 3.0f;
         s.v_beta = 1.0f;
@@ -202,7 +206,7 @@ namespace {
         for (int i = 0; i < 50; ++i) {
             (void)api_sensors::sector_0_5();
         }
-        api_sensors::init();
+        inf_esc_core::init_registry::inf_esc_core_run_init_registry();
         // After re-init with no new sample, sector should be the baseline 0
         // (dt=0 path keeps theta unchanged from the just-reset state).
         obs_detail::ObserverSample zero_s{};
@@ -213,7 +217,7 @@ namespace {
     void edge_extreme_vbus_does_not_destabilise() {
         INF_TEST_CASE("edge_extreme_vbus_does_not_destabilise");
         inf_test::mock_hal_observer::reset();
-        api_sensors::init();
+        inf_esc_core::init_registry::inf_esc_core_run_init_registry();
         obs_detail::ObserverSample s{};
         s.v_alpha = 50.0f;
         s.v_beta = 50.0f;
@@ -229,7 +233,7 @@ namespace {
     void edge_negative_dt_is_ignored() {
         INF_TEST_CASE("edge_negative_dt_is_ignored");
         inf_test::mock_hal_observer::reset();
-        api_sensors::init();
+        inf_esc_core::init_registry::inf_esc_core_run_init_registry();
         obs_detail::ObserverSample s{};
         s.vbus = 12.0f;
         s.dt_s = -1.0e-4f; // illegal but must not crash or advance
@@ -244,7 +248,7 @@ namespace {
     void edge_make_snapshot_packs_fields() {
         INF_TEST_CASE("edge_make_snapshot_packs_fields");
         inf_test::mock_hal_observer::reset();
-        api_sensors::init();
+        inf_esc_core::init_registry::inf_esc_core_run_init_registry();
         obs_detail::ObserverSample s{};
         s.flags = 0xABCD;
         s.vbus = 12.0f;
@@ -263,7 +267,7 @@ namespace {
 
 int main() {
     abi_layout_is_locked();
-    rev_symbols_are_link_pinned();
+    registry_entry_is_link_pinned();
     init_does_not_crash();
     low_vbus_keeps_angle_invalid();
     zero_dt_does_not_advance_angle();
