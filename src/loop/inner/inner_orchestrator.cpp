@@ -21,6 +21,8 @@
 #include <inf_esc_core/init_registry/api_init_registry.hpp>
 #include <inf_esc_core/loop/inner/api/api_inner_orchestrator.hpp>
 #include <inf_esc_core/loop/inner/pipeline/adc/api/api_adc_output.hpp>
+#include <inf_esc_core/loop/inner/pipeline/motor/api/api_actuation.hpp>
+#include <inf_esc_core/loop/inner/pipeline/motor/api/api_apply_actuation.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_trace.hpp>
 #include <inf_esc_core/loop/outer/watchdog/api_watchdog.hpp>
 #include <inf_esc_core/loop/outer/watchdog/api_validation.hpp>
@@ -29,6 +31,8 @@ namespace adc_in_api = inf_esc_core::loop::common::adc::input::api;
 namespace safety_api = inf_esc_core::loop::common::safety::api;
 namespace safety_det_api = inf_esc_core::loop::common::safety;
 namespace adc_out_api = inf_esc_core::loop::inner::pipeline::adc::api;
+namespace motor_api = inf_esc_core::loop::inner::pipeline::motor::api;
+namespace inner_api = inf_esc_core::loop::inner::api;
 namespace motor_trace_api = inf_esc_core::loop::inner::pipeline::motor::trace::api;
 namespace init_registry = inf_esc_core::init_registry;
 namespace watchdog_api = inf_esc_core::loop::outer::watchdog::api;
@@ -69,6 +73,7 @@ namespace {
 
   bool g_initialised = false;
   bool g_runtime_active_set = false;
+  bool g_boot_fault = false;       ///< set by Phase 3 gate when any v2 init returned non-OK
   u32 g_inner_tick_counter = 0;
 
 #if INF_ESC_CORE_ENABLE_RUNTIME_CONFIG_PUBLISHER
@@ -137,19 +142,21 @@ void inf_esc_core_inner_orchestrator_init() noexcept {
   // (v1, void return) into `inf_esc_init_list`, or via the newer
   // INF_ESC_REGISTER_INIT_V2() (v2, InitStatus return + data ptr +
   // capability binding) into `inf_esc_init_list_v2`. Both iterators
-  // run during Phase 2 of the v2.1.0 ABI migration; backends switch
-  // from v1 to v2 one TU at a time. Once every backend has migrated,
-  // the v1 iterator + section are removed (Phase 6).
-  //
-  // Phase 2 does NOT yet honour the v2 status counts at the
-  // orchestrator gate — failed_count is recorded but no fail-safe
-  // is triggered. Phase 3 wires the g_boot_fault flag + inner tick
-  // early-return so a non-OK / non-Accepted init enters the safe
-  // state with a floating apply_actuation frame.
+  // run during the v2.1.0 ABI migration; backends switch from v1 to
+  // v2 one TU at a time. Once every backend has migrated, the v1
+  // iterator + section are removed (Phase 6).
   init_registry::inf_esc_core_run_init_registry();
   const init_registry::RegistryRunResult v2_result =
       init_registry::inf_esc_core_run_init_registry_v2();
-  (void)v2_result;  // Phase 3: consume to set g_boot_fault.
+
+  // Phase 3 gate: drone-safety contract. If any v2 init returned
+  // non-OK / non-Accepted, the boot-fault flag stays set and the
+  // tick refuses to drive the motor. The tick itself still runs (so
+  // the outer-loop watchdog stays petted), but instead of driving
+  // the pipeline it pushes one floating ActuationFrame and returns.
+  // A broken board needs human intervention; the firmware does not
+  // pretend everything is fine when init reported failure.
+  g_boot_fault = (v2_result.failed_count > 0u);
 
   validation_api::set_boot_stage(validation_api::BootStage::runtime_ready);
   g_initialised = true;
@@ -161,6 +168,22 @@ void inf_esc_core_inner_orchestrator_tick() noexcept {
   // platform default is) rather than letting an uninitialised pipeline
   // push undefined frames at apply_actuation.
   if (!g_initialised) {
+    return;
+  }
+
+  // Phase 3 boot-fault gate: when init reported failure we KEEP TICKING
+  // (so the outer-loop watchdog stays petted — registry hang must not
+  // stall the inner loop, drone-safety contract from
+  // api_init_registry.hpp) but refuse to drive the motor. One floating
+  // ActuationFrame goes out per tick so any HW that did initialise gets
+  // a defined safe command, then we return without touching the motor
+  // pipeline. Re-running orchestrator_init() clears the flag if every
+  // v2 init returns kOk on the next attempt.
+  if (g_boot_fault) {
+    motor_api::ActuationFrame safe_frame{};
+    safe_frame.mode = motor_api::ActuationMode::floating;
+    safe_frame.duty_q15 = 0u;
+    inner_api::apply_actuation(&safe_frame);
     return;
   }
 
@@ -223,6 +246,10 @@ void inf_esc_core_inner_orchestrator_tick() noexcept {
   // outer-loop rate; mixing the two would push outer-loop work
   // (event drain, latched-state snapshot, sink dispatch) into every
   // inner tick and break the two-loop separation contract.
+}
+
+bool inf_esc_core_inner_orchestrator_boot_ok() noexcept {
+  return g_initialised && !g_boot_fault;
 }
 
 } // extern "C"

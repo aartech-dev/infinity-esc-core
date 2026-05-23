@@ -53,8 +53,25 @@ namespace inf_esc_core::loop::inner::api {
      * orchestrator has not been initialised, the call is a safe no-op
      * (returns without touching the motor pipeline so the hardware
      * stays in its default safe state).
+     *
+     * Boot-fault gate (v2.1.0 Phase 3): if any v2-registered init
+     * returned a non-OK / non-Accepted status, the tick still runs
+     * but skips the motor pipeline and emits a single floating
+     * ActuationFrame to apply_actuation. Motor stays in safe state;
+     * outer-loop watchdog / OS-side ticker still pets normally
+     * (registry hang never stalls the inner loop — drone-safety
+     * contract, see api_init_registry.hpp).
      */
     void inf_esc_core_inner_orchestrator_tick() noexcept;
+
+    /**
+     * @brief Outer-loop / API query: did every boot-time v2 init return
+     * kOk or kAccepted? Returns false if any failed (orchestrator is in
+     * the fail-safe path) or if init has not run yet.
+     *
+     * Outer-loop / diagnostic only — DO NOT call from the inner tick.
+     */
+    bool inf_esc_core_inner_orchestrator_boot_ok() noexcept;
 
     } // extern "C"
 
