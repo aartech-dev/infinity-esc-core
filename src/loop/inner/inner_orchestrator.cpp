@@ -109,11 +109,13 @@ void inf_esc_core_inner_orchestrator_init() noexcept {
   g_inner_tick_counter = 0;
   g_runtime_active_set = false;
 
-  adc_in_api::init();
-
-#if INF_ESC_CORE_ENABLE_SAFETY
-  safety_api::init();
-#endif
+  // v2.1.0 Phase 3.B: adc_in_api::init / safety_api::init /
+  // motor_pipeline_init moved into v2 registry entries (the backing
+  // TUs each carry an INF_ESC_REGISTER_INIT_V2 wrapper). The
+  // remaining explicit calls below are subsystems not yet migrated;
+  // each is build-time gated and runs only when the matching
+  // INF_ESC_CORE_ENABLE_* macro is set. They migrate in a later
+  // sub-phase of 3.B.
 
 #if INF_ESC_CORE_ENABLE_OUTER_WATCHDOG
   watchdog_api::loop::inf_esc_core_watchdog_init();
@@ -133,18 +135,12 @@ void inf_esc_core_inner_orchestrator_init() noexcept {
   inf_esc_core_adc_pipeline_init();
 #endif
 
-  // Re-arm the motor pipeline lazy startup gate so the next tick starts
-  // from a known good state.
-  inf_esc_core_motor_pipeline_init();
-
-  // Run the section-based init registry. Every backend TU that needs
-  // a cold-start window registers itself via INF_ESC_REGISTER_INIT()
-  // (v1, void return) into `inf_esc_init_list`, or via the newer
-  // INF_ESC_REGISTER_INIT_V2() (v2, InitStatus return + data ptr +
-  // capability binding) into `inf_esc_init_list_v2`. Both iterators
-  // run during the v2.1.0 ABI migration; backends switch from v1 to
-  // v2 one TU at a time. Once every backend has migrated, the v1
-  // iterator + section are removed (Phase 6).
+  // Run the section-based init registry. Every subsystem TU that
+  // needs a cold-start window registers itself via
+  // INF_ESC_REGISTER_INIT_V2 (v2, InitStatus return + data ptr +
+  // capability binding) into `inf_esc_init_list_v2`. The v1
+  // iterator keeps running for legacy entries that haven't migrated
+  // yet (Phase 6 removes it).
   init_registry::inf_esc_core_run_init_registry();
   const init_registry::RegistryRunResult v2_result =
       init_registry::inf_esc_core_run_init_registry_v2();

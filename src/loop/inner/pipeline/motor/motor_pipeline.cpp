@@ -29,6 +29,7 @@
  * [placeholder-version: motor_pipeline.cpp v20]
  */
 
+#include <inf_esc_core/init_registry/api_init_registry.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_pipeline_snapshots.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_input.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_sensors.hpp>
@@ -322,3 +323,29 @@ motor_api::u8 inf_esc_core_motor_pipeline_tick(
 }
 
 } // extern "C"
+
+namespace {
+// v2.1.0 Phase 3.B registry wrapper. Replaces the explicit
+// `inf_esc_core_motor_pipeline_init()` call previously made by
+// `inner_orchestrator_init`. The pipeline init re-arms the lazy
+// startup gate (g_startup_init = false) so the next tick rebuilds
+// from a clean state.
+//
+// Link order: this registration sits in motor_pipeline.cpp, which
+// is typically linked after backend TUs. The registry iterator
+// walks in link order, so the pipeline re-arm runs AFTER backends
+// have published their latches — the correct ordering for a fresh
+// startup window.
+::inf_esc_core::init_registry::InitStatus
+motor_pipeline_init_v2() noexcept {
+    inf_esc_core_motor_pipeline_init();
+    return ::inf_esc_core::init_registry::InitStatus::kOk;
+}
+}  // namespace
+
+INF_ESC_REGISTER_INIT_V2(
+    motor_pipeline_core,
+    &motor_pipeline_init_v2,
+    nullptr,
+    ::inf_esc_core::init_registry::EntryKind::kCoreInit,
+    0u);

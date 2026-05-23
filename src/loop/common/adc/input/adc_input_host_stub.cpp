@@ -19,6 +19,7 @@
  * [placeholder-version: adc_input_host_stub.cpp v3]
  */
 
+#include <inf_esc_core/init_registry/api_init_registry.hpp>
 #include <inf_esc_core/loop/common/adc/input/api_adc_input.hpp>
 
 namespace adc_input_api = inf_esc_core::loop::common::adc::input::api;
@@ -41,3 +42,19 @@ void inf_esc_core_adc_input_make_snapshot(
 }
 
 } // extern "C"
+
+namespace {
+// v2.1.0 Phase 3.B registry wrapper. Host-stub init is a no-op but the
+// registration keeps introspection consistent across backends.
+::inf_esc_core::init_registry::InitStatus
+adc_input_host_stub_init_v2() noexcept {
+    return ::inf_esc_core::init_registry::InitStatus::kOk;
+}
+}  // namespace
+
+INF_ESC_REGISTER_INIT_V2(
+    adc_input_host_stub,
+    &adc_input_host_stub_init_v2,
+    nullptr,
+    ::inf_esc_core::init_registry::EntryKind::kCoreInit,
+    0u);

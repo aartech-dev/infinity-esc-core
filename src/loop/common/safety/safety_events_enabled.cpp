@@ -22,6 +22,7 @@
 #define INF_ESC_LOG_SOURCE_ID 0x0800u /* kSourceEngineSafetyAdapter mirror */
 
 #include <inf_esc_core/base/types.hpp>
+#include <inf_esc_core/init_registry/api_init_registry.hpp>
 #include <inf_esc_core/loop/common/safety/api_safety.hpp>
 #include <inf_esc_core/loop/common/safety/api_safety_events.hpp>
 #include <inf_esc_core/loop/common/safety/safety_detectors.hpp>
@@ -276,3 +277,19 @@ void inf_esc_core_safety_inner_commit(base::u8 /*applied_action*/) noexcept {
 }
 
 } // extern "C"
+
+namespace {
+// v2.1.0 Phase 3.B registry wrapper.
+::inf_esc_core::init_registry::InitStatus
+safety_events_enabled_init_v2() noexcept {
+    inf_esc_core_safety_init();
+    return ::inf_esc_core::init_registry::InitStatus::kOk;
+}
+}  // namespace
+
+INF_ESC_REGISTER_INIT_V2(
+    safety_events_enabled,
+    &safety_events_enabled_init_v2,
+    nullptr,
+    ::inf_esc_core::init_registry::EntryKind::kCoreInit,
+    0u);
