@@ -36,15 +36,22 @@ namespace {
 // HAL rev_1 invocation forces the platform analog-throttle HAL to be
 // required at link time; a missing or mismatched HAL fails the link
 // instead of producing UB at runtime.
-void analog_throttle_backend_init() noexcept {
+::inf_esc_core::init_registry::InitStatus
+analog_throttle_backend_init() noexcept {
     at_detail::inf_esc_core_hal_analog_throttle_api_rev_1();
     at_detail::inf_esc_core_hal_analog_throttle_init();
+    return ::inf_esc_core::init_registry::InitStatus::kOk;
 }
 
 }  // namespace
 
-INF_ESC_REGISTER_INIT(motor_input_analog_throttle,
-                     &analog_throttle_backend_init);
+// v2.1.0 Phase 2 migration.
+INF_ESC_REGISTER_INIT_V2(
+    motor_input_analog_throttle,
+    &analog_throttle_backend_init,
+    nullptr,
+    ::inf_esc_core::init_registry::EntryKind::kCoreInit,
+    0u);
 
 extern "C" {
 

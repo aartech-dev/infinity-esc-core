@@ -134,14 +134,22 @@ void inf_esc_core_inner_orchestrator_init() noexcept {
 
   // Run the section-based init registry. Every backend TU that needs
   // a cold-start window registers itself via INF_ESC_REGISTER_INIT()
-  // into the `inf_esc_init_list` linker section; this single call
-  // invokes every entry in priority order. Replaces the previous
-  // per-ABI hand-maintained init list in this function. A new ABI
-  // adds a one-line registration in its own TU; this orchestrator
-  // file never moves and the audit just checks the section is
-  // non-empty. Closes the 2026-05-21 silent-no-spin bug class at
-  // the architectural level.
+  // (v1, void return) into `inf_esc_init_list`, or via the newer
+  // INF_ESC_REGISTER_INIT_V2() (v2, InitStatus return + data ptr +
+  // capability binding) into `inf_esc_init_list_v2`. Both iterators
+  // run during Phase 2 of the v2.1.0 ABI migration; backends switch
+  // from v1 to v2 one TU at a time. Once every backend has migrated,
+  // the v1 iterator + section are removed (Phase 6).
+  //
+  // Phase 2 does NOT yet honour the v2 status counts at the
+  // orchestrator gate — failed_count is recorded but no fail-safe
+  // is triggered. Phase 3 wires the g_boot_fault flag + inner tick
+  // early-return so a non-OK / non-Accepted init enters the safe
+  // state with a floating apply_actuation frame.
   init_registry::inf_esc_core_run_init_registry();
+  const init_registry::RegistryRunResult v2_result =
+      init_registry::inf_esc_core_run_init_registry_v2();
+  (void)v2_result;  // Phase 3: consume to set g_boot_fault.
 
   validation_api::set_boot_stage(validation_api::BootStage::runtime_ready);
   g_initialised = true;

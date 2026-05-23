@@ -13,10 +13,19 @@
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_sensors.hpp>
 
 namespace {
-void sensors_observer_stub_backend_init() noexcept {}
+::inf_esc_core::init_registry::InitStatus
+sensors_observer_stub_backend_init() noexcept {
+    return ::inf_esc_core::init_registry::InitStatus::kOk;
+}
 }  // namespace
 
-INF_ESC_REGISTER_INIT(motor_sensors_observer_stub, &sensors_observer_stub_backend_init);
+// v2.1.0 Phase 2 migration.
+INF_ESC_REGISTER_INIT_V2(
+    motor_sensors_observer_stub,
+    &sensors_observer_stub_backend_init,
+    nullptr,
+    ::inf_esc_core::init_registry::EntryKind::kCoreInit,
+    0u);
 
 extern "C" {
 

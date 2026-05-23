@@ -25,14 +25,22 @@ namespace dshot_detail = inf_esc_core::loop::inner::pipeline::motor::input::deta
 
 namespace {
 
-void dshot600_backend_init() noexcept {
+::inf_esc_core::init_registry::InitStatus
+dshot600_backend_init() noexcept {
     dshot_detail::inf_esc_core_hal_dshot600_api_rev_1();
     dshot_detail::inf_esc_core_hal_dshot600_init();
+    return ::inf_esc_core::init_registry::InitStatus::kOk;
 }
 
 }  // namespace
 
-INF_ESC_REGISTER_INIT(motor_input_dshot600, &dshot600_backend_init);
+// v2.1.0 Phase 2 migration.
+INF_ESC_REGISTER_INIT_V2(
+    motor_input_dshot600,
+    &dshot600_backend_init,
+    nullptr,
+    ::inf_esc_core::init_registry::EntryKind::kCoreInit,
+    0u);
 
 extern "C" {
 
