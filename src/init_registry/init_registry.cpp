@@ -245,6 +245,23 @@ extern "C" void inf_esc_core_dump_registry(
     }
 }
 
+// Weak default for the Engine feature-registry boot iterator. Builds
+// without Engine (Core host tests, hypothetical Public Remora Core-
+// only firmware) keep this default and the orchestrator's call is
+// a no-op. Engine builds ship a STRONG override in
+// esc.engine/src/feature_registry/feature_registry.cpp; ld extracts
+// that .o because the Engine board cmake hook adds
+// `-Wl,-u,inf_esc_engine_run_features_init` to the firmware link
+// line, forcing the symbol to be searched in archives even when a
+// weak default already satisfies the reference. Without the `-u`
+// flag ld would pick the weak default and skip the archive pull.
+extern "C" __attribute__((weak)) registry_ns::RegistryRunResult
+inf_esc_engine_run_features_init() noexcept {
+    registry_ns::RegistryRunResult empty{};
+    empty.first_failure = registry_ns::InitStatus::kOk;
+    return empty;
+}
+
 // Empty-section anchor for v2. Same alignment override as the
 // INF_ESC_REGISTER_INIT_V2 macro — without it the linker pads this
 // entry to 16 bytes on x86-64 and the section stride drifts off

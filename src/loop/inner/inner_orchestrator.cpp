@@ -141,9 +141,38 @@ void inf_esc_core_inner_orchestrator_init() noexcept {
   // capability binding) into `inf_esc_init_list_v2`. The v1
   // iterator keeps running for legacy entries that haven't migrated
   // yet (Phase 6 removes it).
+  //
   init_registry::inf_esc_core_run_init_registry();
-  const init_registry::RegistryRunResult v2_result =
+  init_registry::RegistryRunResult v2_result =
       init_registry::inf_esc_core_run_init_registry_v2();
+
+  // Engine feature_list boot init. `inf_esc_engine_run_features_init`
+  // has a WEAK DEFAULT in this file (just below) that returns an empty
+  // result; Engine builds ship a STRONG override in
+  // `esc.engine/src/feature_registry/feature_registry.cpp` that walks
+  // the engine_feature_list section. When Engine is linked the strong
+  // definition wins, ld extracts feature_registry.cpp.o from the static
+  // archive, and the boot iterator runs every registered feature's
+  // init_fn. Core-only Public Remora builds keep the weak default and
+  // the call is a no-op.
+  //
+  // The unconditional call (no weak-pointer check) is intentional: it
+  // is the strong reference that triggers archive extraction when
+  // Engine is in scope. A weak-pointer null check would prevent the
+  // archive pull and the strong def would never be loaded.
+  extern init_registry::RegistryRunResult
+      inf_esc_engine_run_features_init() noexcept;
+  const init_registry::RegistryRunResult features_result =
+      inf_esc_engine_run_features_init();
+  v2_result.total_entries   += features_result.total_entries;
+  v2_result.ok_count        += features_result.ok_count;
+  v2_result.accepted_count  += features_result.accepted_count;
+  v2_result.failed_count    += features_result.failed_count;
+  if (features_result.failed_count > 0u &&
+      v2_result.first_failure == init_registry::InitStatus::kOk) {
+      v2_result.first_failure       = features_result.first_failure;
+      v2_result.first_failure_index = features_result.first_failure_index;
+  }
 
   // Phase 3 gate: drone-safety contract. If any v2 init returned
   // non-OK / non-Accepted, the boot-fault flag stays set and the
