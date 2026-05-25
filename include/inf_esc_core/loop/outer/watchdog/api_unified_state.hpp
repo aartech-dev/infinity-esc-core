@@ -21,6 +21,7 @@
  */
 
 #include <inf_esc_core/base/types.hpp>
+#include <inf_esc_core/board/board_api.hpp>
 #include <inf_esc_core/loop/common/safety/api_safety.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_trace.hpp>
 
@@ -40,10 +41,45 @@ namespace inf_esc_core::loop::outer::watchdog::unified_state::api {
         safety_event = 1,
         safety_state = 2,
         motor_trace = 3,
+        board_identity = 4,  ///< boot-time identity digest (Task #35)
         // Values >= external_extension are reserved for downstream
         // providers extending the stream. Core never emits these.
         external_extension = 128
     };
+
+    /**
+     * @brief Fixed-size, serialisable board identity digest carried as
+     * the payload for `RecordKind::board_identity`. Published once at
+     * boot by `board_identity_publisher` so the diagnostic capture ring
+     * always carries enough information to identify the firmware host.
+     *
+     * Strings are inline char arrays (NOT pointers): the record is
+     * memcpy'd into the ring and read by host tooling that has no way
+     * to follow a device-side pointer. The board backend's BoardStaticInfo
+     * carries const char* descriptors; the factory `make_board_identity_record`
+     * truncates+null-pads them into the inline buffers. 15+1 char names
+     * fit "REMORA Performance v12" trimmed and "AT32F421" comfortably.
+     *
+     * Layout pinned at 64 bytes to exactly fill UnifiedStatePayload.
+     */
+    struct BoardIdentityDigest {
+        u32  board_id;
+        u32  board_variant_id;
+        u32  mcu_id;
+        u32  board_version_major;
+        u32  board_version_minor;
+        u32  board_version_patch;
+        u32  flags;
+        u32  deadtime_ns;
+        char board_name[16];
+        char mcu_family[16];
+    };
+
+    static_assert(sizeof(BoardIdentityDigest) == 64,
+        "BoardIdentityDigest ABI size must be exactly 64 bytes "
+        "(fills UnifiedStatePayload); bump rev symbol on intentional change");
+    static_assert(alignof(BoardIdentityDigest) == 4,
+        "BoardIdentityDigest must be 4-byte aligned to match wire layout");
 
     enum class RecordOrigin : u8 {
         core_watchdog = 1,
@@ -81,6 +117,7 @@ namespace inf_esc_core::loop::outer::watchdog::unified_state::api {
         safety_api::SafetyEvent safety_event;
         safety_api::SafetyState safety_state;
         trace_api::MotorTraceSample motor_trace;
+        BoardIdentityDigest board_identity;
         u8 raw[kUnifiedStatePayloadBytes];
     };
 
@@ -107,6 +144,8 @@ namespace inf_esc_core::loop::outer::watchdog::unified_state::api {
                   "UnifiedState payload must fit SafetyState.");
     static_assert(sizeof(trace_api::MotorTraceSample) <= kUnifiedStatePayloadBytes,
                   "UnifiedState payload must fit MotorTraceSample.");
+    static_assert(sizeof(BoardIdentityDigest) <= kUnifiedStatePayloadBytes,
+                  "UnifiedState payload must fit BoardIdentityDigest.");
 
     inline UnifiedStateRecord make_safety_event_record(
         const safety_api::SafetyEvent& event,
@@ -166,6 +205,76 @@ namespace inf_esc_core::loop::outer::watchdog::unified_state::api {
             return false;
         }
         out_sample = record.payload.motor_trace;
+        return true;
+    }
+
+    namespace board_api = inf_esc_core::board::api;
+
+    /**
+     * @brief Copy a const-char source into a fixed-length inline char
+     * buffer with truncation + null padding. Used by
+     * `make_board_identity_record` to lift `const char*` descriptors
+     * from BoardStaticInfo into the serialisable digest. Host tooling
+     * sees a null-terminated string in the last byte of every buffer.
+     */
+    inline void copy_identity_string(
+        char* dst,
+        std::size_t dst_len,
+        const char* src) noexcept {
+        if (dst_len == 0u) {
+            return;
+        }
+        std::size_t i = 0u;
+        if (src != nullptr) {
+            for (; i < dst_len - 1u && src[i] != '\0'; ++i) {
+                dst[i] = src[i];
+            }
+        }
+        for (; i < dst_len; ++i) {
+            dst[i] = '\0';
+        }
+    }
+
+    inline UnifiedStateRecord make_board_identity_record(
+        const board_api::BoardStaticInfo& info,
+        u32 sequence) noexcept {
+
+        BoardIdentityDigest digest{};
+        digest.board_id            = info.board_id;
+        digest.board_variant_id    = info.board_variant_id;
+        digest.mcu_id              = info.mcu_id;
+        digest.board_version_major = info.board_version_major;
+        digest.board_version_minor = info.board_version_minor;
+        digest.board_version_patch = info.board_version_patch;
+        digest.flags               = info.flags;
+        digest.deadtime_ns         = info.deadtime_ns;
+        copy_identity_string(
+            digest.board_name, sizeof(digest.board_name), info.board_name);
+        copy_identity_string(
+            digest.mcu_family, sizeof(digest.mcu_family), info.mcu_family);
+
+        UnifiedStateRecord record{};
+        record.header.abi_rev = kUnifiedStateAbiRev;
+        record.header.kind = RecordKind::board_identity;
+        record.header.origin = RecordOrigin::core_watchdog;
+        record.header.payload_size = static_cast<u16>(sizeof(BoardIdentityDigest));
+        record.header.sequence = sequence;
+        record.header.timestamp = 0u;
+        record.header.flags = kUnifiedStateFlagLatchedSnapshot;
+        record.payload.board_identity = digest;
+        return record;
+    }
+
+    inline bool decode_board_identity_record(
+        const UnifiedStateRecord& record,
+        BoardIdentityDigest& out_digest) noexcept {
+        if (record.header.kind != RecordKind::board_identity) {
+            return false;
+        }
+        if (record.header.payload_size != sizeof(BoardIdentityDigest)) {
+            return false;
+        }
+        out_digest = record.payload.board_identity;
         return true;
     }
 

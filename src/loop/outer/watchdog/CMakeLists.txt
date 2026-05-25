@@ -10,11 +10,15 @@ target_include_directories(inf_esc_core_watchdog_obj
         ${PROJECT_SOURCE_DIR}/include
 )
 
-# Always include watchdog loop, capture ring and validation adapter.
+# Always include watchdog loop, capture ring, validation adapter, and
+# the board-identity publisher (Task #35 — keeps the board identity
+# bridge live in the firmware ELF by publishing a BoardIdentityDigest
+# UnifiedState record at boot).
 target_sources(inf_esc_core_watchdog_obj PRIVATE
         watchdog_loop.cpp
         watchdog_capture.cpp
         watchdog_validation.cpp
+        board_identity_publisher.cpp
 )
 
 if (CMAKE_CONFIGURATION_TYPES)
