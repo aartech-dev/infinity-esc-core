@@ -81,7 +81,22 @@ void inf_esc_core_watchdog_init() noexcept {
     g_watchdog_initialized = true;
 }
 
+// Hardware-watchdog pet hook. Default is a no-op so Core-only Public
+// Remora and Standard builds without a HW watchdog link cleanly; boards
+// that provide an IWDG/WWDG ship a strong override of this symbol that
+// reloads the register every outer-loop watchdog tick. Performance's
+// board_reg_safety_watchdog.cpp is the canonical example (AT32F421
+// IWDG, Task #33).
+__attribute__((weak))
+void inf_esc_engine_board_watchdog_pet() noexcept {}
+
 void inf_esc_core_watchdog_tick(inf_esc_core::base::u32 max_events_per_tick) noexcept {
+    // 0) HW WATCHDOG PET. First action on every outer-loop tick. The
+    //    rest of this function reads the event ring + dispatches to the
+    //    sink; if any of that hangs we want the IWDG to NOT have been
+    //    petted yet so the MCU resets cleanly.
+    inf_esc_engine_board_watchdog_pet();
+
     safety_api::SafetyEvent event{};
     inf_esc_core::base::u32 count = 0;
 
