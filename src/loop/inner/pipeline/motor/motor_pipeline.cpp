@@ -31,6 +31,7 @@
 
 #include <inf_esc_core/init_registry/api_init_registry.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_pipeline_snapshots.hpp>
+#include "snapshot_fallback.hpp"
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_input.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_sensors.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/startup/sensorless/api/api_startup_sensorless.hpp>
@@ -56,6 +57,17 @@ namespace mod_api = inf_esc_core::loop::inner::pipeline::motor::api::modulation;
 #define INF_ESC_CORE_ENABLE_MOTOR_TRACE 0
 #endif
 
+// Last-good-snapshot fallback budget (Task #34 — drone safety).
+// When make_snapshot() returns a snapshot flagged as broken/unknown,
+// the inner loop reuses the previous good snapshot for up to this many
+// consecutive ticks. After the budget, safety trips to cutoff and the
+// motor receives a floating ActuationFrame. Default 960 ticks =
+// ~10 ms @ 96 kHz inner loop. Override at board level via
+// target_compile_definitions().
+#ifndef REMORA_LAST_GOOD_SNAPSHOT_MAX_STALE_TICKS
+#define REMORA_LAST_GOOD_SNAPSHOT_MAX_STALE_TICKS 960u
+#endif
+
 extern "C" {
 
 // External control extension (resolved via Core control selection hook).
@@ -75,6 +87,14 @@ bool g_startup_init = false;
 #if INF_ESC_CORE_ENABLE_MOTOR_TRACE
 trace_api::u32 g_trace_tick_seq = 0;
 #endif
+
+// Task #34 fallback state. Single-producer (inner loop tick); no
+// synchronisation needed. Resettable via motor_pipeline_init for
+// fault recovery / host-test reuse. Policy logic lives in
+// snapshot_fallback.hpp so unit tests can exercise it without
+// pulling the rest of the pipeline.
+namespace pipeline_detail = inf_esc_core::loop::inner::pipeline::motor::detail;
+pipeline_detail::SnapshotFallbackState g_snapshot_fallback{};
 
 constexpr motor_api::u16 derate_half(motor_api::u16 v) noexcept {
   return static_cast<motor_api::u16>(v >> 1);
@@ -164,6 +184,12 @@ void inf_esc_core_motor_pipeline_init() noexcept {
   // provider claims the extension slot, not by the orchestrator.
   g_startup_init = false;
   g_last_cfg = nullptr;
+
+  // Task #34: reset last-good-snapshot fallback state. Production boot
+  // arrives here with everything already zero (file-scope statics);
+  // host tests and fault recovery may call init() again, so clear
+  // explicitly.
+  g_snapshot_fallback = pipeline_detail::SnapshotFallbackState{};
 }
 
 motor_api::u8 inf_esc_core_motor_pipeline_tick(
@@ -244,6 +270,31 @@ motor_api::u8 inf_esc_core_motor_pipeline_tick(
   motor_api::sensors::make_snapshot(st.sensors);
   if (adc_sn) {
     st.adc = *adc_sn;
+  }
+
+  // Task #34: last-good-snapshot fallback. Policy in snapshot_fallback.hpp.
+  // Bad-quality snapshot within budget: st is overwritten with last-good
+  // and returns true. Outside budget: returns false -> fail-safe cutoff
+  // frame. Happy path: st saved as new last-good.
+  if (!pipeline_detail::snapshot_fallback_apply(
+          g_snapshot_fallback,
+          st,
+          REMORA_LAST_GOOD_SNAPSHOT_MAX_STALE_TICKS)) {
+    motor_api::ActuationFrame cutoff_frame{};
+    fill_cutoff_frame(cutoff_frame);
+#if INF_ESC_CORE_ENABLE_MOTOR_TRACE
+    emit_motor_trace(
+        trace_tick_seq,
+        &st.input,
+        adc_sn,
+        &cutoff_frame,
+        action,
+        safety_api::SafetyAction::cutoff,
+        0u,
+        0u);
+#endif
+    inner_api::apply_actuation(&cutoff_frame);
+    return action_to_raw(safety_api::SafetyAction::cutoff);
   }
 
   inf_esc_core_motor_control_update(cfg, &g_motor_rt, &st);
