@@ -63,21 +63,27 @@ inline void ensure_loaded() noexcept {
     g_loaded = true;
 }
 
-// Demo security payload that asserts the full verification flag set so
-// validators can exercise the "fully bound" path. The image_hash field
-// is filled with a recognisable byte pattern; a real signer would write
-// the actual SHA-256 of the image.
+// Demo security payload. The image_hash field is filled with a
+// recognisable byte pattern; a real signer would write the actual
+// SHA-256 of the image.
+//
+// Task #17 — kVerificationFlagSignatureVerified and
+// kVerificationFlagOwnerAuthorityRequired are deliberately NOT set:
+// ECDSA/SHA-256 image verification and the owner-authority
+// challenge-response are not implemented in the stub or the Engine
+// bootloaders today. Setting the bits without enforcement would be a
+// drone-safety lie. The stub still claims "signature present" (the
+// metadata slot exists) and "board UUID bound" (binding policy is
+// enforced).
 inline boot_api::ImageSecurityPayloadV1 stub_security_payload() noexcept {
     auto payload = boot_api::make_anonymous_image_security_payload();
     payload.verification_flags =
         header_api::kVerificationFlagSignaturePresent |
-        header_api::kVerificationFlagSignatureVerified |
-        header_api::kVerificationFlagBoardUuidBound |
-        header_api::kVerificationFlagOwnerAuthorityRequired;
+        header_api::kVerificationFlagBoardUuidBound;
     payload.binding_policy =
         static_cast<std::uint32_t>(header_api::BootloaderBindingPolicy::SingleBoardUuid);
     payload.issuer_identity = 0x01u;
-    payload.owner_authority_kind = header_api::kAuthorityKindOwnerWriter;
+    payload.owner_authority_kind = header_api::kAuthorityKindNone;
     payload.inspection_authority_kind = header_api::kAuthorityKindInspectionReader;
     std::memset(payload.image_hash, 0x5a, sizeof(payload.image_hash));
     return payload;
