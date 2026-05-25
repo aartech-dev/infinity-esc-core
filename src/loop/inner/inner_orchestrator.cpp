@@ -227,6 +227,7 @@ void inf_esc_core_inner_orchestrator_tick() noexcept {
 
   // 4) MOTOR PIPELINE
   const u8 applied_action = inf_esc_core_motor_pipeline_tick(&adc_sn, action);
+  (void)applied_action;  // consumed by INF_ESC_CORE_ENABLE_SAFETY branch below
 
 #if INF_ESC_CORE_ENABLE_ADC_OUTPUT_PIPELINE
   // 5) ADC OUTPUT PIPELINE (Core stub or external provider)
