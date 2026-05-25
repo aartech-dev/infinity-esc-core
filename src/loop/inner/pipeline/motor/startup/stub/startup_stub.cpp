@@ -18,6 +18,7 @@
  * [placeholder-version: startup_stub.cpp v2]
  */
 
+#include <inf_esc_core/init_registry/api_init_registry.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/startup/sensorless/api/api_startup_sensorless.hpp>
 
 namespace startup_api = inf_esc_core::loop::inner::pipeline::motor::startup::sensorless::api;
@@ -51,3 +52,19 @@ void inf_esc_core_motor_startup_sensorless_tick(
 }
 
 } // extern "C"
+
+namespace {
+::inf_esc_core::init_registry::InitStatus motor_startup_sensorless_init_v2() noexcept {
+    inf_esc_core_motor_startup_sensorless_init();
+    return ::inf_esc_core::init_registry::InitStatus::kOk;
+}
+}  // namespace
+
+// Stub variant — atom 0 = no capability binding.
+INF_ESC_REGISTER_INIT_V2_PRIO(
+    motor_startup_sensorless_stub,
+    &motor_startup_sensorless_init_v2,
+    nullptr,
+    ::inf_esc_core::init_registry::EntryKind::kCoreInit,
+    /* capability_atom_id */ 0u,
+    /* exec_priority      */ 45u);

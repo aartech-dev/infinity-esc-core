@@ -135,12 +135,47 @@ inf_esc_core_run_init_registry_v2() noexcept {
     const InitEntry* const begin = registry_ns::__start_inf_esc_init_list_v2;
     const InitEntry* const end   = registry_ns::__stop_inf_esc_init_list_v2;
 
-    std::uint32_t index = 0u;
-    for (const InitEntry* p = begin; p < end; ++p, ++index) {
+    // v2.1.0 Phase 3.B-tail: collect non-anchor entries into a small
+    // RAM array, sort by (exec_priority ASC, symbol_hash ASC), then
+    // dispatch. Without sorting, init order = section order = link
+    // order, which is brittle (e.g. runtime_config_publish_init
+    // depends on watchdog_init being done first). The sort uses
+    // insertion sort because n is small (~20 today, max
+    // kInitDispatchTableMax = 32) and the algorithm is stable, so
+    // a priority-tie order is deterministic from build to build.
+    const InitEntry* dispatch[registry_ns::kInitDispatchTableMax];
+    std::uint8_t dispatch_count = 0u;
+    std::uint8_t overflow_count = 0u;
+
+    for (const InitEntry* p = begin; p < end; ++p) {
         if (p->init_fn == nullptr) {
-            // Anchor — skip without counting.
+            continue;  // anchor or tick-only entry
+        }
+        if (dispatch_count >= registry_ns::kInitDispatchTableMax) {
+            ++overflow_count;
             continue;
         }
+        // Insertion sort by (exec_priority ASC, symbol_hash ASC).
+        std::uint8_t pos = dispatch_count;
+        while (pos > 0u) {
+            const InitEntry* prev = dispatch[pos - 1u];
+            const bool prev_outranks =
+                (prev->exec_priority < p->exec_priority) ||
+                (prev->exec_priority == p->exec_priority &&
+                 prev->symbol_hash <= p->symbol_hash);
+            if (prev_outranks) {
+                break;
+            }
+            dispatch[pos] = prev;
+            --pos;
+        }
+        dispatch[pos] = p;
+        ++dispatch_count;
+    }
+
+    std::uint16_t index = 0u;
+    for (std::uint8_t i = 0u; i < dispatch_count; ++i, ++index) {
+        const InitEntry* p = dispatch[i];
         ++result.total_entries;
 
         const InitStatus status = p->init_fn();
@@ -157,10 +192,22 @@ inf_esc_core_run_init_registry_v2() noexcept {
                 ++result.failed_count;
                 if (result.failed_count == 1u) {
                     result.first_failure = status;
-                    result.first_failure_index =
-                        static_cast<std::uint16_t>(index);
+                    result.first_failure_index = index;
                 }
                 break;
+        }
+    }
+
+    // Overflow path: if a build registered more than
+    // kInitDispatchTableMax entries, the excess ran nothing. Latch a
+    // boot-fault so the orchestrator refuses to drive the motor —
+    // silently skipping init is exactly the failure mode the registry
+    // exists to prevent. Bump kInitDispatchTableMax when this trips.
+    if (overflow_count > 0u) {
+        result.failed_count += overflow_count;
+        if (result.first_failure == InitStatus::kOk) {
+            result.first_failure = InitStatus::kBoardMisconfigured;
+            result.first_failure_index = index;
         }
     }
 
@@ -276,6 +323,7 @@ extern "C" const registry_ns::InitEntry
         /* symbol_hash        */ 0u,
         /* capability_atom_id */ 0u,
         /* kind               */ registry_ns::EntryKind::kOther,
-        /* schema_rev         */ registry_ns::kInitEntrySchemaRevV1,
-        /* reserved           */ {0, 0}
+        /* schema_rev         */ registry_ns::kInitEntrySchemaRevV2,
+        /* exec_priority      */ 0u,
+        /* reserved           */ {0}
     };

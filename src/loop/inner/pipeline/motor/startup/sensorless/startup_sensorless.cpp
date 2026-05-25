@@ -26,6 +26,7 @@
  * [placeholder-version: startup_sensorless.cpp v4]
  */
 
+#include <inf_esc_core/init_registry/api_init_registry.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/startup/sensorless/api/api_startup_sensorless.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_motor.hpp>
 
@@ -348,3 +349,21 @@ void inf_esc_core_motor_startup_sensorless_tick(
 }
 
 } // extern "C"
+
+// v2.1.0 Phase 3.B-tail: startup_sensorless_init migrated. Priority 45
+// = after motor_scheme (40), before motor_pipeline (default 50). Same
+// chain as the lazy init in motor_pipeline.cpp first-tick path.
+namespace {
+::inf_esc_core::init_registry::InitStatus motor_startup_sensorless_init_v2() noexcept {
+    inf_esc_core_motor_startup_sensorless_init();
+    return ::inf_esc_core::init_registry::InitStatus::kOk;
+}
+}  // namespace
+
+INF_ESC_REGISTER_INIT_V2_PRIO(
+    motor_startup_sensorless_core,
+    &motor_startup_sensorless_init_v2,
+    nullptr,
+    ::inf_esc_core::init_registry::EntryKind::kCoreInit,
+    /* capability_atom_id */ 0x5002u,
+    /* exec_priority      */ 45u);

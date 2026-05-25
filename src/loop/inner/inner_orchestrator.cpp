@@ -78,8 +78,7 @@ namespace {
 
 #if INF_ESC_CORE_ENABLE_RUNTIME_CONFIG_PUBLISHER
   extern "C" {
-    // Generic outer runtime publisher hook (optional, wired by board/feature entry).
-    void inf_esc_core_outer_runtime_config_publish_init() noexcept;
+    // Per-tick runtime-config publisher hook (init moved to init_list_v2).
     void inf_esc_core_outer_runtime_config_publish_tick() noexcept;
   }
 #endif
@@ -109,31 +108,14 @@ void inf_esc_core_inner_orchestrator_init() noexcept {
   g_inner_tick_counter = 0;
   g_runtime_active_set = false;
 
-  // v2.1.0 Phase 3.B: adc_in_api::init / safety_api::init /
-  // motor_pipeline_init moved into v2 registry entries (the backing
-  // TUs each carry an INF_ESC_REGISTER_INIT_V2 wrapper). The
-  // remaining explicit calls below are subsystems not yet migrated;
-  // each is build-time gated and runs only when the matching
-  // INF_ESC_CORE_ENABLE_* macro is set. They migrate in a later
-  // sub-phase of 3.B.
-
-#if INF_ESC_CORE_ENABLE_OUTER_WATCHDOG
-  watchdog_api::loop::inf_esc_core_watchdog_init();
-#endif
-
-#if INF_ESC_CORE_ENABLE_RUNTIME_CONFIG_PUBLISHER
-  // Runtime-config publishers may emit UnifiedState extension records on
-  // init, so the selected watchdog sink must be ready first.
-  inf_esc_core_outer_runtime_config_publish_init();
-#endif
-
-#if INF_ESC_CORE_ENABLE_MOTOR_TRACE
-  motor_trace_api::loop::inf_esc_core_motor_trace_init();
-#endif
-
-#if INF_ESC_CORE_ENABLE_ADC_OUTPUT_PIPELINE
-  inf_esc_core_adc_pipeline_init();
-#endif
+  // v2.1.0 Phase 3.B-tail: every legacy init that used to be called
+  // explicitly here is now an INF_ESC_REGISTER_INIT_V2 entry in its
+  // own TU (adc_in_api::init, safety_api::init, motor_pipeline_init,
+  // watchdog_init, runtime_config_publish_init, motor_trace_init,
+  // adc_pipeline_init). The init_list_v2 iterator below runs every
+  // registered entry in section order. No more #if-gated calls in
+  // the orchestrator — build-time selection happens at the cmake
+  // source-list level, exactly like the rest of the registry.
 
   // Run the section-based init registry. Every subsystem TU that
   // needs a cold-start window registers itself via

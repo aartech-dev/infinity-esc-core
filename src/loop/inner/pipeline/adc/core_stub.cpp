@@ -18,6 +18,7 @@
  * [placeholder-version: core_stub.cpp v3]
  */
 
+#include <inf_esc_core/init_registry/api_init_registry.hpp>
 #include <inf_esc_core/loop/inner/pipeline/adc/api/api_adc_output.hpp>
 
 namespace adc_api = inf_esc_core::loop::inner::pipeline::adc::api;
@@ -42,3 +43,21 @@ void inf_esc_core_adc_pipeline_tick(
 }
 
 } // extern "C"
+
+// v2.1.0 Phase 3.B-tail: adc_pipeline_init migrated into init_list_v2.
+// The stub init body is empty; the wrapper just records "init ran".
+// When a device-side backend ships its own TU, that TU will replace
+// the registration with one that calls its own init.
+namespace {
+::inf_esc_core::init_registry::InitStatus adc_pipeline_init_v2() noexcept {
+    inf_esc_core_adc_pipeline_init();
+    return ::inf_esc_core::init_registry::InitStatus::kOk;
+}
+}  // namespace
+
+INF_ESC_REGISTER_INIT_V2(
+    adc_pipeline_stub,
+    &adc_pipeline_init_v2,
+    nullptr,
+    ::inf_esc_core::init_registry::EntryKind::kCoreInit,
+    /* capability_atom_id */ 0u);

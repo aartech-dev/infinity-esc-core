@@ -16,6 +16,7 @@
  * [placeholder-version: motor_trace.cpp v2]
  */
 
+#include <inf_esc_core/init_registry/api_init_registry.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_trace.hpp>
 
 namespace trace_api = inf_esc_core::loop::inner::pipeline::motor::trace::api;
@@ -42,3 +43,18 @@ void inf_esc_core_motor_trace_on_sample(
 }
 
 } // extern "C"
+
+// v2.1.0 Phase 3.B-tail: motor_trace_init migrated into init_list_v2.
+namespace {
+::inf_esc_core::init_registry::InitStatus motor_trace_init_v2() noexcept {
+    inf_esc_core_motor_trace_init();
+    return ::inf_esc_core::init_registry::InitStatus::kOk;
+}
+}  // namespace
+
+INF_ESC_REGISTER_INIT_V2(
+    motor_trace_core,
+    &motor_trace_init_v2,
+    nullptr,
+    ::inf_esc_core::init_registry::EntryKind::kCoreInit,
+    /* capability_atom_id */ 0x4002u);

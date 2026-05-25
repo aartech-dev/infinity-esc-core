@@ -175,12 +175,13 @@ struct InitEntry {
     std::uint16_t symbol_hash;           ///< CRC16 of symbol_id literal
     std::uint16_t capability_atom_id;    ///< 0 = no atom binding
     EntryKind kind;                      ///< Core / Engine / Board / Feature
-    std::uint8_t schema_rev;             ///< InitEntry layout revision (current = 1)
-    std::uint8_t reserved[2];            ///< natural-alignment padding
+    std::uint8_t schema_rev;             ///< InitEntry layout revision (current = 2)
+    std::uint8_t exec_priority;          ///< boot dispatch order: 0 first, 255 last
+    std::uint8_t reserved[1];            ///< natural-alignment padding
 };
 // Size is naturally aligned to the platform pointer width:
-//   Cortex-M (32-bit): 4 + 4 + 2 + 2 + 1 + 1 + 2 = 16 B
-//   Host x86-64:       8 + 8 + 2 + 2 + 1 + 1 + 2 = 24 B (padded to 8-byte align)
+//   Cortex-M (32-bit): 4 + 4 + 2 + 2 + 1 + 1 + 1 + 1 = 16 B
+//   Host x86-64:       8 + 8 + 2 + 2 + 1 + 1 + 1 + 1 = 24 B (padded to 8-byte align)
 // Either is fine: each binary compiles its own struct and the section
 // stride matches. Lock both shapes so a future field addition can't
 // accidentally drift without a schema_rev bump.
@@ -190,6 +191,30 @@ static_assert(sizeof(void*) != 8 || sizeof(InitEntry) == 24,
     "InitEntry must be 24 B on 64-bit hosts; bump schema_rev on intentional layout change");
 
 static constexpr std::uint8_t kInitEntrySchemaRevV1 = 1u;
+static constexpr std::uint8_t kInitEntrySchemaRevV2 = 2u;
+
+// Default boot priority for entries that have no specific ordering
+// dependency. The compatibility macro
+// `INF_ESC_REGISTER_INIT_V2(symbol_id, init_fn, data_ptr, kind, atom)`
+// uses this; bump to a specific value with the explicit-priority
+// macro `INF_ESC_REGISTER_INIT_V2_PRIO` for entries that must run
+// before / after others. Recommended bands:
+//   10 outer-loop infra (watchdog) — runs first
+//   20-30 safety + simple stubs
+//   50 default (most subsystems, no ordering constraint)
+//   60-70 dependents of watchdog (runtime_config_publish, observability)
+//   80-90 board HAL inits, late finalisers
+static constexpr std::uint8_t kInitDefaultPriority = 50u;
+
+/**
+ * @brief Maximum number of registered init entries per build. The
+ * boot iterator sorts the section into a small RAM dispatch array
+ * sized at this; if registrations exceed it, overflow entries are
+ * still init-called in section order at the END of the run (after
+ * all priority-sorted entries) and a kBoardMisconfigured warning is
+ * logged. 32 is generous for current builds (~19 entries in v2.1.0).
+ */
+static constexpr std::uint8_t kInitDispatchTableMax = 32u;
 
 /**
  * @brief Aggregate result of one registry walk. Returned by the v2
@@ -363,28 +388,38 @@ constexpr std::uint16_t crc16_ccitt(const char* s) noexcept {
 // stride and entry size walks into padding bytes and segfaults on
 // the next entry read.
 #ifdef INF_ESC_REGISTRY_DISABLE
-#define INF_ESC_REGISTER_INIT_V2(symbol_id, init_fn, data_ptr_, kind_, atom_) \
-    static_assert(true,                                                       \
+#define INF_ESC_REGISTER_INIT_V2_PRIO(symbol_id, init_fn, data_ptr_, kind_, atom_, prio_) \
+    static_assert(true,                                                                   \
+        "INF_ESC_REGISTER_INIT_V2_PRIO requires trailing semicolon")
+#define INF_ESC_REGISTER_INIT_V2(symbol_id, init_fn, data_ptr_, kind_, atom_)             \
+    static_assert(true,                                                                   \
         "INF_ESC_REGISTER_INIT_V2 requires trailing semicolon")
 #else
-#define INF_ESC_REGISTER_INIT_V2(symbol_id, init_fn, data_ptr_, kind_, atom_) \
-    extern "C" const ::inf_esc_core::init_registry::InitEntry                 \
-        _inf_esc_init_entry_v2_##symbol_id                                    \
-        __attribute__((used,                                                  \
-                       section("inf_esc_init_list_v2"),                       \
-                       aligned(alignof(                                       \
-                           ::inf_esc_core::init_registry::InitEntry)))) = {   \
-            /* init_fn            */ (init_fn),                               \
-            /* data_ptr           */ const_cast<void*>(                       \
-                static_cast<const void*>(data_ptr_)),                         \
-            /* symbol_hash        */ ::inf_esc_core::init_registry::          \
-                                       crc16_ccitt(#symbol_id),               \
-            /* capability_atom_id */ static_cast<std::uint16_t>(atom_),       \
-            /* kind               */ (kind_),                                 \
-            /* schema_rev         */ ::inf_esc_core::init_registry::          \
-                                       kInitEntrySchemaRevV1,                 \
-            /* reserved           */ {0, 0}                                   \
-        };                                                                    \
-    static_assert(true,                                                       \
-        "INF_ESC_REGISTER_INIT_V2 requires trailing semicolon")
+#define INF_ESC_REGISTER_INIT_V2_PRIO(symbol_id, init_fn, data_ptr_, kind_, atom_, prio_) \
+    extern "C" const ::inf_esc_core::init_registry::InitEntry                             \
+        _inf_esc_init_entry_v2_##symbol_id                                                \
+        __attribute__((used,                                                              \
+                       section("inf_esc_init_list_v2"),                                   \
+                       aligned(alignof(                                                   \
+                           ::inf_esc_core::init_registry::InitEntry)))) = {               \
+            /* init_fn            */ (init_fn),                                           \
+            /* data_ptr           */ const_cast<void*>(                                   \
+                static_cast<const void*>(data_ptr_)),                                     \
+            /* symbol_hash        */ ::inf_esc_core::init_registry::                      \
+                                       crc16_ccitt(#symbol_id),                           \
+            /* capability_atom_id */ static_cast<std::uint16_t>(atom_),                   \
+            /* kind               */ (kind_),                                             \
+            /* schema_rev         */ ::inf_esc_core::init_registry::                      \
+                                       kInitEntrySchemaRevV2,                             \
+            /* exec_priority      */ static_cast<std::uint8_t>(prio_),                    \
+            /* reserved           */ {0}                                                  \
+        };                                                                                \
+    static_assert(true,                                                                   \
+        "INF_ESC_REGISTER_INIT_V2_PRIO requires trailing semicolon")
+
+// Compatibility wrapper: legacy 5-arg form gets the default priority.
+// Existing registrations stay valid without modification.
+#define INF_ESC_REGISTER_INIT_V2(symbol_id, init_fn, data_ptr_, kind_, atom_)             \
+    INF_ESC_REGISTER_INIT_V2_PRIO(symbol_id, init_fn, data_ptr_, kind_, atom_,            \
+        ::inf_esc_core::init_registry::kInitDefaultPriority)
 #endif

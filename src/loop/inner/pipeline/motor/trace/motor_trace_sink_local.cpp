@@ -16,6 +16,7 @@
  * [placeholder-version: motor_trace_sink_local.cpp v2]
  */
 
+#include <inf_esc_core/init_registry/api_init_registry.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_trace.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/trace/motor_trace_hal.hpp>
 
@@ -46,3 +47,22 @@ void inf_esc_core_motor_trace_sink_on_sample(
 }
 
 } // extern "C"
+
+// v2.1.0 Phase 3.B-tail: sink_init migrated. Priority 35 = before
+// motor_trace_core (default 50) so trace publish at startup sees an
+// initialised sink. Also called transitively by motor_trace_init —
+// idempotent.
+namespace {
+::inf_esc_core::init_registry::InitStatus motor_trace_sink_init_v2() noexcept {
+    inf_esc_core_motor_trace_sink_init();
+    return ::inf_esc_core::init_registry::InitStatus::kOk;
+}
+}  // namespace
+
+INF_ESC_REGISTER_INIT_V2_PRIO(
+    motor_trace_sink_local_core,
+    &motor_trace_sink_init_v2,
+    nullptr,
+    ::inf_esc_core::init_registry::EntryKind::kCoreInit,
+    /* capability_atom_id */ 0x5003u,
+    /* exec_priority      */ 35u);

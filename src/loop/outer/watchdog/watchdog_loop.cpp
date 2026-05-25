@@ -21,6 +21,7 @@
  * [placeholder-version: watchdog_loop.cpp v5]
  */
 
+#include <inf_esc_core/init_registry/api_init_registry.hpp>
 #include <inf_esc_core/loop/outer/watchdog/api_watchdog.hpp>
 #include <inf_esc_core/loop/common/safety/api_safety.hpp>
 
@@ -113,3 +114,27 @@ inf_esc_core::base::u8 inf_esc_core_watchdog_publish_record(
 }
 
 } // extern "C"
+
+// v2.1.0 Phase 3.B-tail: watchdog_init migrated into init_list_v2.
+// The wrapper calls the existing init and reports kOk; if the sink
+// init fails in the future it can return kHardwareFault and the
+// boot-fault gate will latch the inner loop in safe state.
+namespace {
+::inf_esc_core::init_registry::InitStatus watchdog_loop_init_v2() noexcept {
+    inf_esc_core_watchdog_init();
+    return ::inf_esc_core::init_registry::InitStatus::kOk;
+}
+}  // namespace
+
+// Priority 10: must run before any subsystem that publishes
+// UnifiedState records during its own init. runtime_config_publish_init
+// (priority 70) is the load-bearing case — it calls publish_record
+// inside publish_defaults, which is a silent no-op when
+// g_watchdog_initialized is false.
+INF_ESC_REGISTER_INIT_V2_PRIO(
+    watchdog_loop_core,
+    &watchdog_loop_init_v2,
+    nullptr,
+    ::inf_esc_core::init_registry::EntryKind::kCoreInit,
+    /* capability_atom_id */ 0x4001u,
+    /* exec_priority      */ 10u);

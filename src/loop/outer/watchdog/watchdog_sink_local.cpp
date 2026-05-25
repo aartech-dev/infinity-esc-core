@@ -15,6 +15,7 @@
  * [placeholder-version: watchdog_sink_local.cpp v5]
  */
 
+#include <inf_esc_core/init_registry/api_init_registry.hpp>
 #include <inf_esc_core/loop/outer/watchdog/api_watchdog.hpp>
 
 namespace unified_state_api = inf_esc_core::loop::outer::watchdog::unified_state::api;
@@ -65,3 +66,18 @@ void inf_esc_core_watchdog_sink_on_record(
 }
 
 } // extern "C"
+
+namespace {
+::inf_esc_core::init_registry::InitStatus watchdog_sink_init_v2() noexcept {
+    inf_esc_core_watchdog_sink_init();
+    return ::inf_esc_core::init_registry::InitStatus::kOk;
+}
+}  // namespace
+
+INF_ESC_REGISTER_INIT_V2_PRIO(
+    watchdog_sink_local_core,
+    &watchdog_sink_init_v2,
+    nullptr,
+    ::inf_esc_core::init_registry::EntryKind::kCoreInit,
+    /* capability_atom_id */ 0x5004u,
+    /* exec_priority      */ 5u);

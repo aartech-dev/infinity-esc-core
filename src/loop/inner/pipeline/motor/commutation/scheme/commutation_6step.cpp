@@ -30,6 +30,7 @@
  * [placeholder-version: commutation_6step.cpp v6]
  */
 
+#include <inf_esc_core/init_registry/api_init_registry.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_motor.hpp>
 
 namespace motor_api = inf_esc_core::loop::inner::pipeline::motor::api;
@@ -126,3 +127,23 @@ void inf_esc_core_motor_scheme_step(
 }
 
 } // extern "C"
+
+// v2.1.0 Phase 3.B-tail: motor_scheme_init migrated into init_list_v2.
+// Priority 40 = runs before motor_pipeline (default 50). Capability
+// atom 0x5001 lets outer-loop / introspection ask "is commutation
+// scheme active?" without name-string lookup. Idempotent — also
+// called lazily by motor_pipeline's startup_api::init() on first tick.
+namespace {
+::inf_esc_core::init_registry::InitStatus motor_scheme_init_v2() noexcept {
+    inf_esc_core_motor_scheme_init();
+    return ::inf_esc_core::init_registry::InitStatus::kOk;
+}
+}  // namespace
+
+INF_ESC_REGISTER_INIT_V2_PRIO(
+    motor_scheme_6step_core,
+    &motor_scheme_init_v2,
+    nullptr,
+    ::inf_esc_core::init_registry::EntryKind::kCoreInit,
+    /* capability_atom_id */ 0x5001u,
+    /* exec_priority      */ 40u);
