@@ -96,6 +96,12 @@ trace_api::u32 g_trace_tick_seq = 0;
 namespace pipeline_detail = inf_esc_core::loop::inner::pipeline::motor::detail;
 pipeline_detail::SnapshotFallbackState g_snapshot_fallback{};
 
+// Task #18 — bootstrap phase 7 (first_motor_command) latches on the
+// first apply_actuation call whose ActuationFrame is non-floating.
+// Weak default in inner_orchestrator.cpp; strong override comes from
+// Engine bootstrap on boards that link it.
+bool g_first_motor_command_captured = false;
+
 constexpr motor_api::u16 derate_half(motor_api::u16 v) noexcept {
   return static_cast<motor_api::u16>(v >> 1);
 }
@@ -184,6 +190,7 @@ void inf_esc_core_motor_pipeline_init() noexcept {
   // provider claims the extension slot, not by the orchestrator.
   g_startup_init = false;
   g_last_cfg = nullptr;
+  g_first_motor_command_captured = false;
 
   // Task #34: reset last-good-snapshot fallback state. Production boot
   // arrives here with everything already zero (file-scope statics);
@@ -368,6 +375,19 @@ motor_api::u8 inf_esc_core_motor_pipeline_tick(
       0u,
       0u);
 #endif
+
+  // Task #18: first_motor_command boundary. The very first non-floating
+  // ActuationFrame emitted by the pipeline marks "motor actually got a
+  // command". Weak extern is the same one inner_orchestrator declares;
+  // strong override from Engine bootstrap when linked.
+  if (!g_first_motor_command_captured &&
+      frame.mode != motor_api::ActuationMode::floating) {
+    extern void inf_esc_engine_bootstrap_phase_snapshot(
+        motor_api::u8 phase_id) noexcept;
+    inf_esc_engine_bootstrap_phase_snapshot(7u);  // first_motor_command
+    g_first_motor_command_captured = true;
+  }
+
   inner_api::apply_actuation(&frame);
 
   return action_to_raw(action);

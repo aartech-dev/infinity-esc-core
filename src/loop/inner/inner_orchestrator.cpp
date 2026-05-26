@@ -75,6 +75,7 @@ namespace {
   bool g_runtime_active_set = false;
   bool g_boot_fault = false;       ///< set by Phase 3 gate when any v2 init returned non-OK
   u32 g_inner_tick_counter = 0;
+  bool g_first_pipeline_tick_captured = false;  // Task #18 — bootstrap phase 6
 
 #if INF_ESC_CORE_ENABLE_RUNTIME_CONFIG_PUBLISHER
   extern "C" {
@@ -92,9 +93,19 @@ namespace {
     // Motor pipeline re-init — clears the lazy startup gate so a fresh
     // startup sequence runs on the next tick. Provided by the same TU.
     void inf_esc_core_motor_pipeline_init() noexcept;
+
+    // Engine bootstrap phase snapshot. Strong override lives in
+    // esc.engine/src/bootstrap/bootstrap_engine.cpp when Engine is in
+    // the link graph (Performance, Standard with Engine boards);
+    // Core-only Public Remora uses the weak no-op default below.
+    void inf_esc_engine_bootstrap_phase_snapshot(u8 phase_id) noexcept;
   }
 
 } // namespace
+
+extern "C" __attribute__((weak))
+void inf_esc_engine_bootstrap_phase_snapshot(u8 /*phase_id*/) noexcept {}
+
 
 extern "C" {
 
@@ -107,6 +118,7 @@ void inf_esc_core_inner_orchestrator_init() noexcept {
   // for fault recovery and for host-test reuse.
   g_inner_tick_counter = 0;
   g_runtime_active_set = false;
+  g_first_pipeline_tick_captured = false;
 
   // v2.1.0 Phase 3.B-tail: every legacy init that used to be called
   // explicitly here is now an INF_ESC_REGISTER_INIT_V2 entry in its
@@ -228,6 +240,18 @@ void inf_esc_core_inner_orchestrator_tick() noexcept {
   // 4) MOTOR PIPELINE
   const u8 applied_action = inf_esc_core_motor_pipeline_tick(&adc_sn, action);
   (void)applied_action;  // consumed by INF_ESC_CORE_ENABLE_SAFETY branch below
+
+  // Task #18: first_pipeline_tick boundary. Sampled the first time
+  // motor_pipeline_tick returns from a non-boot-fault tick (the
+  // boot-fault path early-returned above; we only reach here after a
+  // real pipeline run). Subsequent ticks short-circuit on the flag.
+  // The Engine bootstrap TU provides the strong symbol on Engine
+  // builds; Core-only Public Remora uses the weak no-op default
+  // declared at the bottom of this file.
+  if (!g_first_pipeline_tick_captured) {
+    inf_esc_engine_bootstrap_phase_snapshot(6u);  // first_pipeline_tick
+    g_first_pipeline_tick_captured = true;
+  }
 
 #if INF_ESC_CORE_ENABLE_ADC_OUTPUT_PIPELINE
   // 5) ADC OUTPUT PIPELINE (Core stub or external provider)
