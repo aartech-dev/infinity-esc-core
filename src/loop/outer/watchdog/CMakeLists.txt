@@ -41,6 +41,23 @@ target_compile_definitions(inf_esc_core_watchdog_obj PRIVATE
         INF_ESC_CORE_WATCHDOG_CAPTURE_ACTIVE=${_inf_esc_watchdog_capture_active}
 )
 
+# Task #35: board_identity_publisher.cpp is its own .o inside the
+# inf_esc_core_watchdog_obj aggregation. The TU only registers a v2
+# init entry — no other symbol in the file is referenced from the
+# orchestrator's link graph, so ld would otherwise leave the .o in
+# the static archive (libinf_esc_core.a) without pulling it. The
+# board-identity bridge would then gc-section away again, exactly
+# the regression the publisher was added to prevent.
+#
+# Force-pull the publisher's section entry symbol so the .o is
+# extracted and the boot init walker sees the registration.
+# Propagates PUBLIC on the consumer side (inf_esc_core static lib)
+# wherever Core is linked — Public Remora, Standard, Engine boards.
+if(TARGET inf_esc_core)
+    target_link_options(inf_esc_core PUBLIC
+        "-Wl,-u,_inf_esc_init_entry_v2_board_identity_publisher_core")
+endif()
+
 # Override mode:
 # When ON, Core will not select any sink TU here. An external repo (or
 # higher-level build) must link exactly one sink TU that exports the
