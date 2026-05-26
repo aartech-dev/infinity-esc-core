@@ -20,6 +20,8 @@
  * [placeholder-version: api_unified_state.hpp v3]
  */
 
+#include <cstddef>
+
 #include <inf_esc_core/base/types.hpp>
 #include <inf_esc_core/board/board_api.hpp>
 #include <inf_esc_core/loop/common/safety/api_safety.hpp>
