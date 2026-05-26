@@ -41,22 +41,21 @@ target_compile_definitions(inf_esc_core_watchdog_obj PRIVATE
         INF_ESC_CORE_WATCHDOG_CAPTURE_ACTIVE=${_inf_esc_watchdog_capture_active}
 )
 
-# Task #35: board_identity_publisher.cpp is its own .o inside the
-# inf_esc_core_watchdog_obj aggregation. The TU only registers a v2
-# init entry — no other symbol in the file is referenced from the
-# orchestrator's link graph, so ld would otherwise leave the .o in
-# the static archive (libinf_esc_core.a) without pulling it. The
-# board-identity bridge would then gc-section away again, exactly
-# the regression the publisher was added to prevent.
+# Task #35 / #37: board_identity_publisher.cpp is its own .o inside
+# the inf_esc_core_watchdog_obj aggregation. The TU only registers a
+# v2 init entry — no other symbol is referenced from the orchestrator,
+# so ld would leave the .o in libinf_esc_core.a without pulling it,
+# and the board-identity bridge would gc-section away again.
 #
-# Force-pull the publisher's section entry symbol so the .o is
-# extracted and the boot init walker sees the registration.
-# Propagates PUBLIC on the consumer side (inf_esc_core static lib)
-# wherever Core is linked — Public Remora, Standard, Engine boards.
-if(TARGET inf_esc_core)
-    target_link_options(inf_esc_core PUBLIC
-        "-Wl,-u,_inf_esc_init_entry_v2_board_identity_publisher_core")
-endif()
+# The fix is per-target, NOT lib-level: each board's APPLICATION
+# firmware target ADDs `-Wl,-u,_inf_esc_init_entry_v2_board_identity_publisher_core`
+# to its own link options. Bootloader targets DO NOT add it — they
+# don't need the publisher (EBOOT image budget is 8 KiB; pulling the
+# publisher and the bridge it pulls would blow the slot).
+#
+# See per-board examples/firmware/CMakeLists.txt for the application
+# of `-Wl,-u,_inf_esc_init_entry_v2_board_identity_publisher_core`
+# behind a role != "bootloader" gate.
 
 # Override mode:
 # When ON, Core will not select any sink TU here. An external repo (or
