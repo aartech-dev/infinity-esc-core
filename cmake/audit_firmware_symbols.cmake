@@ -117,18 +117,18 @@ function(inf_esc_core_audit_firmware_with_core_abi target elf_path)
     # alongside the legacy v1 iterator (#19). Locks the v2 path
     # against gc-sections.
     inf_esc_core_run_init_registry_v2
-    # Board identity bridge symbols (Task #35 — drone identity
-    # visibility). These were dead-code-eliminated by --gc-sections
-    # until board_identity_publisher actively published the digest
-    # at boot. Locking them in the audit baseline prevents a future
-    # regression silently dropping the identity stream that
-    # diagnostic tooling reads.
-    inf_esc_core_hal_board_name
-    inf_esc_core_hal_board_mcu_family
+    # Board identity bridge (Task #35 — drone identity visibility).
+    # board_api::info() — the bridge that the
+    # board_identity_publisher calls at boot — pulls
+    # inf_esc_core_hal_board_get_info. The separate name() /
+    # mcu_family() entrypoints exist as ABI but no live caller in
+    # Core invokes them, so they correctly stay dead under
+    # --gc-sections. Locking get_info is enough to prove the
+    # bridge survived the link.
     inf_esc_core_hal_board_get_info
     # Board-identity publisher entry must be in the section so it
-    # runs at boot — without it the bridge symbols would gc away
-    # again. Locks in Task #35's fix at the symbol level.
+    # runs at boot — without it the bridge symbol above would gc
+    # away again. Locks in Task #35's fix at the symbol level.
     _inf_esc_init_entry_v2_board_identity_publisher_core
     # Section anchor — at least the anchor entry is present, proving
     # the `inf_esc_init_list` section was preserved through link.
