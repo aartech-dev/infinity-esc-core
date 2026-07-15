@@ -1,17 +1,18 @@
 /*
  * @file boot_diag_store.cpp
- * @brief RAM-staged, flash-backed BOOT diagnostic store (drop-oldest ring).
+ * @brief Flash-direct page-ring BOOT diagnostic store (write-through).
  *
- * Holds the most recent INF_ESC_BOOT_DIAG_CAPACITY boot records in a RAM ring
- * and mirrors them to a board-owned flash region through weak hooks. The store
- * is written by the boot unit (reset / bootstrap / bootloader) and read back
- * by the bootloader transport with no firmware present.
+ * Records append straight to flash so the log survives a power cycle with a
+ * tiny fixed RAM footprint — the store never holds the whole log in RAM, which
+ * matters on the 16 KB-RAM AT32F421. The region is a ring of erase pages; a
+ * full ring recycles its oldest page (drop-oldest at page granularity).
  *
- * Overflow is drop-oldest: a full ring overwrites its oldest slot and the new
- * record carries kBootDiagFlagWrapped. Flash flush lays records out oldest-
- * first behind a 16-byte header so the read-back order is stable.
+ * Erased flash reads as 0xFF. A page is "in use" when its header magic matches;
+ * a record slot is "used" when its first word (boot_seq) is not the erased
+ * sentinel. Pages are ordered by a monotonic page_seq so read-back is stable
+ * regardless of which physical page is active.
  *
- * [placeholder-version: boot_diag_store.cpp v1]
+ * [placeholder-version: boot_diag_store.cpp v2]
  */
 
 #include <inf_esc_core/diag/api_boot_diag_store.hpp>
@@ -24,35 +25,115 @@ using inf_esc_core::base::u8;
 using inf_esc_core::base::u16;
 using inf_esc_core::base::u32;
 using inf_esc_core::diag::BootDiagRecord;
-using inf_esc_core::diag::BootDiagStoreHeader;
+using inf_esc_core::diag::BootDiagPageHeader;
 
-constexpr u16 kCap = inf_esc_core::diag::kBootDiagCapacity;
+constexpr u16 kMaxPages = 64u;
+constexpr u32 kRecordBytes = 12u;
+constexpr u32 kHeaderBytes = 16u;
 
-struct RingState {
-    BootDiagRecord slots[kCap];
-    u16 head;        ///< index of the oldest held record
-    u16 count;       ///< number of valid records (<= kCap)
-    u32 wrap_count;  ///< drop-oldest events
-    u32 boot_seq;    ///< current power-on sequence
+struct State {
     bool begun;
+    u32  boot_seq;
+    u32  max_page_seq;
+    u16  num_pages;
+    u16  recs_per_page;
+    u16  active_page;   ///< kNoPage when no page has been opened yet
+    u16  active_slot;
+    u32  wrap_count;
 };
 
-RingState g{};
+constexpr u16 kNoPage = 0xFFFFu;
 
-inline u16 ring_index(u16 logical) noexcept {
-    return static_cast<u16>((g.head + logical) % kCap);
+State g{};
+
+inline u32 page_off(u16 page) noexcept {
+    return static_cast<u32>(page) * inf_esc_core_boot_diag_flash_page_bytes();
+}
+
+inline bool read_page_header(u16 page, BootDiagPageHeader* hdr) noexcept {
+    return inf_esc_core_boot_diag_flash_read(page_off(page), hdr, sizeof(*hdr)) == 1u;
+}
+
+inline bool page_in_use(const BootDiagPageHeader& h) noexcept {
+    return h.magic == inf_esc_core::diag::kBootDiagPageMagic;
+}
+
+inline bool read_record(u16 page, u16 slot, BootDiagRecord* rec) noexcept {
+    const u32 off = page_off(page) + kHeaderBytes + static_cast<u32>(slot) * kRecordBytes;
+    return inf_esc_core_boot_diag_flash_read(off, rec, sizeof(*rec)) == 1u;
+}
+
+inline bool slot_used(const BootDiagRecord& r) noexcept {
+    return r.boot_seq != inf_esc_core::diag::kBootDiagErasedWord;
+}
+
+// Count valid (contiguous, appended) records in a page.
+u16 page_valid_count(u16 page) noexcept {
+    u16 n = 0u;
+    for (u16 s = 0u; s < g.recs_per_page; ++s) {
+        BootDiagRecord r{};
+        if (!read_record(page, s, &r) || !slot_used(r)) {
+            break;
+        }
+        ++n;
+    }
+    return n;
+}
+
+// Fill `order` with valid page indices sorted by ascending page_seq; return
+// the count. Bounded by kMaxPages.
+u16 ordered_pages(u16* order) noexcept {
+    u32 seqs[kMaxPages];
+    u16 n = 0u;
+    for (u16 p = 0u; p < g.num_pages && n < kMaxPages; ++p) {
+        BootDiagPageHeader h{};
+        if (read_page_header(p, &h) && page_in_use(h)) {
+            // insertion sort by page_seq
+            u16 i = n;
+            while (i > 0u && seqs[i - 1u] > h.page_seq) {
+                seqs[i] = seqs[i - 1u];
+                order[i] = order[i - 1u];
+                --i;
+            }
+            seqs[i] = h.page_seq;
+            order[i] = p;
+            ++n;
+        }
+    }
+    return n;
+}
+
+bool geometry_ready() noexcept {
+    return g.num_pages > 0u && g.recs_per_page > 0u;
+}
+
+void load_geometry() noexcept {
+    const u32 region = inf_esc_core_boot_diag_flash_region_bytes();
+    const u32 page = inf_esc_core_boot_diag_flash_page_bytes();
+    if (region == 0u || page <= kHeaderBytes) {
+        g.num_pages = 0u;
+        g.recs_per_page = 0u;
+        return;
+    }
+    u32 pages = region / page;
+    if (pages > kMaxPages) {
+        pages = kMaxPages;
+    }
+    g.num_pages = static_cast<u16>(pages);
+    g.recs_per_page = static_cast<u16>((page - kHeaderBytes) / kRecordBytes);
 }
 
 } // namespace
 
 extern "C" {
 
-// --- Weak board flash hooks: RAM-only by default. --------------------------
+// --- Weak board flash hooks: no region by default (host / bring-up). -------
 
 [[gnu::weak]] u32 inf_esc_core_boot_diag_flash_region_bytes() noexcept { return 0u; }
+[[gnu::weak]] u32 inf_esc_core_boot_diag_flash_page_bytes() noexcept { return 0u; }
 [[gnu::weak]] u8  inf_esc_core_boot_diag_flash_read(u32, void*, u32) noexcept { return 0u; }
-[[gnu::weak]] u8  inf_esc_core_boot_diag_flash_write(u32, const void*, u32) noexcept { return 0u; }
-[[gnu::weak]] u8  inf_esc_core_boot_diag_flash_erase() noexcept { return 0u; }
+[[gnu::weak]] u8  inf_esc_core_boot_diag_flash_program(u32, const void*, u32) noexcept { return 0u; }
+[[gnu::weak]] u8  inf_esc_core_boot_diag_flash_erase_page(u32) noexcept { return 0u; }
 
 void inf_esc_core_boot_diag_rev_1() noexcept {}
 
@@ -60,129 +141,170 @@ void inf_esc_core_boot_diag_begin() noexcept {
     if (g.begun) {
         return;
     }
-    g.head = 0u;
-    g.count = 0u;
-    g.wrap_count = 0u;
+    std::memset(&g, 0, sizeof(g));
+    g.begun = true;
     g.boot_seq = 1u;
-
-    const u32 region = inf_esc_core_boot_diag_flash_region_bytes();
-    const u32 need = static_cast<u32>(sizeof(BootDiagStoreHeader))
-                   + static_cast<u32>(kCap) * static_cast<u32>(sizeof(BootDiagRecord));
-
-    BootDiagStoreHeader hdr{};
-    if (region >= need
-        && inf_esc_core_boot_diag_flash_read(0u, &hdr, sizeof(hdr)) == 1u
-        && hdr.magic == inf_esc_core::diag::kBootDiagStoreMagic
-        && hdr.layout_rev == inf_esc_core::diag::kBootDiagLayoutRev) {
-
-        u16 n = hdr.record_count;
-        if (n > kCap) {
-            n = kCap;
-        }
-        for (u16 i = 0; i < n; ++i) {
-            BootDiagRecord r{};
-            const u32 off = static_cast<u32>(sizeof(BootDiagStoreHeader))
-                          + static_cast<u32>(i) * static_cast<u32>(sizeof(BootDiagRecord));
-            if (inf_esc_core_boot_diag_flash_read(off, &r, sizeof(r)) != 1u) {
-                break;
-            }
-            r.flags = static_cast<u8>(r.flags | inf_esc_core::diag::kBootDiagFlagReplayed);
-            g.slots[i] = r;
-            g.count = static_cast<u16>(g.count + 1u);
-        }
-        g.wrap_count = hdr.wrap_count;
-        g.boot_seq = hdr.boot_seq + 1u;
+    g.active_page = kNoPage;
+    load_geometry();
+    if (!geometry_ready()) {
+        return;
     }
 
-    g.begun = true;
+    // Find the active page (highest page_seq) and the ring's max seq.
+    u16 active = kNoPage;
+    u32 best_seq = 0u;
+    for (u16 p = 0u; p < g.num_pages; ++p) {
+        BootDiagPageHeader h{};
+        if (read_page_header(p, &h) && page_in_use(h)) {
+            if (h.page_seq > g.max_page_seq) {
+                g.max_page_seq = h.page_seq;
+            }
+            if (active == kNoPage || h.page_seq > best_seq) {
+                best_seq = h.page_seq;
+                active = p;
+            }
+        }
+    }
+
+    if (active != kNoPage) {
+        g.active_page = active;
+        g.active_slot = page_valid_count(active);
+        // Newest record sets the next boot sequence.
+        if (g.active_slot > 0u) {
+            BootDiagRecord r{};
+            if (read_record(active, static_cast<u16>(g.active_slot - 1u), &r)) {
+                g.boot_seq = r.boot_seq + 1u;
+            }
+        }
+    }
+    // Drop-oldest events already logged in flash = pages opened beyond the ring.
+    g.wrap_count = (g.max_page_seq > g.num_pages)
+                       ? (g.max_page_seq - g.num_pages) : 0u;
 }
 
 void inf_esc_core_boot_diag_record(u16 code, u8 severity, u32 context) noexcept {
     if (!g.begun) {
         inf_esc_core_boot_diag_begin();
     }
+    if (!geometry_ready()) {
+        return;
+    }
+
+    bool wrapped = false;
+    if (g.active_page == kNoPage || g.active_slot >= g.recs_per_page) {
+        const u16 next = (g.active_page == kNoPage)
+                             ? 0u
+                             : static_cast<u16>((g.active_page + 1u) % g.num_pages);
+        // Recycling a page that still holds data is a drop-oldest event.
+        BootDiagPageHeader existing{};
+        if (read_page_header(next, &existing) && page_in_use(existing)) {
+            g.wrap_count += 1u;
+            wrapped = true;
+        }
+        if (inf_esc_core_boot_diag_flash_erase_page(next) != 1u) {
+            return;
+        }
+        BootDiagPageHeader h{};
+        h.magic = inf_esc_core::diag::kBootDiagPageMagic;
+        h.page_seq = ++g.max_page_seq;
+        h.boot_seq = g.boot_seq;
+        h.reserved = 0u;
+        if (inf_esc_core_boot_diag_flash_program(page_off(next), &h, sizeof(h)) != 1u) {
+            return;
+        }
+        g.active_page = next;
+        g.active_slot = 0u;
+    }
 
     BootDiagRecord r{};
     r.boot_seq = g.boot_seq;
     r.code = code;
     r.severity = severity;
-    r.flags = 0u;
+    r.flags = wrapped ? static_cast<u8>(inf_esc_core::diag::kBootDiagFlagWrapped) : 0u;
     r.context = context;
 
-    if (g.count < kCap) {
-        const u16 slot = ring_index(g.count);
-        g.slots[slot] = r;
-        g.count = static_cast<u16>(g.count + 1u);
-    } else {
-        // Full: overwrite oldest, advance head, flag the wrap.
-        r.flags = static_cast<u8>(r.flags | inf_esc_core::diag::kBootDiagFlagWrapped);
-        g.slots[g.head] = r;
-        g.head = static_cast<u16>((g.head + 1u) % kCap);
-        g.wrap_count += 1u;
+    const u32 off = page_off(g.active_page) + kHeaderBytes
+                    + static_cast<u32>(g.active_slot) * kRecordBytes;
+    if (inf_esc_core_boot_diag_flash_program(off, &r, sizeof(r)) != 1u) {
+        return;
     }
+    g.active_slot = static_cast<u16>(g.active_slot + 1u);
 }
 
 u16 inf_esc_core_boot_diag_count() noexcept {
-    return g.count;
+    if (!g.begun) {
+        inf_esc_core_boot_diag_begin();
+    }
+    if (!geometry_ready()) {
+        return 0u;
+    }
+    u16 order[kMaxPages];
+    const u16 pages = ordered_pages(order);
+    u16 total = 0u;
+    for (u16 i = 0u; i < pages; ++i) {
+        total = static_cast<u16>(total + page_valid_count(order[i]));
+    }
+    return total;
 }
 
 u8 inf_esc_core_boot_diag_read(u16 index, BootDiagRecord* out) noexcept {
-    if (out == nullptr || index >= g.count) {
+    if (out == nullptr) {
         return 0u;
     }
-    *out = g.slots[ring_index(index)];
-    return 1u;
+    if (!g.begun) {
+        inf_esc_core_boot_diag_begin();
+    }
+    if (!geometry_ready()) {
+        return 0u;
+    }
+    u16 order[kMaxPages];
+    const u16 pages = ordered_pages(order);
+    u16 seen = 0u;
+    for (u16 i = 0u; i < pages; ++i) {
+        const u16 cnt = page_valid_count(order[i]);
+        if (index < static_cast<u16>(seen + cnt)) {
+            BootDiagRecord r{};
+            if (!read_record(order[i], static_cast<u16>(index - seen), &r)) {
+                return 0u;
+            }
+            // Records from an earlier power cycle read back as replayed.
+            if (r.boot_seq < g.boot_seq) {
+                r.flags = static_cast<u8>(r.flags | inf_esc_core::diag::kBootDiagFlagReplayed);
+            }
+            *out = r;
+            return 1u;
+        }
+        seen = static_cast<u16>(seen + cnt);
+    }
+    return 0u;
 }
 
 u32 inf_esc_core_boot_diag_wrap_count() noexcept {
+    if (!g.begun) {
+        inf_esc_core_boot_diag_begin();
+    }
     return g.wrap_count;
 }
 
-void inf_esc_core_boot_diag_flush() noexcept {
-    const u32 region = inf_esc_core_boot_diag_flash_region_bytes();
-    const u32 need = static_cast<u32>(sizeof(BootDiagStoreHeader))
-                   + static_cast<u32>(kCap) * static_cast<u32>(sizeof(BootDiagRecord));
-    if (region < need) {
-        return; // RAM-only.
+void inf_esc_core_boot_diag_clear() noexcept {
+    if (!g.begun) {
+        inf_esc_core_boot_diag_begin();
     }
-    if (inf_esc_core_boot_diag_flash_erase() != 1u) {
-        return;
-    }
-
-    BootDiagStoreHeader hdr{};
-    hdr.magic = inf_esc_core::diag::kBootDiagStoreMagic;
-    hdr.layout_rev = inf_esc_core::diag::kBootDiagLayoutRev;
-    hdr.record_count = g.count;
-    hdr.wrap_count = g.wrap_count;
-    hdr.boot_seq = g.boot_seq;
-    if (inf_esc_core_boot_diag_flash_write(0u, &hdr, sizeof(hdr)) != 1u) {
-        return;
-    }
-
-    // Records laid out oldest-first so a plain sequential read-back is ordered.
-    for (u16 i = 0; i < g.count; ++i) {
-        const BootDiagRecord& r = g.slots[ring_index(i)];
-        const u32 off = static_cast<u32>(sizeof(BootDiagStoreHeader))
-                      + static_cast<u32>(i) * static_cast<u32>(sizeof(BootDiagRecord));
-        if (inf_esc_core_boot_diag_flash_write(off, &r, sizeof(r)) != 1u) {
-            return;
+    if (geometry_ready()) {
+        for (u16 p = 0u; p < g.num_pages; ++p) {
+            (void)inf_esc_core_boot_diag_flash_erase_page(p);
         }
     }
+    const u32 saved_boot_seq = g.boot_seq;
+    std::memset(&g, 0, sizeof(g));
+    g.begun = true;
+    g.boot_seq = saved_boot_seq;
+    g.active_page = kNoPage;
+    load_geometry();
 }
 
-void inf_esc_core_boot_diag_clear() noexcept {
-    g.head = 0u;
-    g.count = 0u;
-    g.wrap_count = 0u;
-    std::memset(g.slots, 0, sizeof(g.slots));
-    const u32 region = inf_esc_core_boot_diag_flash_region_bytes();
-    if (region >= sizeof(BootDiagStoreHeader)) {
-        (void)inf_esc_core_boot_diag_flash_erase();
-    }
-}
-
-// Test introspection — host only. Resets the RAM ring WITHOUT touching flash
-// so a test can simulate a power cycle (flush -> reset RAM -> begin reloads).
+// Test introspection — host only. Resets the RAM state WITHOUT touching flash
+// so a test can simulate a power cycle (records persist -> reset -> begin).
 void inf_esc_core_boot_diag_test_reset_ram() noexcept {
     std::memset(&g, 0, sizeof(g));
 }

@@ -8,39 +8,31 @@
  * region that survives a power cycle and is readable by the bootloader's own
  * transport even when the application firmware is missing, corrupt, or hung.
  *
- * This store is deliberately independent of the firmware observability ring:
- *   - separate flash region (boot-owned, never shared with the firmware log),
- *   - separate, minimal record format (12 bytes) with no ring/lane machinery,
- *   - dependency-light: nothing here needs anything beyond base types, so the
- *     bootloader can link it without pulling in a single firmware module.
+ * FLASH-DIRECT PAGE RING — sized for a 16 KB-RAM part. Records are written
+ * straight through to flash (a handful per boot), and reads come from flash.
+ * RAM cost is a tiny fixed state block (~16 B) regardless of whether the
+ * region is 1 page or 8 KB — the store never mirrors the whole log in RAM.
  *
- * There are TWO boots in the workspace — one in Core (Standard lane) and one
- * in Engine (Performance lane). Both implement this same ABI over their own
- * flash region; the record format and the boot-band code space are shared.
+ * The region is a ring of erase pages. Records append to the active page until
+ * it fills; the store then recycles the next page (erase = drop-oldest at page
+ * granularity) so a full store overwrites its oldest page rather than stalling.
+ * Records are 12 bytes; a 2 KB page holds (2048-16)/12 = 169 of them.
  *
- * Overflow policy: drop-oldest. When the region is full the oldest record is
- * overwritten and the next surviving record carries kBootDiagFlagWrapped.
+ * This store is independent of the firmware observability ring (separate flash
+ * region, separate minimal format, dependency-light) so the bootloader links
+ * it with no firmware module. There are TWO boots in the workspace — one in
+ * Core (Standard lane) and one in Engine (Performance lane) — and both drive
+ * this same ABI over their own region; the record format and the boot-band
+ * code space are shared.
  *
- * Flash access is delegated to weak board hooks so this store stays board-
- * agnostic. With no board hooks linked the store degrades to RAM-only (host
- * tests, bring-up) — records are still recordable and readable within the
- * power cycle, just not persisted.
+ * Flash access is delegated to weak board hooks. With no board hooks linked
+ * the store reports an empty region and every op is a safe no-op (host bring-
+ * up, pure-host builds).
  *
- * [placeholder-version: api_boot_diag_store.hpp v1]
+ * [placeholder-version: api_boot_diag_store.hpp v2]
  */
 
 #include <inf_esc_core/base/types.hpp>
-
-// Number of records held in the boot store (RAM ring == flash capacity).
-// The debug posture reserves ~8 KB (680 * 12 B + 16 B header ≈ 8176 B) — a
-// full Remora boot never fills that. Production keeps a lean 32-record ring.
-#if !defined(INF_ESC_BOOT_DIAG_CAPACITY)
-#  if defined(INF_ESC_DIAG_DEBUG) && (INF_ESC_DIAG_DEBUG + 0)
-#    define INF_ESC_BOOT_DIAG_CAPACITY 680u
-#  else
-#    define INF_ESC_BOOT_DIAG_CAPACITY 32u
-#  endif
-#endif
 
 namespace inf_esc_core::diag {
 
@@ -58,13 +50,13 @@ enum : u8 {
 
 /// BootDiagRecord::flags bit positions.
 enum : u8 {
-    kBootDiagFlagWrapped  = (1u << 0), ///< At least one older record was dropped.
-    kBootDiagFlagReplayed = (1u << 1)  ///< Loaded from flash after a reboot.
+    kBootDiagFlagWrapped  = (1u << 0), ///< An older page was dropped before this record.
+    kBootDiagFlagReplayed = (1u << 1)  ///< Read back from a prior power cycle.
 };
 
 /**
- * @brief One boot diagnostic record. 12 bytes, 4-byte aligned — mirrors the
- * SafetyEvent footprint so the two are trivially cross-checkable.
+ * @brief One boot diagnostic record. 12 bytes, 4-byte aligned so every field
+ * lands on a flash-word-friendly boundary and the footprint matches SafetyEvent.
  */
 struct BootDiagRecord {
     u32 boot_seq;  ///< Power-on sequence this record was written in.
@@ -80,23 +72,22 @@ static_assert(alignof(BootDiagRecord) == 4u,
               "BootDiagRecord must be 4-byte aligned.");
 
 /**
- * @brief Persistent region header written ahead of the record array.
- * 16 bytes. magic + layout rev + record count + wrap counter + boot_seq.
+ * @brief 16-byte per-page header written once when a page is (re)opened.
+ * Erased flash reads as 0xFF, so a page whose magic != kBootDiagPageMagic is
+ * treated as empty.
  */
-struct BootDiagStoreHeader {
-    u32 magic;         ///< kBootDiagStoreMagic.
-    u16 layout_rev;    ///< Store layout revision.
-    u16 record_count;  ///< Valid records following the header (<= capacity).
-    u32 wrap_count;    ///< Times the ring has wrapped (drop-oldest events).
-    u32 boot_seq;      ///< Most recent power-on sequence.
+struct BootDiagPageHeader {
+    u32 magic;      ///< kBootDiagPageMagic when the page is in use.
+    u32 page_seq;   ///< Global monotonic page sequence (ring ordering).
+    u32 boot_seq;   ///< Power-on sequence when the page was opened.
+    u32 reserved;   ///< Reserved / padding.
 };
 
-static_assert(sizeof(BootDiagStoreHeader) == 16u,
-              "BootDiagStoreHeader must be 16 bytes.");
+static_assert(sizeof(BootDiagPageHeader) == 16u,
+              "BootDiagPageHeader must be 16 bytes.");
 
-static constexpr u32 kBootDiagStoreMagic = 0x42544442u; ///< 'BTDB'
-static constexpr u16 kBootDiagLayoutRev  = 1u;
-static constexpr u16 kBootDiagCapacity   = static_cast<u16>(INF_ESC_BOOT_DIAG_CAPACITY);
+static constexpr u32 kBootDiagPageMagic = 0x50445442u; ///< 'BTDP'
+static constexpr u32 kBootDiagErasedWord = 0xFFFFFFFFu; ///< erased-flash sentinel
 
 } // namespace inf_esc_core::diag
 
@@ -110,58 +101,59 @@ extern "C" {
 void inf_esc_core_boot_diag_rev_1() noexcept;
 
 /**
- * @brief Open the store at boot: load any persisted records from flash and
- * bump the power-on sequence. Idempotent; safe to call once per boot.
+ * @brief Open the store at boot: scan the flash ring, locate the active page +
+ * append point, and bump the power-on sequence. Idempotent per boot.
  */
 void inf_esc_core_boot_diag_begin() noexcept;
 
 /**
- * @brief Append a boot diagnostic (drop-oldest when full). Staged in RAM;
- * call inf_esc_core_boot_diag_flush to persist. `code` should be a boot-band
- * code (0x01..0x0F band); other bands are recorded as-is but belong in the
- * firmware store.
+ * @brief Append a boot diagnostic, written straight through to flash. Recycles
+ * the oldest page (drop-oldest) when the ring is full; the record then carries
+ * kBootDiagFlagWrapped. `code` should be a boot-band code (0x01..0x0F band).
  */
 void inf_esc_core_boot_diag_record(
     inf_esc_core::base::u16 code,
     inf_esc_core::base::u8 severity,
     inf_esc_core::base::u32 context) noexcept;
 
-/// Number of records currently held (0..capacity).
+/// Number of records currently held across the ring (0..region capacity).
 inf_esc_core::base::u16 inf_esc_core_boot_diag_count() noexcept;
 
 /**
- * @brief Read record by index; 0 == oldest held. Returns 1 on success, 0 when
- * the index is out of range.
+ * @brief Read record by logical index; 0 == oldest held. Returns 1 on success,
+ * 0 when the index is out of range. Served from flash.
  */
 inf_esc_core::base::u8 inf_esc_core_boot_diag_read(
     inf_esc_core::base::u16 index,
     inf_esc_core::diag::BootDiagRecord* out) noexcept;
 
-/// Number of drop-oldest wrap events since the region was cleared.
+/// Number of drop-oldest page-recycle events since the region was cleared.
 inf_esc_core::base::u32 inf_esc_core_boot_diag_wrap_count() noexcept;
 
-/// Persist the staged records to the boot flash region (via board hooks).
-void inf_esc_core_boot_diag_flush() noexcept;
-
-/// Clear every record (RAM + flash region).
+/// Erase the whole region (every page) and reset the store.
 void inf_esc_core_boot_diag_clear() noexcept;
 
-// --- Weak board flash hooks. Board overrides; defaults make it RAM-only. ---
+// --- Weak board flash hooks. Board overrides; defaults => empty/no-op. ------
 
-/// Total bytes the board reserves for the boot store. 0 (weak default) => RAM-only.
+/// Total bytes the board reserves for the boot store. 0 (weak default) => none.
 inf_esc_core::base::u32 inf_esc_core_boot_diag_flash_region_bytes() noexcept;
 
-/// Read `len` bytes at `offset` from the boot flash region. 1 on success.
+/// Erase-page size in bytes (e.g. 2048 on AT32F421). Weak default 0 => none.
+inf_esc_core::base::u32 inf_esc_core_boot_diag_flash_page_bytes() noexcept;
+
+/// Read `len` bytes at `offset` (from region start). 1 on success.
 inf_esc_core::base::u8 inf_esc_core_boot_diag_flash_read(
     inf_esc_core::base::u32 offset, void* dst,
     inf_esc_core::base::u32 len) noexcept;
 
-/// Write `len` bytes at `offset` into the boot flash region. 1 on success.
-inf_esc_core::base::u8 inf_esc_core_boot_diag_flash_write(
+/// Program `len` bytes at `offset` (append into erased flash; clear-bits only).
+/// 1 on success.
+inf_esc_core::base::u8 inf_esc_core_boot_diag_flash_program(
     inf_esc_core::base::u32 offset, const void* src,
     inf_esc_core::base::u32 len) noexcept;
 
-/// Erase the boot flash region. 1 on success.
-inf_esc_core::base::u8 inf_esc_core_boot_diag_flash_erase() noexcept;
+/// Erase one page by index (0-based within the region). 1 on success.
+inf_esc_core::base::u8 inf_esc_core_boot_diag_flash_erase_page(
+    inf_esc_core::base::u32 page_index) noexcept;
 
 } // extern "C"
