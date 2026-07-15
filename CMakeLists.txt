@@ -404,6 +404,7 @@ endif()
 # -----------------------------
 # Common infra selection
 # -----------------------------
+add_subdirectory(src/diag)
 add_subdirectory(src/init_registry)
 add_subdirectory(src/bootloader)
 add_subdirectory(src/bootstrap)
@@ -415,6 +416,7 @@ if(INF_ESC_CORE_OUTER_WATCHDOG)
 endif()
 
 target_sources(inf_esc_core PRIVATE
+        $<TARGET_OBJECTS:inf_esc_core_diag_obj>
         $<TARGET_OBJECTS:inf_esc_core_bootstrap_obj>
         $<TARGET_OBJECTS:inf_esc_core_board_obj>
         $<TARGET_OBJECTS:inf_esc_core_adc_input_obj>
