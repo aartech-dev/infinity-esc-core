@@ -17,4 +17,5 @@ target_include_directories(inf_esc_core_diag_obj
 
 target_sources(inf_esc_core_diag_obj PRIVATE
     diag_codes.cpp
+    boot_diag_store.cpp
 )
