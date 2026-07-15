@@ -93,6 +93,15 @@ option(INFINITY_BUILD_HOST_TESTS "Force building host-side unit tests even when 
 option(EMIT_DEBUG_ARTIFACTS      "Keep ELF/MAP/LST next to firmware.bin" OFF)
 option(INFINITY_BUILD_EXAMPLES   "Build firmware examples" OFF)
 option(INFINITY_EXCLUDE_FIRMWARE "Exclude all MCU firmware targets" OFF)
+# DEBUG diagnostics posture: force every diagnostic level to compile in across
+# every module and enlarge the boot store so a dead boot/firmware can be
+# chased. Off in production; the observability gate reads it to override the
+# compile ceiling and the boot store reads INF_ESC_DIAG_DEBUG for its size.
+option(INF_ESC_DIAG_DEBUG "Enable full diagnostic capture (debug posture)" OFF)
+if (INF_ESC_DIAG_DEBUG)
+    add_compile_definitions(INF_ESC_DIAG_DEBUG=1)
+    message(STATUS "INF_ESC_DIAG_DEBUG=ON: full diagnostic capture across all modules.")
+endif ()
 set(CORE_BUILD_COMPONENTS "auto" CACHE STRING "Core build components (auto|bootloader_only|firmware_only|both)")
 set_property(CACHE CORE_BUILD_COMPONENTS PROPERTY STRINGS auto bootloader_only firmware_only both)
 

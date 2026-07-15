@@ -57,6 +57,14 @@ function(inf_esc_core_observability_apply target)
         message(FATAL_ERROR "Unknown compile-ceiling atom: ${_compile_atom}")
     endif ()
 
+    # DEBUG posture (-DINF_ESC_DIAG_DEBUG=ON): the one knob that forces every
+    # diagnostic level to compile in across every module, regardless of the
+    # board's production compile atom. This is the "capture all errors from
+    # everywhere" build the operator uses to chase a dead boot/firmware.
+    if (INF_ESC_DIAG_DEBUG)
+        set(_ceiling 100)
+    endif ()
+
     # Slot size — total slot bytes including the 16-byte header.
     if (_slot_atom STREQUAL "log:slot_32")
         set(_slot_bytes 32)

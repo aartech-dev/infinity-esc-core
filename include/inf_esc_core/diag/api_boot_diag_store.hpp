@@ -32,9 +32,14 @@
 #include <inf_esc_core/base/types.hpp>
 
 // Number of records held in the boot store (RAM ring == flash capacity).
-// Dev/debug builds may raise this; a full Remora boot never fills it.
+// The debug posture reserves ~8 KB (680 * 12 B + 16 B header ≈ 8176 B) — a
+// full Remora boot never fills that. Production keeps a lean 32-record ring.
 #if !defined(INF_ESC_BOOT_DIAG_CAPACITY)
-#  define INF_ESC_BOOT_DIAG_CAPACITY 32u
+#  if defined(INF_ESC_DIAG_DEBUG) && (INF_ESC_DIAG_DEBUG + 0)
+#    define INF_ESC_BOOT_DIAG_CAPACITY 680u
+#  else
+#    define INF_ESC_BOOT_DIAG_CAPACITY 32u
+#  endif
 #endif
 
 namespace inf_esc_core::diag {
