@@ -19,6 +19,8 @@
 #include <inf_esc_core/loop/common/safety/api_safety.hpp>
 #include <inf_esc_core/loop/common/safety/safety_detectors.hpp>
 #include <inf_esc_core/init_registry/api_init_registry.hpp>
+#include <inf_esc_core/diag/api_diag_codes.hpp>
+#include <inf_esc_core/diag/api_diag_event.hpp>
 #include <inf_esc_core/loop/inner/api/api_inner_orchestrator.hpp>
 #include <inf_esc_core/loop/inner/pipeline/adc/api/api_adc_output.hpp>
 #include <inf_esc_core/loop/inner/pipeline/motor/api/api_actuation.hpp>
@@ -176,6 +178,25 @@ void inf_esc_core_inner_orchestrator_init() noexcept {
   // A broken board needs human intervention; the firmware does not
   // pretend everything is fine when init reported failure.
   g_boot_fault = (v2_result.failed_count > 0u);
+
+  // Name the init failure in the firmware diagnostic log. This is a
+  // firmware-domain event (init-registry band); it flows through the EVENT
+  // lane to the watchdog and the persistent firmware store. Catastrophic
+  // failures that never reach the outer loop are still covered separately by
+  // the bootloader-owned boot store.
+  if (g_boot_fault) {
+    inf_esc_core::base::u16 code = inf_esc_core::diag::kDiagInitEntryHardwareFault;
+    switch (v2_result.first_failure) {
+      case init_registry::InitStatus::kAbiMismatch:
+        code = inf_esc_core::diag::kDiagInitEntryAbiMismatch; break;
+      case init_registry::InitStatus::kBoardMisconfigured:
+        code = inf_esc_core::diag::kDiagInitEntryMisconfigured; break;
+      default:
+        code = inf_esc_core::diag::kDiagInitEntryHardwareFault; break;
+    }
+    inf_esc_core_diag_emit(code, inf_esc_core::diag::kDiagSevFatal,
+                           v2_result.first_failure_index);
+  }
 
   validation_api::set_boot_stage(validation_api::BootStage::runtime_ready);
   g_initialised = true;
