@@ -90,6 +90,9 @@ void inf_esc_core_watchdog_init() noexcept {
 __attribute__((weak))
 void inf_esc_engine_board_watchdog_pet() noexcept {}
 
+// Board-overridable persistence hook (defined weak below).
+void inf_esc_core_outer_persist_tick() noexcept;
+
 void inf_esc_core_watchdog_tick(inf_esc_core::base::u32 max_events_per_tick) noexcept {
     // 0) HW WATCHDOG PET. First action on every outer-loop tick. The
     //    rest of this function reads the event ring + dispatches to the
@@ -118,7 +121,16 @@ void inf_esc_core_watchdog_tick(inf_esc_core::base::u32 max_events_per_tick) noe
     const auto record =
         unified_state_api::make_safety_state_record(state, next_record_sequence());
     watchdog_api::detail::inf_esc_core_watchdog_sink_on_record(&record);
+
+    // 3) PERSIST — move observability records into board-owned persistent
+    //    storage (flash). Outer-loop only, so the inner loop never touches
+    //    flash. Weak no-op by default; a board with a flash-log backend
+    //    overrides it (see flash_log_remora.cpp).
+    inf_esc_core_outer_persist_tick();
 }
+
+// Weak default: boards without persistent storage do nothing here.
+[[gnu::weak]] void inf_esc_core_outer_persist_tick() noexcept {}
 
 inf_esc_core::base::u8 inf_esc_core_watchdog_publish_record(
     const unified_state_api::UnifiedStateRecord* record) noexcept {
