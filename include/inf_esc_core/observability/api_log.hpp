@@ -243,6 +243,35 @@ void inf_esc_core_log_apply_runtime_filter(
 void inf_esc_core_log_get_runtime_filter(
     inf_esc_core::observability::api::RuntimeFilter* out_filter) noexcept;
 
+/**
+ * @brief Drain the next un-consumed record from a lane (outer-loop only).
+ *
+ * The outer-loop watchdog uses this to move records from the RAM ring into
+ * persistent flash. Each call advances a per-lane consumer cursor and copies
+ * the next slot (16-byte envelope + payload) into `out_slot`. If the cursor
+ * has fallen more than one lane's worth of slots behind the producer, the
+ * intervening records were overwritten (drop-oldest); the drain skips to the
+ * oldest still-present record so it never reads a stale slot.
+ *
+ * MUST NOT be called from the inner loop — it walks the ring at the consumer's
+ * pace, which is an outer-loop responsibility.
+ *
+ * @param lane      Lane id (kLaneLog / kLaneEvent / kLaneTrace / kLaneState).
+ * @param out_slot  Buffer receiving the raw slot bytes (header + payload).
+ * @param slot_cap  Capacity of out_slot; copy is truncated to this.
+ * @return 1 when a record was drained, 0 when the consumer is caught up.
+ */
+inf_esc_core::base::u8 inf_esc_core_log_drain_next(
+    inf_esc_core::base::u8 lane, void* out_slot,
+    inf_esc_core::base::u16 slot_cap) noexcept;
+
+/**
+ * @brief Number of records dropped before a lane's drain consumer could read
+ * them (producer overran the consumer). Diagnostic for the flash-log backend.
+ */
+inf_esc_core::base::u32 inf_esc_core_log_drain_lost_total(
+    inf_esc_core::base::u8 lane) noexcept;
+
 // -----------------------------------------------------------------------
 // Filter-state globals — read inline by inf_esc_core_log_runtime_admits.
 // -----------------------------------------------------------------------

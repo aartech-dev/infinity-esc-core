@@ -113,6 +113,8 @@ struct LaneState {
     std::atomic<u32> overflow_total{0u};
     std::atomic<u32> emit_total{0u};
     std::atomic<u32> sequence_counter{0u};
+    u32 drain_cursor{0u};   ///< outer-loop consumer position (single reader)
+    u32 drain_lost{0u};     ///< records overwritten before the drain read them
 };
 
 LaneState g_lanes[4];
@@ -271,6 +273,36 @@ void inf_esc_core_log_get_runtime_filter(RuntimeFilter* out_filter) noexcept {
     out_filter->_reserved[1] = 0u;
 }
 
+u8 inf_esc_core_log_drain_next(u8 lane, void* out_slot, u16 slot_cap) noexcept {
+    if (lane >= api::kLaneCount || out_slot == nullptr) {
+        return 0u;
+    }
+    LaneState& s = g_lanes[lane];
+    const u32 emitted = s.emit_total.load(std::memory_order_acquire);
+    if (s.drain_cursor >= emitted) {
+        return 0u; // caught up
+    }
+    const u32 lane_sz = lane_size_for(lane);
+    // If the producer overran the consumer, the oldest still-present record is
+    // emitted - lane_sz; skip the lost ones and count them.
+    if (lane_sz != 0u && (emitted - s.drain_cursor) > lane_sz) {
+        s.drain_lost += (emitted - s.drain_cursor) - lane_sz;
+        s.drain_cursor = emitted - lane_sz;
+    }
+    const u32 mask = lane_mask_for(lane);
+    const u32 base = lane_offset_for(lane);
+    const u32 slot = base + (s.drain_cursor & mask);
+    const u16 n = (slot_cap < kSlotBytes) ? slot_cap : static_cast<u16>(kSlotBytes);
+    std::memcpy(out_slot, &g_ring_storage[slot * kSlotBytes], n);
+    s.drain_cursor += 1u;
+    return 1u;
+}
+
+u32 inf_esc_core_log_drain_lost_total(u8 lane) noexcept {
+    if (lane >= api::kLaneCount) return 0u;
+    return g_lanes[lane].drain_lost;
+}
+
 // Test introspection — host only.
 
 u32 inf_esc_core_log_test_lane_slot_count(u8 lane) noexcept {
@@ -299,6 +331,8 @@ void inf_esc_core_log_test_reset() noexcept {
         g_lanes[i].overflow_total.store(0u, std::memory_order_relaxed);
         g_lanes[i].emit_total.store(0u, std::memory_order_relaxed);
         g_lanes[i].sequence_counter.store(0u, std::memory_order_relaxed);
+        g_lanes[i].drain_cursor = 0u;
+        g_lanes[i].drain_lost = 0u;
     }
     std::memset(g_ring_storage, 0, sizeof(g_ring_storage));
 }
