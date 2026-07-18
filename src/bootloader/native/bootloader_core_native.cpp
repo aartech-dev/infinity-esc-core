@@ -230,23 +230,24 @@ bool parse_uuid_hex_runtime(const char* hex,
     return true;
 }
 
+// Namespace-scope, constant-initialised — no function-local guarded static,
+// so the boot image does not pull the C++ static-init guard machinery (and
+// the heap _sbrk chain it drags in) into the EBOOT slot.
+std::array<std::uint8_t, 16> g_board_uuid{};
+bool g_board_uuid_resolved = false;
+
 const std::array<std::uint8_t, 16>& board_uuid_runtime_bytes() noexcept {
-    static std::array<std::uint8_t, 16> resolved = [] {
-        std::array<std::uint8_t, 16> out{};
-        const char* hex = INF_ESC_CORE_BOOT_STR(INF_ESC_CORE_BOOT_BOARD_UUID_HEX);
-        (void)parse_uuid_hex_runtime(hex, out);
-        return out;
-    }();
-    static bool initialized = false;
-    if (!initialized) {
+    if (!g_board_uuid_resolved) {
+        (void)parse_uuid_hex_runtime(
+            INF_ESC_CORE_BOOT_STR(INF_ESC_CORE_BOOT_BOARD_UUID_HEX), g_board_uuid);
         std::array<std::uint8_t, 16> override{};
         if (parse_uuid_hex_runtime(
                 inf_esc_core_bootloader_runtime_board_uuid_hex(), override)) {
-            resolved = override;
+            g_board_uuid = override;
         }
-        initialized = true;
+        g_board_uuid_resolved = true;
     }
-    return resolved;
+    return g_board_uuid;
 }
 
 void ensure_layout(Context& ctx) noexcept {
