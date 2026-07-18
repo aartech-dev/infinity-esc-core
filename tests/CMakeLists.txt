@@ -205,7 +205,17 @@ function(_inf_esc_register_test test_src label)
     # Match only the immediate /loop/inner/ folder for the inner orchestrator
     # tests (not the deep /loop/inner/pipeline/... per-module tests, which
     # need the scheme mock).
-    if (test_src MATCHES "/motor/trace/")
+    if (test_src MATCHES "/bootloader/test_bootloader_native_handler")
+        # The Core-native OTA handler is capability-gated (compiled only when
+        # a board selects OTA), so it is not part of inf_esc_core. Pull the TU
+        # in directly and provide the include path; the test defines the board
+        # ABI stubs (get_state / get_flash_layout / export_header_family) +
+        # flash backend itself, so inf_esc_core must NOT be linked (its
+        # bootloader_stub would collide on those symbols).
+        target_sources(${test_name} PRIVATE
+                "${PROJECT_SOURCE_DIR}/src/bootloader/native/bootloader_core_native.cpp")
+        target_include_directories(${test_name} PRIVATE "${PROJECT_SOURCE_DIR}/include")
+    elseif (test_src MATCHES "/motor/trace/")
         # Trace tests are intentionally self-contained: they link the
         # loop-facing wrapper TU (motor_trace.cpp) directly together with
         # the recordable mock sink, so neither the local, null nor
