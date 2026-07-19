@@ -18,6 +18,8 @@
 
 #include <inf_esc_core/param/api_param_channel.hpp>
 
+#include <inf_esc_core/param/api_param_store.hpp>
+
 #include <cstring>
 
 namespace {
@@ -92,6 +94,88 @@ u16 check_write(const param_api::ParamDescriptor* d, u32 value) noexcept {
         return param_api::kParamResultAboveMax;
     }
     return param_api::kParamResultOk;
+}
+
+// --- dirty tracking ---------------------------------------------------
+//
+// A commit persists what was changed this session rather than the whole
+// table, which is what keeps the store sparse and the boot load cheap.
+// The set is a bitmap indexed by descriptor position; a table larger
+// than the bitmap simply cannot mark its tail, so the capacity is
+// checked rather than assumed.
+
+constexpr u16 kDirtyCapacity = 256u;
+u32 g_dirty[kDirtyCapacity / 32u] = {0u};
+
+void mark_dirty(u16 index) noexcept {
+    if (index < kDirtyCapacity) {
+        g_dirty[index / 32u] |= (1u << (index % 32u));
+    }
+}
+
+bool is_dirty(u16 index) noexcept {
+    return index < kDirtyCapacity && (g_dirty[index / 32u] & (1u << (index % 32u))) != 0u;
+}
+
+void clear_dirty() noexcept {
+    for (u32& w : g_dirty) {
+        w = 0u;
+    }
+}
+
+/** @return Index of @p id in the table, or 0xFFFF when absent. */
+u16 index_of(u16 id) noexcept {
+    const param_api::ParamDescriptor* table = inf_esc_core_param_provider_table();
+    const u16 count = inf_esc_core_param_provider_count();
+    if (table == nullptr) {
+        return 0xFFFFu;
+    }
+    for (u16 i = 0u; i < count; ++i) {
+        if (table[i].id == id) {
+            return i;
+        }
+    }
+    return 0xFFFFu;
+}
+
+/**
+ * @brief Write every value changed this session into the store.
+ * @return 1 when all of them landed, 0 otherwise.
+ */
+u8 persist_dirty() noexcept {
+    if (inf_esc_core_param_store_available() == 0u) {
+        return 0u;
+    }
+    const param_api::ParamDescriptor* table = inf_esc_core_param_provider_table();
+    const u16 count = inf_esc_core_param_provider_count();
+    if (table == nullptr) {
+        return 0u;
+    }
+
+    u8 ok = 1u;
+    u16 saved = 0u;
+    for (u16 i = 0u; i < count; ++i) {
+        if (!is_dirty(i)) {
+            continue;
+        }
+        if ((table[i].flags & param_api::kParamFlagPersisted) == 0u) {
+            continue;
+        }
+        u32 value = 0u;
+        if (inf_esc_core_param_provider_read(table[i].id, &value) == 0u) {
+            ok = 0u;
+            continue;
+        }
+        if (inf_esc_core_param_store_save_one(table[i].id, value) == 0u) {
+            ok = 0u;
+            continue;
+        }
+        ++saved;
+    }
+    if (ok != 0u && saved != 0u) {
+        clear_dirty();
+    }
+    return ok;
 }
 
 // --- command handlers -------------------------------------------------
@@ -200,12 +284,7 @@ int handle_write(const u8* req, u16 req_len, u8* resp, u16 cap) noexcept {
         const u16 id = load_u16(in + 0);
         const u32 value = load_u32(in + 4);
 
-        const param_api::ParamDescriptor* d = find_descriptor(id);
-        u16 result = check_write(d, value);
-        if (result == param_api::kParamResultOk &&
-            inf_esc_core_param_provider_write(id, value) == 0u) {
-            result = param_api::kParamResultProviderRejected;
-        }
+        const u16 result = inf_esc_core_param_channel_apply_one(id, value);
 
         u8* entry = resp + kHeaderBytes + (i * kEntryBytes);
         store_u16(entry + 0, id);
@@ -224,7 +303,18 @@ int handle_commit(const u8* req, u16 req_len, u8* resp, u16 cap) noexcept {
         return param_api::kParamChannelErrResponseTooSmall;
     }
     const u8 mode = req[0];
-    const u8 status = inf_esc_core_param_provider_commit(mode);
+    u8 status = 0u;
+    if (mode == param_api::kParamCommitResetDefaults) {
+        // Drop the persisted values too. Restoring defaults and then
+        // having flash reinstate the old ones on the next boot would be
+        // the opposite of what the host asked for.
+        if (inf_esc_core_param_store_available() != 0u) {
+            (void)inf_esc_core_param_store_clear();
+        }
+        status = inf_esc_core_param_provider_commit(mode);
+    } else if (mode == param_api::kParamCommitPersist) {
+        status = persist_dirty();
+    }
 
     store_u16(resp + 0, param_api::kParamChannelRevision);
     resp[2] = mode;
@@ -271,6 +361,22 @@ __attribute__((weak)) inf_esc_core::base::u8
 inf_esc_core_param_provider_commit(inf_esc_core::base::u8 mode) noexcept {
     (void)mode;
     return 0u;
+}
+
+inf_esc_core::base::u16
+inf_esc_core_param_channel_apply_one(inf_esc_core::base::u16 id,
+                                     inf_esc_core::base::u32 value) noexcept {
+    const param_api::ParamDescriptor* d = find_descriptor(id);
+    const u16 verdict = check_write(d, value);
+    if (verdict != param_api::kParamResultOk) {
+        return verdict;
+    }
+    if (inf_esc_core_param_provider_write(id, value) == 0u) {
+        return param_api::kParamResultProviderRejected;
+    }
+    // Only a value that actually landed is worth persisting.
+    mark_dirty(index_of(id));
+    return param_api::kParamResultOk;
 }
 
 int inf_esc_core_param_channel_handle(inf_esc_core::base::u8 command,

@@ -170,6 +170,19 @@ inf_esc_core::base::u8 inf_esc_core_param_provider_commit(
 // ---------------------------------------------------------------------
 
 /**
+ * @brief Check one value and write it through the provider.
+ *
+ * The single enforcement path. Both the wire handler and the store
+ * loader go through it, so a value restored from flash is checked
+ * exactly as a value arriving from a host — a store written by a more
+ * permissive build cannot reintroduce an out-of-range setting.
+ *
+ * @return `kParamResultOk`, or the reason the write did not happen.
+ */
+inf_esc_core::base::u16 inf_esc_core_param_channel_apply_one(
+    inf_esc_core::base::u16 id, inf_esc_core::base::u32 value) noexcept;
+
+/**
  * @brief Decode one channel request and encode its response.
  *
  * @param command  One of `kParamCmd*`.

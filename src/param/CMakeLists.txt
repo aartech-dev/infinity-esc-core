@@ -18,4 +18,5 @@ target_include_directories(inf_esc_core_param_obj
 
 target_sources(inf_esc_core_param_obj PRIVATE
     param_channel.cpp
+    param_store.cpp
 )
