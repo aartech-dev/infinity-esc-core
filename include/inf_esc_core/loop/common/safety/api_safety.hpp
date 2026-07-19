@@ -120,6 +120,14 @@ namespace inf_esc_core::loop::common::safety::api {
     // Inner loop: notify safety that an action was applied (optional accounting).
     void inf_esc_core_safety_inner_commit(u8 applied_action) noexcept;
 
+    // Host-link interlock request gate. An update/tune request (e.g. the outer
+    // loop's runtime-tuning apply) calls this with active=1 BEFORE honoring the
+    // request; the host-link detector then forces the motor to a safe stop on
+    // the next inner tick, so the motor is coasting before any update/tune
+    // takes effect. active=0 re-arms (clears the request half; a live board
+    // host-link probe still keeps the motor stopped while present).
+    void inf_esc_core_safety_set_host_link_active(u8 active) noexcept;
+
     } // extern "C"
 
   } // namespace detail

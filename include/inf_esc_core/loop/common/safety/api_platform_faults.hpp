@@ -30,4 +30,16 @@ inf_esc_core::base::u8 inf_esc_core_hal_fault_bkin_latched() noexcept;
  */
 inf_esc_core::base::u8 inf_esc_core_hal_fault_gate_active() noexcept;
 
+/**
+ * @brief Returns 1 if the host-link / update-tune channel (e.g. the WiFi-link
+ *        dongle, serial host) is detected as present/active, otherwise 0.
+ *
+ * Board-optional: the Core safety TU provides a weak default returning 0, so a
+ * board with no host-link presence hardware links without change. A board that
+ * can sense the link (UART activity / dongle-present signal) overrides it. The
+ * host-link safety detector forces the motor to a safe stop while this reports
+ * present, so the motor never spins while an update/tune channel is live.
+ */
+inf_esc_core::base::u8 inf_esc_core_hal_host_link_present() noexcept;
+
 } // extern "C"

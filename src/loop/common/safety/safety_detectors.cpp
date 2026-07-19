@@ -40,6 +40,11 @@ namespace {
   static bool g_lat_adc_sanity = false;
   static bool g_lat_bkin = false;
   static bool g_lat_gate = false;
+  static bool g_lat_host_link = false;
+  // Request half of the host-link interlock: set by an update/tune request via
+  // inf_esc_core_safety_set_host_link_active. Latches the motor into cutoff
+  // until re-armed (active=0). The board host-link probe is the other half.
+  static bool g_host_link_requested = false;
 
   // Compile-time thresholds (raw domain). Override via build defines if needed.
 #ifndef INF_ESC_SAFETY_VBUS_OVER_HI_RAW
@@ -117,6 +122,7 @@ void detector_reset() noexcept {
   g_lat_adc_sanity = false;
   g_lat_bkin = false;
   g_lat_gate = false;
+  g_lat_host_link = false;
 }
 
 void detector_vbus_update(u16 vbus_raw, u16 adc_flags, u32 timestamp) noexcept {
@@ -244,4 +250,41 @@ void detector_hardware_trips(u32 timestamp) noexcept {
   }
 }
 
+void detector_host_link(u32 timestamp) noexcept {
+  // Host-link interlock (edge-triggered, mirrors detector_hardware_trips):
+  // force a safe stop while the host-link / update-tune channel is present —
+  // either the board probe senses the link, or an update/tune request set the
+  // active flag. A fatal event latches SafetyMode::cutoff, so the motor coasts
+  // before and throughout any update/tune session.
+  const bool present =
+      (inf_esc_core_hal_host_link_present() != 0u) || g_host_link_requested;
+  if (present) {
+    if (!g_lat_host_link) {
+      publish_evt(
+          0x0006u,
+          safety_api::Severity::fatal,
+          safety_api::EventSource::motor,
+          timestamp,
+          0u);
+      g_lat_host_link = true;
+    }
+  } else {
+    g_lat_host_link = false;
+  }
+}
+
 } // namespace inf_esc_core::loop::common::safety
+
+// Weak default so a board with no host-link presence hardware links unchanged;
+// a board that can sense the WiFi-link dongle / serial host overrides it.
+extern "C" __attribute__((weak)) inf_esc_core::base::u8
+inf_esc_core_hal_host_link_present() noexcept {
+  return 0u;
+}
+
+// Request gate: an update/tune request sets active=1 before honoring, so the
+// host-link detector coasts the motor on the next inner tick. active=0 re-arms.
+extern "C" void inf_esc_core_safety_set_host_link_active(
+    inf_esc_core::base::u8 active) noexcept {
+  g_host_link_requested = (active != 0u);
+}

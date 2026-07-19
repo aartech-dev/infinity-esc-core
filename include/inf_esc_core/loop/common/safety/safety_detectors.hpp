@@ -49,4 +49,11 @@ namespace inf_esc_core::loop::common::safety {
      */
     void detector_hardware_trips(u32 timestamp) noexcept;
 
+    // Host-link interlock: forces the motor to a safe stop (publishes a fatal
+    // safety event → cutoff) while the host-link / update-tune channel is
+    // present — either the board host-link probe reports it, or an update/tune
+    // request set the active flag via inf_esc_core_safety_set_host_link_active.
+    // Edge-triggered like the hardware-trip detector.
+    void detector_host_link(u32 timestamp) noexcept;
+
 } // namespace inf_esc_core::loop::common::safety

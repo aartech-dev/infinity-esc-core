@@ -250,6 +250,7 @@ void inf_esc_core_inner_orchestrator_tick() noexcept {
   //    action read so the latched state reflects this tick's inputs).
   safety_det_api::detector_vbus_update(adc_sn.vbus_raw, adc_sn.flags, g_inner_tick_counter);
   safety_det_api::detector_hardware_trips(g_inner_tick_counter);
+  safety_det_api::detector_host_link(g_inner_tick_counter);
 #endif
 
   // 3) SAFETY PRE-CHECK
