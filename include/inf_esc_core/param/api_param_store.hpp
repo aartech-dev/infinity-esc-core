@@ -11,12 +11,18 @@
  *   - Boot cost scales with what was changed, not with how many
  *     parameters exist.
  *
- * APPEND-ONLY PAGE RING. An entry is 8 bytes and is appended to the
- * active page; superseding a value appends a newer entry for the same
- * id rather than erasing anything, so ordinary tuning never pays an
- * erase. On load the last valid entry for an id wins. When the active
- * page fills, the store compacts the surviving values into the next
- * page and erases behind itself.
+ * APPEND-ONLY PAGE RING, and the running application never erases.
+ * An entry is 8 bytes and is appended to the active page; superseding a
+ * value appends a newer entry for the same id, and clearing the store
+ * appends a marker that voids everything before it. On load the last
+ * valid entry for an id wins.
+ *
+ * Erasing happens at boot and nowhere else. It is the moment the stored
+ * values are most exposed — a power cut mid-erase loses everything the
+ * operator saved — and on a track power cuts are routine. At boot there
+ * is nothing at stake yet and no motor turning, so reclaiming space
+ * belongs there. If the active page fills while running, a save is
+ * refused rather than making room; the next boot reclaims it.
  *
  * Flash access is delegated to weak board hooks. With no board hooks
  * linked the store reports an unavailable region and every operation is
@@ -128,14 +134,15 @@ inf_esc_core::base::u8 inf_esc_core_param_store_save_one(
     inf_esc_core::base::u16 id, inf_esc_core::base::u32 value) noexcept;
 
 /**
- * @brief Make sure the next save is a plain append.
+ * @brief Reclaim space so subsequent saves are plain appends.
  *
- * Erases ahead so the costly operation happens at a chosen moment rather
- * than on whichever save happens to find the page full. Every store
- * operation already calls this on the way out; the entry point is public
- * so the outer loop can also prepare the store on its own schedule —
- * while the motor is stopped and the board is powered, which is exactly
- * when parameters are being changed anyway.
+ * This is the only operation that erases, and it is called from the boot
+ * load. Nothing at runtime calls it: a save that finds the page full is
+ * refused instead, because erasing while the board is in service risks
+ * the very values it is meant to keep.
+ *
+ * The entry point is public so a caller that knows the board is idle can
+ * reclaim on its own schedule.
  *
  * Idempotent and cheap when there is already room.
  *
@@ -144,9 +151,14 @@ inf_esc_core::base::u8 inf_esc_core_param_store_save_one(
 inf_esc_core::base::u8 inf_esc_core_param_store_prepare() noexcept;
 
 /**
- * @brief Drop every stored value, restoring compile-time defaults on the
+ * @brief Void every stored value, restoring compile-time defaults on the
  *        next boot.
- * @return 1 on success, 0 when unavailable or the erase failed.
+ *
+ * Appends a marker rather than erasing. The old entries stay in flash
+ * until boot reclaims the page; they are simply no longer read.
+ *
+ * @return 1 on success, 0 when unavailable or the marker could not be
+ *         written.
  */
 inf_esc_core::base::u8 inf_esc_core_param_store_clear() noexcept;
 

@@ -152,20 +152,26 @@ int main() {
     assert(refused == 1u);
     assert(g_values[2] == 42u); // untouched
 
-    // --- filling the page triggers compaction, which keeps survivors ------
+    // --- boot-time reclaim keeps the survivors ----------------------------
+    // Saves stop once the page is full; reclaiming is boot's job, and it
+    // must carry the newest value of every id across.
     wipe_flash();
     g_values[0] = 0u;
     g_values[1] = 0u;
-    for (u32 i = 0u; i < kEntriesPerPage + 4u; ++i) {
-        assert(inf_esc_core_param_store_save_one(kIdA, 1000u + i) == 1u);
-    }
     assert(inf_esc_core_param_store_save_one(kIdB, 777u) == 1u);
+    u32 last_a = 0u;
+    for (u32 i = 0u; i < (kEntriesPerPage + 4u); ++i) {
+        if (inf_esc_core_param_store_save_one(kIdA, 1000u + i) == 1u) {
+            last_a = 1000u + i;
+        }
+    }
+    assert(inf_esc_core_param_store_prepare() == 1u);
 
     g_values[0] = 0u;
     g_values[1] = 0u;
     assert(inf_esc_core_param_store_load(&applied, &refused) == 1u);
-    assert(g_values[0] == 1000u + kEntriesPerPage + 3u); // newest A survived
-    assert(g_values[1] == 777u);
+    assert(g_values[0] == last_a); // newest A survived the reclaim
+    assert(g_values[1] == 777u);   // and B was not lost with the old copies
 
     // --- a torn write truncates the scan rather than corrupting it --------
     // Corrupt one entry mid-page; everything after it must be ignored.
@@ -196,31 +202,55 @@ int main() {
     }
 
     {
-        // Saturate the region several times over. Every save must succeed
-        // and, whatever compaction had to happen, the store must be left
-        // with room — so the *following* save is again a plain append.
-        for (u32 i = 0u; i < (kEntriesPerPage * 3u); ++i) {
-            assert(inf_esc_core_param_store_save_one(kIdA, 2000u + i) == 1u);
-        }
-        assert(inf_esc_core_param_store_prepare() == 1u);
+        // Fill the page. A save that runs out of room is refused rather
+        // than erasing to make space: erasing is when the stored values
+        // are most exposed, and on a track power cuts are routine.
         const u32 erases_before = g_erase_count;
-        assert(inf_esc_core_param_store_save_one(kIdB, 4242u) == 1u);
-        assert(g_erase_count == erases_before);
+        u32 accepted = 0u;
+        for (u32 i = 0u; i < (kEntriesPerPage * 2u); ++i) {
+            if (inf_esc_core_param_store_save_one(kIdA, 2000u + i) == 1u) {
+                ++accepted;
+            }
+        }
+        assert(accepted < (kEntriesPerPage * 2u)); // it did fill up
+        assert(g_erase_count == erases_before);    // and never erased
 
-        // ...and the values still survive the round trip.
+        // Reclaiming is boot's job. After it, saves work again, the
+        // surviving value is the newest one, and nothing was lost.
+        assert(inf_esc_core_param_store_prepare() == 1u);
+        assert(inf_esc_core_param_store_save_one(kIdB, 4242u) == 1u);
+
         g_values[0] = 0u;
         g_values[1] = 0u;
         assert(inf_esc_core_param_store_load(&applied, &refused) == 1u);
-        assert(g_values[0] == 2000u + (kEntriesPerPage * 3u) - 1u);
+        assert(g_values[0] == 2000u + accepted - 1u);
         assert(g_values[1] == 4242u);
     }
 
-    // --- clear ------------------------------------------------------------
-    assert(inf_esc_core_param_store_clear() == 1u);
-    g_values[0] = 0u;
-    assert(inf_esc_core_param_store_load(&applied, &refused) == 1u);
-    assert(applied == 0u);
-    assert(g_values[0] == 0u);
+    // --- clearing voids without erasing ----------------------------------
+    {
+        wipe_flash();
+        assert(inf_esc_core_param_store_save_one(kIdA, 555u) == 1u);
+        assert(inf_esc_core_param_store_save_one(kIdB, 666u) == 1u);
+
+        const u32 erases_before = g_erase_count;
+        assert(inf_esc_core_param_store_clear() == 1u);
+        assert(g_erase_count == erases_before); // a marker, not an erase
+
+        g_values[0] = 0u;
+        g_values[1] = 0u;
+        assert(inf_esc_core_param_store_load(&applied, &refused) == 1u);
+        assert(applied == 0u); // everything before the marker is void
+        assert(g_values[0] == 0u);
+        assert(g_values[1] == 0u);
+
+        // ...and saving after a clear still works, on top of the marker.
+        assert(inf_esc_core_param_store_save_one(kIdA, 777u) == 1u);
+        g_values[0] = 0u;
+        assert(inf_esc_core_param_store_load(&applied, &refused) == 1u);
+        assert(applied == 1u);
+        assert(g_values[0] == 777u);
+    }
 
     return 0;
 }

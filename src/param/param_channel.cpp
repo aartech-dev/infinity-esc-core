@@ -343,8 +343,9 @@ int handle_commit(const u8* req, u16 req_len, u8* resp, u16 cap) noexcept {
         // having flash reinstate the old ones on the next boot would be
         // the opposite of what the host asked for.
         //
-        // Clearing erases pages, so this touches flash exactly like a
-        // persist does and needs the motor stopped for the same reason.
+        // Clearing appends a marker rather than erasing — the stored
+        // values are never put at risk to throw them away. It still
+        // programs flash, so it takes the same stop as a persist.
         if (inf_esc_core_param_store_available() != 0u) {
             force_motor_stop();
             (void)inf_esc_core_param_store_clear();

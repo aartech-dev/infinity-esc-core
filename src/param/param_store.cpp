@@ -40,6 +40,12 @@ constexpr u32 kHeaderBytes = static_cast<u32>(sizeof(store_ns::ParamStorePageHea
 constexpr u32 kEntryBytes = static_cast<u32>(sizeof(store_ns::ParamStoreEntry));
 constexpr u16 kErasedCheck = 0xFFFFu;
 
+// Reserved id meaning "everything before this is void". Parameter ids
+// start at 0x0010, so zero can never collide with a real one. Clearing
+// the store appends one of these instead of erasing: the data a track
+// stop must survive is never put at risk to throw it away.
+constexpr u16 kTombstoneId = 0x0000u;
+
 /** Truncated FNV-1a over the entry payload. Never returns the erased pattern. */
 u16 entry_check(u16 id, u32 value) noexcept {
     u32 h = 2166136261u;
@@ -129,6 +135,24 @@ u32 live_entry_count(u32 page) noexcept {
     return cap;
 }
 
+/**
+ * @brief Index of the first entry still in force.
+ *
+ * Everything at or before the last tombstone was discarded by a reset.
+ * The entries stay in flash until boot reclaims the page; they are just
+ * not read.
+ */
+u32 first_live_index(u32 page, u32 count) noexcept {
+    u32 first = 0u;
+    for (u32 i = 0u; i < count; ++i) {
+        store_ns::ParamStoreEntry e{};
+        if (read_entry(page, i, &e) && e.id == kTombstoneId) {
+            first = i + 1u;
+        }
+    }
+    return first;
+}
+
 bool init_page(u32 page, u32 seq) noexcept {
     if (inf_esc_core_param_store_flash_erase_page(page) != 1u) {
         return false;
@@ -188,10 +212,14 @@ bool compact(u32 from_page, u32 from_seq, u32* out_page) noexcept {
     }
 
     u32 written = 0u;
-    for (u32 i = 0u; i < count; ++i) {
+    const u32 first = first_live_index(from_page, count);
+    for (u32 i = first; i < count; ++i) {
         store_ns::ParamStoreEntry e{};
         if (!read_entry(from_page, i, &e)) {
             break;
+        }
+        if (e.id == kTombstoneId) {
+            continue;
         }
         if (superseded_later(from_page, i, count, e.id)) {
             continue;
@@ -281,10 +309,14 @@ u8 inf_esc_core_param_store_load(u16* out_applied, u16* out_refused) noexcept {
     }
 
     const u32 count = live_entry_count(page);
-    for (u32 i = 0u; i < count; ++i) {
+    const u32 first = first_live_index(page, count);
+    for (u32 i = first; i < count; ++i) {
         store_ns::ParamStoreEntry e{};
         if (!read_entry(page, i, &e)) {
             break;
+        }
+        if (e.id == kTombstoneId) {
+            continue;
         }
         // Last entry wins: skip this one if the same id appears later.
         if (superseded_later(page, i, count, e.id)) {
@@ -321,34 +353,16 @@ u8 inf_esc_core_param_store_save_one(u16 id, u32 value) noexcept {
         page = 0u;
     }
 
-    u32 used = live_entry_count(page);
+    const u32 used = live_entry_count(page);
     if (used >= entries_per_page()) {
-        // Should not happen: every prior operation left headroom. Handle
-        // it anyway rather than dropping the value.
-        u32 seq_now = 0u;
-        u32 page_now = 0u;
-        (void)find_active_page(&page_now, &seq_now);
-        if (!compact(page, seq_now, &page)) {
-            return 0u;
-        }
-        used = live_entry_count(page);
-        if (used >= entries_per_page()) {
-            // Compaction freed nothing — the page is genuinely full of
-            // distinct ids. Refusing is correct; silently dropping the
-            // value would be worse.
-            return 0u;
-        }
-    }
-
-    if (!append_entry(page, used, id, value)) {
+        // Out of room. Refuse rather than erase: erasing is the moment
+        // the stored values are most exposed, and a power cut during it
+        // loses everything the operator has saved. Reclaiming space is
+        // boot's job, where nothing is at stake yet.
         return 0u;
     }
 
-    // Tidy up now, while the caller is still stopped and powered. A
-    // failure here does not fail the save: the value is already stored,
-    // and the next save falls back to compacting on demand.
-    (void)ensure_headroom();
-    return 1u;
+    return append_entry(page, used, id, value) ? 1u : 0u;
 }
 
 u8 inf_esc_core_param_store_prepare() noexcept {
@@ -359,17 +373,22 @@ u8 inf_esc_core_param_store_clear() noexcept {
     if (!geometry_ready()) {
         return 0u;
     }
-    const u32 pages = page_count();
-    u8 ok = 1u;
-    for (u32 p = 0u; p < pages; ++p) {
-        if (inf_esc_core_param_store_flash_erase_page(p) != 1u) {
-            ok = 0u;
-        }
+
+    u32 page = 0u;
+    u32 seq = 0u;
+    if (!find_active_page(&page, &seq)) {
+        // Nothing was ever stored, so there is nothing to void.
+        return 1u;
     }
-    if (ok != 0u) {
-        (void)ensure_headroom();
+
+    const u32 count = live_entry_count(page);
+    if (first_live_index(page, count) == count) {
+        return 1u; // already cleared
     }
-    return ok;
+    if (count >= entries_per_page()) {
+        return 0u; // no room for the marker; boot will reclaim the page
+    }
+    return append_entry(page, count, kTombstoneId, 0u) ? 1u : 0u;
 }
 
 } // extern "C"
