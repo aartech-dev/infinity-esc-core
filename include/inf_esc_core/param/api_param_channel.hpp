@@ -49,8 +49,9 @@ static constexpr u16 kParamChannelRevision = 1u;
 /**
  * @brief One published parameter description.
  *
- * Layout is wire-visible and mirrors the Engine-side descriptor exactly;
- * the provider hands these rows straight through.
+ * Layout is wire-visible. The provider hands these rows straight
+ * through, so its own descriptor must match this one byte for byte;
+ * the provider side is what pins that with static assertions.
  *
  * `flags` is the static intent. Whether a parameter is writable *right
  * now* is `update_bit & inf_esc_core_param_provider_mutable_mask()`.
