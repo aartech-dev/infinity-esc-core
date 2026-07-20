@@ -18,9 +18,20 @@
 
 #include <inf_esc_core/param/api_param_channel.hpp>
 
+#include <inf_esc_core/loop/common/safety/api_safety.hpp>
 #include <inf_esc_core/param/api_param_store.hpp>
 
 #include <cstring>
+
+// Weak fallback so a build that links no safety module still resolves.
+// The strong definition in safety_detectors.cpp wins wherever safety is
+// present; a build without it has no motor to stop in the first place.
+namespace inf_esc_core::loop::common::safety::api::detail {
+extern "C" __attribute__((weak)) void
+inf_esc_core_safety_set_host_link_active(inf_esc_core::base::u8 active) noexcept {
+    (void)active;
+}
+} // namespace inf_esc_core::loop::common::safety::api::detail
 
 namespace {
 
@@ -94,6 +105,29 @@ u16 check_write(const param_api::ParamDescriptor* d, u32 value) noexcept {
         return param_api::kParamResultAboveMax;
     }
     return param_api::kParamResultOk;
+}
+
+/**
+ * @brief Force the motor to a safe stop before a change takes effect.
+ *
+ * The host-link interlock is one-way by design: it raises a fatal, which
+ * latches cutoff, and nothing lowers it again short of a reboot. That is
+ * the right shape for a fatal, and it is why this is not called on every
+ * write — only where a change genuinely must not meet a turning motor.
+ *
+ * Rebooting afterwards is part of the flow rather than a workaround: it
+ * is also how an operator sees whether the values actually survived,
+ * since a track stop cuts power the same way.
+ *
+ * Timing: the detector acts on the next inner tick, so the write itself
+ * lands within that tick. A stricter version would wait for cutoff to be
+ * observed before writing; it is not built here because the same channel
+ * serves the boot image, where no inner loop is running and the wait
+ * would never end.
+ */
+void force_motor_stop() noexcept {
+    ::inf_esc_core::loop::common::safety::api::detail::
+        inf_esc_core_safety_set_host_link_active(1u);
 }
 
 // --- dirty tracking ---------------------------------------------------
@@ -308,11 +342,20 @@ int handle_commit(const u8* req, u16 req_len, u8* resp, u16 cap) noexcept {
         // Drop the persisted values too. Restoring defaults and then
         // having flash reinstate the old ones on the next boot would be
         // the opposite of what the host asked for.
+        //
+        // Clearing erases pages, so this touches flash exactly like a
+        // persist does and needs the motor stopped for the same reason.
         if (inf_esc_core_param_store_available() != 0u) {
+            force_motor_stop();
             (void)inf_esc_core_param_store_clear();
         }
         status = inf_esc_core_param_provider_commit(mode);
     } else if (mode == param_api::kParamCommitPersist) {
+        // Writing flash stalls instruction fetch on this class of part,
+        // which would starve the inner loop mid-stride. Stop the motor
+        // first, unconditionally — this is the one operation that can
+        // never share the board with a turning rotor.
+        force_motor_stop();
         status = persist_dirty();
     }
 
@@ -371,6 +414,12 @@ inf_esc_core_param_channel_apply_one(inf_esc_core::base::u16 id,
     if (verdict != param_api::kParamResultOk) {
         return verdict;
     }
+    // Parameters marked as needing a stopped motor raise the interlock
+    // before the value lands, not after.
+    if ((d->flags & param_api::kParamFlagRequiresMotorStop) != 0u) {
+        force_motor_stop();
+    }
+
     if (inf_esc_core_param_provider_write(id, value) == 0u) {
         return param_api::kParamResultProviderRejected;
     }

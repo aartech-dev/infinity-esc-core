@@ -28,15 +28,17 @@ constexpr u16 kIdWritable = 0x0101u;   // plain writable, range [100..4000]
 constexpr u16 kIdReadOnly = 0x0102u;   // derived, read-only
 constexpr u16 kIdStubbed = 0x0201u;    // writable, but its bit is not mutable
 constexpr u16 kIdRefused = 0x0301u;    // passes every check, provider says no
+constexpr u16 kIdNeedsStop = 0x0401u;  // writable, but must not meet a turning motor
 
 constexpr u32 kBitWritable = (1u << 3);
 constexpr u32 kBitReadOnly = (1u << 4);
 constexpr u32 kBitStubbed = (1u << 14);
 constexpr u32 kBitRefused = (1u << 15);
+constexpr u32 kBitNeedsStop = (1u << 16);
 
 // Only the first, second and fourth bits are mutable: kBitStubbed stands
 // for a feature compiled as stub, which must drop out of the mask.
-constexpr u32 kMutableMask = kBitWritable | kBitReadOnly | kBitRefused;
+constexpr u32 kMutableMask = kBitWritable | kBitReadOnly | kBitRefused | kBitNeedsStop;
 
 const param_api::ParamDescriptor kTable[] = {
     {kIdWritable, param_api::kParamFlagRuntimeWritable | param_api::kParamFlagPersisted,
@@ -46,6 +48,10 @@ const param_api::ParamDescriptor kTable[] = {
     {kIdStubbed, param_api::kParamFlagRuntimeWritable | param_api::kParamFlagPersisted,
      kBitStubbed, 0u, 32767u, 4u, 3u, 2u, 0u},
     {kIdRefused, param_api::kParamFlagRuntimeWritable, kBitRefused, 0u, 65535u, 5u, 2u, 2u, 0u},
+    {kIdNeedsStop,
+     param_api::kParamFlagRuntimeWritable | param_api::kParamFlagPersisted |
+         param_api::kParamFlagRequiresMotorStop,
+     kBitNeedsStop, 0u, 10u, 6u, 9u, 2u, 0u},
 };
 
 constexpr u16 kTableRows = static_cast<u16>(sizeof(kTable) / sizeof(kTable[0]));
@@ -54,6 +60,7 @@ u32 g_value_writable = 1234u;
 u16 g_writes_seen = 0u;
 u16 g_last_write_id = 0u;
 u8 g_last_commit_mode = 0xFFu;
+u16 g_motor_stops = 0u;
 
 u16 result_for(const u8* resp, u16 index) noexcept {
     const u8* e = resp + 4u + (index * 4u);
@@ -91,8 +98,10 @@ u8 inf_esc_core_param_provider_write(u16 id, u32 value) noexcept {
     if (id == kIdRefused) {
         return 0u;
     }
-    if (id == kIdWritable) {
-        g_value_writable = value;
+    if (id == kIdWritable || id == kIdNeedsStop) {
+        if (id == kIdWritable) {
+            g_value_writable = value;
+        }
         return 1u;
     }
     return 0u;
@@ -104,6 +113,15 @@ u8 inf_esc_core_param_provider_commit(u8 mode) noexcept {
 }
 
 } // extern "C"
+
+// Overrides the channel's weak fallback so the interlock is observable.
+namespace inf_esc_core::loop::common::safety::api::detail {
+extern "C" void inf_esc_core_safety_set_host_link_active(u8 active) noexcept {
+    if (active != 0u) {
+        ++g_motor_stops;
+    }
+}
+} // namespace inf_esc_core::loop::common::safety::api::detail
 
 int main() {
     u8 resp[512];
@@ -203,6 +221,47 @@ int main() {
     assert(g_value_writable == 2000u);
     assert(g_writes_seen == 2u);
 
+    // --- the interlock fires where a change must not meet a turning motor -
+    //
+    // Raising it is one-way: it latches cutoff until the board reboots.
+    // That is why it must fire on exactly the right operations and no
+    // others — too eager and ordinary tuning becomes reboot-per-tweak.
+    {
+        g_motor_stops = 0u;
+        // An ordinary writable parameter does not stop the motor.
+        req[0] = 1u;
+        req[1] = 0u;
+        req[2] = static_cast<u8>(kIdWritable & 0xFFu);
+        req[3] = static_cast<u8>(kIdWritable >> 8);
+        req[4] = 0u;
+        req[5] = 0u;
+        req[6] = 200u;
+        req[7] = 0u;
+        req[8] = 0u;
+        req[9] = 0u;
+        assert(inf_esc_core_param_channel_handle(param_api::kParamCmdWrite, req, 10u, resp,
+                                                 sizeof(resp)) > 0);
+        assert(result_for(resp, 0) == param_api::kParamResultOk);
+        assert(g_motor_stops == 0u);
+
+        // One marked as needing a stop does.
+        req[2] = static_cast<u8>(kIdNeedsStop & 0xFFu);
+        req[3] = static_cast<u8>(kIdNeedsStop >> 8);
+        req[6] = 5u;
+        assert(inf_esc_core_param_channel_handle(param_api::kParamCmdWrite, req, 10u, resp,
+                                                 sizeof(resp)) > 0);
+        assert(result_for(resp, 0) == param_api::kParamResultOk);
+        assert(g_motor_stops == 1u);
+
+        // A rejected write must not stop the motor: nothing changed, so
+        // there is nothing to protect against.
+        req[6] = 99u; // above this parameter's max of 10
+        assert(inf_esc_core_param_channel_handle(param_api::kParamCmdWrite, req, 10u, resp,
+                                                 sizeof(resp)) > 0);
+        assert(result_for(resp, 0) == param_api::kParamResultAboveMax);
+        assert(g_motor_stops == 1u);
+    }
+
     // --- malformed requests ----------------------------------------------
     assert(inf_esc_core_param_channel_handle(param_api::kParamCmdRead, req, 1u, resp,
                                              sizeof(resp)) ==
@@ -220,6 +279,9 @@ int main() {
                                              4u) == param_api::kParamChannelErrResponseTooSmall);
 
     // --- commit ------------------------------------------------------------
+    // Both commit modes touch flash — persist writes entries, reset erases
+    // pages — so both must stop the motor first.
+    g_motor_stops = 0u;
     req[0] = param_api::kParamCommitResetDefaults;
     n = inf_esc_core_param_channel_handle(param_api::kParamCmdCommit, req, 1u, resp, sizeof(resp));
     assert(n == 4);
@@ -229,7 +291,8 @@ int main() {
     req[0] = param_api::kParamCommitPersist;
     n = inf_esc_core_param_channel_handle(param_api::kParamCmdCommit, req, 1u, resp, sizeof(resp));
     assert(n == 4);
-    assert(resp[3] == 0u); // no store yet — must not claim success
+    assert(resp[3] == 0u); // no store here — must not claim success
+    assert(g_motor_stops == 1u); // persist stopped it; reset had no store to erase
 
     return 0;
 }
