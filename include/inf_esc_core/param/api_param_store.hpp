@@ -128,6 +128,22 @@ inf_esc_core::base::u8 inf_esc_core_param_store_save_one(
     inf_esc_core::base::u16 id, inf_esc_core::base::u32 value) noexcept;
 
 /**
+ * @brief Make sure the next save is a plain append.
+ *
+ * Erases ahead so the costly operation happens at a chosen moment rather
+ * than on whichever save happens to find the page full. Every store
+ * operation already calls this on the way out; the entry point is public
+ * so the outer loop can also prepare the store on its own schedule —
+ * while the motor is stopped and the board is powered, which is exactly
+ * when parameters are being changed anyway.
+ *
+ * Idempotent and cheap when there is already room.
+ *
+ * @return 1 when the store is ready to take an entry, 0 otherwise.
+ */
+inf_esc_core::base::u8 inf_esc_core_param_store_prepare() noexcept;
+
+/**
  * @brief Drop every stored value, restoring compile-time defaults on the
  *        next boot.
  * @return 1 on success, 0 when unavailable or the erase failed.

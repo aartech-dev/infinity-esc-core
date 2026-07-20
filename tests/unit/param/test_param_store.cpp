@@ -33,6 +33,7 @@ constexpr u32 kRegionBytes = kPageBytes * kPages;
 constexpr u32 kEntriesPerPage = (kPageBytes - 16u) / 8u;
 
 u8 g_flash[kRegionBytes];
+u32 g_erase_count = 0u;
 
 constexpr u16 kIdA = 0x0101u;
 constexpr u16 kIdB = 0x0102u;
@@ -56,7 +57,10 @@ int slot_of(u16 id) {
     return -1;
 }
 
-void wipe_flash() { std::memset(g_flash, 0xFF, sizeof(g_flash)); }
+void wipe_flash() {
+    std::memset(g_flash, 0xFF, sizeof(g_flash));
+    g_erase_count = 0u;
+}
 
 } // namespace
 
@@ -83,6 +87,7 @@ u8 inf_esc_core_param_store_flash_program(u32 offset, const void* data, u32 byte
 
 u8 inf_esc_core_param_store_flash_erase_page(u32 page) noexcept {
     if (page >= kPages) return 0u;
+    ++g_erase_count;
     std::memset(g_flash + (page * kPageBytes), 0xFF, kPageBytes);
     return 1u;
 }
@@ -175,6 +180,40 @@ int main() {
     assert(applied == 1u);
     assert(g_values[0] == 11u);
     assert(g_values[1] == 0u); // never reached
+
+    // --- housekeeping happens ahead of time, not on the next save --------
+    //
+    // The erase is the expensive operation. It must not land on whichever
+    // save happens to find the page full; it belongs to the moment the
+    // caller is already stopped and powered. These checks pin that down.
+    wipe_flash();
+    assert(inf_esc_core_param_store_prepare() == 1u);
+    {
+        // A fresh, prepared store takes an entry with no erase at all.
+        const u32 erases_before = g_erase_count;
+        assert(inf_esc_core_param_store_save_one(kIdA, 1u) == 1u);
+        assert(g_erase_count == erases_before);
+    }
+
+    {
+        // Saturate the region several times over. Every save must succeed
+        // and, whatever compaction had to happen, the store must be left
+        // with room — so the *following* save is again a plain append.
+        for (u32 i = 0u; i < (kEntriesPerPage * 3u); ++i) {
+            assert(inf_esc_core_param_store_save_one(kIdA, 2000u + i) == 1u);
+        }
+        assert(inf_esc_core_param_store_prepare() == 1u);
+        const u32 erases_before = g_erase_count;
+        assert(inf_esc_core_param_store_save_one(kIdB, 4242u) == 1u);
+        assert(g_erase_count == erases_before);
+
+        // ...and the values still survive the round trip.
+        g_values[0] = 0u;
+        g_values[1] = 0u;
+        assert(inf_esc_core_param_store_load(&applied, &refused) == 1u);
+        assert(g_values[0] == 2000u + (kEntriesPerPage * 3u) - 1u);
+        assert(g_values[1] == 4242u);
+    }
 
     // --- clear ------------------------------------------------------------
     assert(inf_esc_core_param_store_clear() == 1u);

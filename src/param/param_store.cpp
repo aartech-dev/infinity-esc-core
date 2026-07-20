@@ -166,6 +166,12 @@ bool superseded_later(u32 page, u32 index, u32 count, u16 id) noexcept {
     return false;
 }
 
+// Slots kept free so an ordinary save is always a plain append. The
+// reserve is sized so a whole batch of writes from one channel command
+// fits without tripping compaction midway; the store then tidies up
+// afterwards, while the caller is still in the stopped window.
+constexpr u32 kHeadroomSlots = 8u;
+
 /**
  * @brief Compact the active page into the next one.
  * @return The new active page index, or the old one when compaction failed.
@@ -204,6 +210,44 @@ bool compact(u32 from_page, u32 from_seq, u32* out_page) noexcept {
 
     *out_page = to_page;
     return true;
+}
+
+/**
+ * @brief Make sure the next save is a plain append.
+ *
+ * Called at the end of every operation that touches the store, i.e.
+ * while the caller is already stopped and powered. Doing the erase here
+ * rather than on the save that happens to find the page full is the
+ * whole point: the expensive operation stops being a surprise that can
+ * land at any moment and becomes housekeeping done at a chosen one.
+ *
+ * @return true when there is room for at least one more entry.
+ */
+bool ensure_headroom() noexcept {
+    if (!geometry_ready()) {
+        return false;
+    }
+
+    u32 page = 0u;
+    u32 seq = 0u;
+    if (!find_active_page(&page, &seq)) {
+        // A blank region: lay down the first page now so the first save
+        // does not pay for it either.
+        return init_page(0u, 1u);
+    }
+
+    const u32 cap = entries_per_page();
+    const u32 used = live_entry_count(page);
+    const u32 reserve = (cap > kHeadroomSlots) ? kHeadroomSlots : 1u;
+    if (used + reserve <= cap) {
+        return true;
+    }
+
+    u32 compacted_page = page;
+    if (!compact(page, seq, &compacted_page)) {
+        return false;
+    }
+    return live_entry_count(compacted_page) < cap;
 }
 
 } // namespace
@@ -255,6 +299,11 @@ u8 inf_esc_core_param_store_load(u16* out_applied, u16* out_refused) noexcept {
             ++(*out_refused);
         }
     }
+
+    // Boot is the ideal moment: stopped, powered, nothing waiting on us.
+    // Leaving the store ready here means the first save of the session
+    // is a plain append even if the previous session left a full page.
+    (void)ensure_headroom();
     return 1u;
 }
 
@@ -274,6 +323,8 @@ u8 inf_esc_core_param_store_save_one(u16 id, u32 value) noexcept {
 
     u32 used = live_entry_count(page);
     if (used >= entries_per_page()) {
+        // Should not happen: every prior operation left headroom. Handle
+        // it anyway rather than dropping the value.
         u32 seq_now = 0u;
         u32 page_now = 0u;
         (void)find_active_page(&page_now, &seq_now);
@@ -289,7 +340,19 @@ u8 inf_esc_core_param_store_save_one(u16 id, u32 value) noexcept {
         }
     }
 
-    return append_entry(page, used, id, value) ? 1u : 0u;
+    if (!append_entry(page, used, id, value)) {
+        return 0u;
+    }
+
+    // Tidy up now, while the caller is still stopped and powered. A
+    // failure here does not fail the save: the value is already stored,
+    // and the next save falls back to compacting on demand.
+    (void)ensure_headroom();
+    return 1u;
+}
+
+u8 inf_esc_core_param_store_prepare() noexcept {
+    return ensure_headroom() ? 1u : 0u;
 }
 
 u8 inf_esc_core_param_store_clear() noexcept {
@@ -302,6 +365,9 @@ u8 inf_esc_core_param_store_clear() noexcept {
         if (inf_esc_core_param_store_flash_erase_page(p) != 1u) {
             ok = 0u;
         }
+    }
+    if (ok != 0u) {
+        (void)ensure_headroom();
     }
     return ok;
 }
