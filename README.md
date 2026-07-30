@@ -55,10 +55,21 @@ mkdir -p build-host-test && cd build-host-test
 cmake .. -G Ninja \
     -DINFINITY_BUILD_MCU=OFF \
     -DINFINITY_BUILD_HOST_TESTS=ON \
-    -DINF_ESC_CORE_WATCHDOG_SINK=capture
+    -DINF_ESC_CORE_WATCHDOG_SINK=capture \
+    -DINF_ESC_CORE_MOTOR_TRACE=ON \
+    -DINF_ESC_CORE_MOTOR_TRACE_SINK=unified_state
 cmake --build .
 ctest --output-on-failure
 ```
+
+`-DINF_ESC_CORE_MOTOR_TRACE=ON -DINF_ESC_CORE_MOTOR_TRACE_SINK=unified_state`
+are required alongside `INF_ESC_CORE_WATCHDOG_SINK=capture`: two of the
+`integration`-labelled tests
+(`watchdog_test_motor_trace_capture_e2e`,
+`watchdog_test_validation_snapshot_capture_integration`) assert that a
+motor-trace record reaches the capture ring, which only happens when the
+motor trace module is built with the `unified_state` sink. Without these
+two flags those two tests build but abort on assertion failure.
 
 For MCU and full pipeline builds, see the matching board repository
 under `esc.boards.<family>.public` (or `.private` for licensed
